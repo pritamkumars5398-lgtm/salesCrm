@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPublicAppUrl } from "@/server/services/call.service";
 
 export async function GET(req: Request) {
   return handlePitch(req);
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
 
 async function handlePitch(req: Request) {
   const url = new URL(req.url);
+  const base = getPublicAppUrl(req) ?? "https://anthill-unwired-widely.ngrok-free.dev";
   const digits = url.searchParams.get("Digits");
   const rawClinic = url.searchParams.get("clinic") || "Dental Clinic";
   const clinic = rawClinic.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -43,7 +45,7 @@ async function handlePitch(req: Request) {
         Humne doctors ke liye PureBite Dental platform develop kiya hai, jisme patients direct website aur WhatsApp se booking kar sakte hain, automated reminders jate hain, aur complete digital patient records manage hote hain.
     </Speak>
     <Wait length="1"/>
-    <GetDigits action="https://pleadingly-nonfortifiable-tyron.ngrok-free.dev/api/calls/dental-pitch?clinic=${encodeURIComponent(clinic)}" method="POST" numDigits="1" timeout="7">
+    <GetDigits action="${base}/api/calls/dental-pitch?clinic=${encodeURIComponent(clinic)}" method="POST" numDigits="1" timeout="7">
         <Speak voice="Polly.Aditi" language="en-IN">
             Aap hamara live demo dekh sakte hain no 1 dental dot vercel dot app par. Agar aap 2 minute ka free WhatsApp demo chahte hain, toh kripya apne phone par 1 dabayein. Ya aap humein 9 5 1 9 2 0 2 5 0 9 par call ya WhatsApp kar sakte hain.
         </Speak>

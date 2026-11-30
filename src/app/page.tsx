@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAppStore } from "@/store/useAppStore";
 import Landing from "@/components/pages/Landing";
 import ToastContainer from "@/components/ui/Toast";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { hasServerSession, homePath } from "@/lib/auth";
 
 export default function Root() {
@@ -61,6 +62,7 @@ export default function Root() {
         />
       </div>
       <ToastContainer />
+      <ConfirmDialog />
     </>
   );
 }

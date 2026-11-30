@@ -1,3 +1,4 @@
+import os
 import urllib.request
 import urllib.parse
 import json
@@ -7,6 +8,8 @@ import time
 auth_id = 'MAMDE2YTGYZDQTMGFMNS'
 auth_token = 'ZDU5ZTIxOGMtYmE2NS00MDU0LTcwNTEtMDk5ZDBk'
 from_number = '918065535939'
+
+base_url = os.environ.get("PUBLIC_APP_URL") or "https://anthill-unwired-widely.ngrok-free.dev"
 
 creds = base64.b64encode(f'{auth_id}:{auth_token}'.encode()).decode()
 
@@ -58,7 +61,7 @@ dispatched = []
 for i, lead in enumerate(fresh_leads, 1):
     comp_enc = urllib.parse.quote(lead['company'])
     cat_enc = urllib.parse.quote(lead['category'])
-    answer_url = f"https://pleadingly-nonfortifiable-tyron.ngrok-free.dev/api/calls/south-services-pitch?company={comp_enc}&category={cat_enc}"
+    answer_url = f"{base_url}/api/calls/south-services-pitch?company={comp_enc}&category={cat_enc}"
     
     payload = {
         "from": from_number,

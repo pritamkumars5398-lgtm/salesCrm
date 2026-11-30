@@ -13,7 +13,7 @@ interface Props {
 const MAX_CHARS = 20000;
 
 export default function KnowledgePanel({ readOnly }: Props) {
-  const { activeAgent, showToast } = useAppStore();
+  const { activeAgent, showToast, askConfirm } = useAppStore();
   const agentId = activeAgent?._id;
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
@@ -71,7 +71,11 @@ export default function KnowledgePanel({ readOnly }: Props) {
   }
 
   async function remove(doc: KnowledgeDoc) {
-    if (!window.confirm(`Delete "${doc.title}"?`)) return;
+    if (!(await askConfirm({
+      title: `Delete "${doc.title}"?`,
+      confirmLabel: "Delete",
+      danger: true,
+    }))) return;
     try {
       await deleteKnowledge(doc._id);
       load();

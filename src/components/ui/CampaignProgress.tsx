@@ -17,6 +17,7 @@ export default function CampaignProgress() {
   const setActiveCampaign = useAppStore((s) => s.setActiveCampaign);
   const setPanelOpen = useAppStore((s) => s.setCampaignPanelOpen);
   const showToast = useAppStore((s) => s.showToast);
+  const askConfirm = useAppStore((s) => s.askConfirm);
 
   const [stopping, setStopping] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -28,7 +29,12 @@ export default function CampaignProgress() {
   async function handleStop(e?: React.MouseEvent) {
     if (e) e.stopPropagation();
     if (!activeCampaign || stopping) return;
-    if (!window.confirm("Stop this outreach run? Any leads not yet contacted will be stopped.")) return;
+    if (!(await askConfirm({
+      title: "Stop this outreach run?",
+      message: "Any leads not yet contacted will be stopped.",
+      confirmLabel: "Stop run",
+      danger: true,
+    }))) return;
     setStopping(true);
     doneToastShown.current = null;
     try {

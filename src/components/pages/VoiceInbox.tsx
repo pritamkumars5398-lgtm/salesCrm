@@ -42,6 +42,12 @@ interface Stats {
   yesterdayCalls: number;
 }
 
+const EMPTY_STATS: Stats = {
+  calls: 0, answered: 0, live: 0, talkSec: 0,
+  interested: 0, callback: 0, notInterested: 0,
+  todayCalls: 0, yesterdayCalls: 0,
+};
+
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "uncalled", label: "Not called" },
@@ -98,7 +104,7 @@ export default function VoiceInbox() {
   const agentId = activeAgent?._id;
 
   const [rows, setRows] = useState<CalledRow[]>([]);
-  const [stats, setStats] = useState<Stats>({ calls: 0, answered: 0, live: 0, talkSec: 0 });
+  const [stats, setStats] = useState<Stats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterId>("all");
   // Narrow by how the latest call went. Uncalled leads have no call, so they hide while these are set.
@@ -268,7 +274,7 @@ export default function VoiceInbox() {
       const data = await res.json();
       if (reqId !== callsReq.current) return; // a newer refresh already ran
       setRows(data.rows ?? []);
-      setStats(data.stats ?? { calls: 0, answered: 0, live: 0, talkSec: 0 });
+      setStats(data.stats ?? EMPTY_STATS);
     } catch {
       // next poll retries
     } finally {

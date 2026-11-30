@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconPlayerPlay, IconPlayerStop, IconSearch } from "@tabler/icons-react";
+import { useAppStore } from "@/store/useAppStore";
 
 export interface VoiceOption {
   voiceId: string;
@@ -31,6 +32,7 @@ const LANGUAGES = [
 
 /** Browse voices, hear each one's sample, pick one. Library voices are added to the account on save. */
 export default function VoicePicker({ agentId, accountVoices, selectedId, onSelect }: Props) {
+  const askConfirm = useAppStore((s) => s.askConfirm);
   const [tab, setTab] = useState<"library" | "account">("library");
   const [language, setLanguage] = useState("hi");
   const [gender, setGender] = useState("female");
@@ -154,11 +156,13 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
                 <p className="truncate text-[11px] text-text3">{[v.gender, v.age, v.accent, v.description].filter(Boolean).join(" · ")}</p>
               </div>
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (!isFree) {
-                    const ok = window.confirm(
-                      `"${v.name}" is a library/custom voice that requires an ElevenLabs Paid Plan via API.\n\nIf your account is on the Free tier, ElevenLabs will reject this voice. For free voices, choose Sarah, Jessica, Alice, Laura, Adam, Charlie, or use Google Gemini.\n\nDo you want to use this voice anyway?`
-                    );
+                    const ok = await askConfirm({
+                      title: `Use "${v.name}" anyway?`,
+                      message: "This voice needs a paid ElevenLabs plan — on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie — or use Google Gemini.",
+                      confirmLabel: "Use this voice",
+                    });
                     if (!ok) return;
                   }
                   onSelect(v);

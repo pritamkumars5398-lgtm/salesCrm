@@ -45,6 +45,7 @@ function Slider({ label, hint, value, min, max, step, onChange }: { label: strin
 /** Settings → Voice Calls: pick the agent's brain (LLM) and voice, hear samples, tune and save. */
 export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
   const showToast = useAppStore((s) => s.showToast);
+  const askConfirm = useAppStore((s) => s.askConfirm);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [draft, setDraft] = useState<Setup | null>(null);
   const [voice, setVoice] = useState<VoiceOption | null>(null);
@@ -125,7 +126,11 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
   }
 
   async function save() {
-    if (sharedWith.length && !window.confirm(`This ElevenLabs agent is also used by: ${sharedWith.join(", ")}.\nThe new voice and brain apply to their calls too. Save?`)) return;
+    if (sharedWith.length && !(await askConfirm({
+      title: "Save — this agent is shared?",
+      message: `This ElevenLabs agent is also used by: ${sharedWith.join(", ")}.\nThe new voice and brain apply to their calls too.`,
+      confirmLabel: "Save anyway",
+    }))) return;
     setSaving(true);
     try {
       const res = await fetch("/api/voice/elevenlabs/setup", {

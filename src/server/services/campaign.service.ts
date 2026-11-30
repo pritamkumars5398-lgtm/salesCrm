@@ -17,6 +17,8 @@ const CONCURRENCY = 3;
 export const BATCH_SLICE = 10;
 /** A running campaign with no progress for this long is considered stalled and resumable. */
 const STALL_MS = 5 * 60 * 1000;
+/** Newest failures kept on a campaign for the UI; older ones are dropped. */
+const MAX_FAILURES_KEPT = 200;
 
 export interface PreflightResult {
   ok: boolean;
@@ -242,6 +244,35 @@ export async function processCampaignSlice(
   const ignoreAgentStatus =
     opts.ignoreAgentStatus ?? (campaign.trigger === "manual" || campaign.trigger === "retry");
 
+  // sendOutreachToLead rejects these before it claims the lead, so the lead stays
+  // "pending" and the campaign can never reach remaining === 0. Fail it here instead
+  // of handing the scheduler a campaign it will reopen every few minutes forever.
+  if (pending.length > 0 && !ignoreAgentStatus) {
+    const agent = await Agent.findById(campaign.agentId).select("status").lean();
+    const blocker = !agent
+      ? "Workspace not found."
+      : agent.status === "inactive"
+        ? "Agent is unpublished. Please publish the agent first."
+        : null;
+    if (blocker) {
+      await Campaign.findByIdAndUpdate(campaignId, {
+        status: "failed",
+        finishedAt: new Date(),
+        lastProgressAt: new Date(),
+        $push: { failures: { $each: [{ leadName: "—", reason: blocker }], $slice: -MAX_FAILURES_KEPT } },
+      });
+      return { remaining: 0, campaign: await Campaign.findById(campaignId) };
+    }
+  }
+
+  const pendingBefore = await Lead.countDocuments({
+    _id: { $in: campaign.leadIds },
+    outreachStatus: "pending",
+  });
+
+  let failedInSlice = 0;
+  let sentInSlice = 0;
+
   await runPool(pending, async (lead) => {
     // Abort lead dispatch if campaign was stopped while this slice was in-flight
     const freshCampaign = await Campaign.findById(campaignId).select("status").lean();
@@ -255,15 +286,21 @@ export async function processCampaignSlice(
 
     const inc: Record<string, number> = {};
     const update: Record<string, unknown> = { lastProgressAt: new Date() };
-    if (result.sent) inc.sent = 1;
+    if (result.sent) { inc.sent = 1; sentInSlice++; }
     else if (result.skipped) inc.skipped = 1;
     else {
       inc.failed = 1;
+      failedInSlice++;
       update.$push = {
         failures: {
-          leadId: lead._id,
-          leadName: lead.fullName || `${lead.firstName} ${lead.lastName}`,
-          reason: result.error ?? "Unknown error",
+          $each: [{
+            leadId: lead._id,
+            leadName: lead.fullName || `${lead.firstName} ${lead.lastName}`,
+            reason: result.error ?? "Unknown error",
+          }],
+          // Only the latest few matter; an unbounded list grew to five figures
+          // on a stuck campaign and was reloaded on every slice.
+          $slice: -MAX_FAILURES_KEPT,
         },
       };
     }
@@ -279,6 +316,21 @@ export async function processCampaignSlice(
     _id: { $in: campaign.leadIds },
     outreachStatus: "pending",
   });
+
+  // Nothing moved and the leads errored rather than being skipped: whatever is
+  // blocking them won't clear by itself, so stop rather than loop on it forever.
+  // (An all-skipped slice is the 24h re-contact cooldown — that does clear.)
+  if (failedInSlice > 0 && sentInSlice === 0 && remaining >= pendingBefore) {
+    const stuck = await Campaign.findById(campaignId).lean();
+    const reason = stuck?.failures?.[stuck.failures.length - 1]?.reason ?? "Outreach made no progress.";
+    await Campaign.findByIdAndUpdate(campaignId, {
+      status: "failed",
+      finishedAt: new Date(),
+      lastProgressAt: new Date(),
+    });
+    console.error(`[Campaign ${campaignId}] stopped — no lead could be processed: ${reason}`);
+    return { remaining: 0, campaign: await Campaign.findById(campaignId) };
+  }
 
   if (remaining === 0) {
     const fresh = await Campaign.findById(campaignId).lean();

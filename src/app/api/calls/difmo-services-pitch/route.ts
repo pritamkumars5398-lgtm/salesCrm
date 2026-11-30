@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPublicAppUrl } from "@/server/services/call.service";
 
 export async function GET(req: Request) {
   return handleServicesPitch(req);
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
 
 async function handleServicesPitch(req: Request) {
   const url = new URL(req.url);
+  const base = getPublicAppUrl(req) ?? "https://anthill-unwired-widely.ngrok-free.dev";
   const digits = url.searchParams.get("Digits");
   const rawCompany = url.searchParams.get("company") || "Business";
   const company = rawCompany.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -43,7 +45,7 @@ async function handleServicesPitch(req: Request) {
         Hamare 25 se zyada mobile applications Google Play Store par live hain. Hum companies ke operations automate karne aur digital sales badhane mein madad karte hain.
     </Speak>
     <Wait length="1"/>
-    <GetDigits action="https://pleadingly-nonfortifiable-tyron.ngrok-free.dev/api/calls/difmo-services-pitch?company=${encodeURIComponent(company)}" method="POST" numDigits="1" timeout="7">
+    <GetDigits action="${base}/api/calls/difmo-services-pitch?company=${encodeURIComponent(company)}" method="POST" numDigits="1" timeout="7">
         <Speak voice="Polly.Aditi" language="en-IN">
             Agar aap apne business ke liye custom mobile app, website ya AI automation chahte hain, toh kripya apne phone par 1 dabayein. Hum 2 minute mein full brochure aur live apps link aapke WhatsApp par bhej denge. Ya aap humein 9 5 1 9 2 0 2 5 0 9 par call kar sakte hain.
         </Speak>

@@ -72,7 +72,7 @@ const HIDDEN_COLS_KEY = "leads.hiddenColumns";
 const OPTIONAL_COLUMNS = ["Company", "Location", "Source", "Channels", "Status", "Added", "Action"];
 
 export default function Leads({ onAddLead }: Props) {
-  const { activeAgent, leads, setLeads, updateLead, removeLeads, openDrawer, showToast, updateAgentLeadCount, activeCampaign, setActiveCampaign, setCampaignPanelOpen, syncing } = useAppStore();
+  const { activeAgent, leads, setLeads, updateLead, removeLeads, openDrawer, showToast, updateAgentLeadCount, activeCampaign, setActiveCampaign, setCampaignPanelOpen, syncing, askConfirm } = useAppStore();
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -369,7 +369,12 @@ export default function Leads({ onAddLead }: Props) {
       const when = lead.lastContactedAt
         ? `on ${new Date(lead.lastContactedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
         : "earlier";
-      if (!confirm(`${lead.fullName} was already outreached ${when}. Send another message?`)) {
+      const again = await askConfirm({
+        title: `${lead.fullName} was already outreached ${when}.`,
+        message: "Send them another message anyway?",
+        confirmLabel: "Send anyway",
+      });
+      if (!again) {
         showToast(`${lead.fullName} was already outreached ${when} — skipped.`, "error");
         return;
       }
@@ -448,7 +453,12 @@ export default function Leads({ onAddLead }: Props) {
   async function trashLeads(ids: string[], opts: { confirmLabel?: string } = {}) {
     if (!activeAgent || ids.length === 0 || deleting) return;
     const label = opts.confirmLabel ?? `${ids.length} lead${ids.length !== 1 ? "s" : ""}`;
-    if (!confirm(`Move ${label} to Trash? You can restore ${ids.length === 1 ? "it" : "them"} later.`)) return;
+    if (!(await askConfirm({
+      title: `Move ${label} to Trash?`,
+      message: `You can restore ${ids.length === 1 ? "it" : "them"} later.`,
+      confirmLabel: "Move to Trash",
+      danger: true,
+    }))) return;
     setDeleting(true);
     // Optimistic: drop from the active table immediately (also fixes agent leadCount).
     removeLeads(ids);
@@ -486,7 +496,12 @@ export default function Leads({ onAddLead }: Props) {
   async function deleteForever(ids: string[], opts: { confirmLabel?: string } = {}) {
     if (!activeAgent || ids.length === 0 || deleting) return;
     const label = opts.confirmLabel ?? `${ids.length} lead${ids.length !== 1 ? "s" : ""}`;
-    if (!confirm(`Permanently delete ${label}? This also removes their conversations and CANNOT be undone.`)) return;
+    if (!(await askConfirm({
+      title: `Permanently delete ${label}?`,
+      message: "This also removes their conversations and cannot be undone.",
+      confirmLabel: "Delete forever",
+      danger: true,
+    }))) return;
     setDeleting(true);
     setLeads(leads.filter((l) => !ids.includes(l._id))); // optimistic: leave the Trash list
     clearSelection(ids);
@@ -504,7 +519,12 @@ export default function Leads({ onAddLead }: Props) {
 
   async function cleanupIncomplete() {
     if (!activeAgent) return;
-    if (!confirm("Delete all leads missing an email or phone number? This cannot be undone.")) return;
+    if (!(await askConfirm({
+      title: "Delete all leads missing an email or phone number?",
+      message: "This cannot be undone.",
+      confirmLabel: "Delete them",
+      danger: true,
+    }))) return;
     const res = await fetch(`/api/leads?agentId=${activeAgent._id}`, { method: "DELETE" });
     const data = await res.json();
     if (res.ok) {

@@ -9,6 +9,21 @@ export interface Toast {
   type: "success" | "error";
 }
 
+export interface ConfirmRequest {
+  title: string;
+  message?: string;
+  /** Label of the button that goes ahead; defaults to "Confirm". */
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Red confirm button for anything destructive (hanging up, deleting). */
+  danger?: boolean;
+}
+
+/** The open request plus the resolver that askConfirm() is awaiting. */
+interface PendingConfirm extends ConfirmRequest {
+  resolve: (ok: boolean) => void;
+}
+
 export interface UiSlice {
   currentPage: Page;
   setPage: (page: Page) => void;
@@ -21,6 +36,14 @@ export interface UiSlice {
   toasts: Toast[];
   showToast: (message: string, type?: "success" | "error") => void;
   dismissToast: (id: string) => void;
+
+  /**
+   * Replaces window.confirm: resolves true when the user goes ahead.
+   * The dialog itself is rendered once per shell by <ConfirmDialog />.
+   */
+  confirmRequest: PendingConfirm | null;
+  askConfirm: (request: ConfirmRequest) => Promise<boolean>;
+  resolveConfirm: (ok: boolean) => void;
 
   loading: Record<string, boolean>;
   setLoading: (key: string, val: boolean) => void;
@@ -63,6 +86,19 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
   },
   dismissToast: (id) =>
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+  confirmRequest: null,
+  askConfirm: (request) =>
+    new Promise<boolean>((resolve) => {
+      // A second ask while one is open: answer the first "no" so its caller unblocks.
+      get().confirmRequest?.resolve(false);
+      set({ confirmRequest: { ...request, resolve } });
+    }),
+  resolveConfirm: (ok) => {
+    const pending = get().confirmRequest;
+    set({ confirmRequest: null });
+    pending?.resolve(ok);
+  },
 
   loading: {},
   setLoading: (key, val) =>

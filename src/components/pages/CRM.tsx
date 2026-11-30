@@ -21,7 +21,7 @@ const CRM_COLUMNS = [
 ] as const;
 
 export default function CRM() {
-  const { activeAgent, leads, setLeads, updateLead, updateAgentLeadCount, openDrawer, showToast } = useAppStore();
+  const { activeAgent, leads, setLeads, updateLead, updateAgentLeadCount, openDrawer, showToast, askConfirm } = useAppStore();
   const stageLabels = usePipelineLabels(activeAgent?._id);
   const [loading, setLoading] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -44,7 +44,12 @@ export default function CRM() {
       const when = lead.lastContactedAt
         ? `on ${new Date(lead.lastContactedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
         : "earlier";
-      if (!confirm(`${lead.fullName} was already outreached ${when}. Send another message?`)) {
+      const again = await askConfirm({
+        title: `${lead.fullName} was already outreached ${when}.`,
+        message: "Send them another message anyway?",
+        confirmLabel: "Send anyway",
+      });
+      if (!again) {
         showToast(`${lead.fullName} was already outreached ${when} — skipped.`, "error");
         return;
       }

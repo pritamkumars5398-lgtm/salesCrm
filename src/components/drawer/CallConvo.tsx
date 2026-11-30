@@ -77,7 +77,7 @@ function useNow(enabled: boolean) {
 }
 
 export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
-  const { showToast, updateLead, activeAgent } = useAppStore();
+  const { showToast, updateLead, activeAgent, askConfirm } = useAppStore();
   const [calls, setCalls] = useState<CallRecord[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [dialing, setDialing] = useState(false);
@@ -162,7 +162,16 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
   async function endCall(call: CallRecord) {
     if (ending) return;
     const ringing = call.status !== "in_progress";
-    if (!confirm(ringing ? `Cancel the call to ${lead.fullName}?` : `Hang up the call with ${lead.fullName} now?`)) return;
+    const ok = await askConfirm({
+      title: ringing ? `Cancel the call to ${lead.fullName}?` : `Hang up the call with ${lead.fullName}?`,
+      message: ringing
+        ? "They are still being dialed — they won't see a missed call from us."
+        : "The call ends right away and the transcript so far is kept.",
+      confirmLabel: ringing ? "Cancel call" : "Hang up",
+      cancelLabel: "Keep calling",
+      danger: true,
+    });
+    if (!ok) return;
     setEnding(true);
     try {
       const res = await fetch(`/api/voice/hangup?callId=${call._id}`, { method: "POST" });

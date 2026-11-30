@@ -17,7 +17,7 @@ const primaryBg = { background: "linear-gradient(135deg, #df2a2a, #f24444)" };
 
 export default function TeamPanel() {
   const router = useRouter();
-  const { activeAgent, agents, updateAgent, removeAgent, showToast } = useAppStore();
+  const { activeAgent, agents, updateAgent, removeAgent, showToast, askConfirm } = useAppStore();
   const orgId = activeAgent?.organizationId;
   const [org, setOrg] = useState<OrganizationDetail | null>(null);
   const [orgName, setOrgName] = useState("");
@@ -154,9 +154,19 @@ export default function TeamPanel() {
                 )}
                 {(editable || (m.isMe && m.role !== "owner")) && (
                   <button
-                    onClick={() => window.confirm(m.isMe ? "Leave this organization?" : `Remove ${m.name} from the organization?`)
-                      && run(() => removeMember(org._id, m.userId), m.isMe ? "You left the organization" : "Member removed")
-                        .then((ok) => { if (ok && m.isMe) window.location.replace("/dashboard/default"); })}
+                    onClick={async () => {
+                      const confirmed = await askConfirm({
+                        title: m.isMe ? "Leave this organization?" : `Remove ${m.name} from the organization?`,
+                        message: m.isMe
+                          ? "You lose access to its workspaces straight away."
+                          : "They lose access to its workspaces straight away.",
+                        confirmLabel: m.isMe ? "Leave" : "Remove",
+                        danger: true,
+                      });
+                      if (!confirmed) return;
+                      const ok = await run(() => removeMember(org._id, m.userId), m.isMe ? "You left the organization" : "Member removed");
+                      if (ok && m.isMe) window.location.replace("/dashboard/default");
+                    }}
                     className="text-[12px] font-semibold text-red-500"
                   >
                     {m.isMe ? "Leave" : "Remove"}

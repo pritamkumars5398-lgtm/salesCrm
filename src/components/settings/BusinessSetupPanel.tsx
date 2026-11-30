@@ -75,7 +75,7 @@ const Card = ({ step, title, sub, children }: { step: number; title: string; sub
 
 
 export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?: boolean; onOpenTab: (tab: string) => void }) {
-  const { activeAgent, agents, setActiveAgent, showToast } = useAppStore();
+  const { activeAgent, agents, setActiveAgent, showToast, askConfirm } = useAppStore();
   const router = useRouter();
   const agentId = activeAgent?._id;
   const others = agents.filter((a) => a._id !== agentId);
@@ -148,10 +148,16 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     }
   }
 
-  function switchWorkspace(id: string) {
+  async function switchWorkspace(id: string) {
     const next = agents.find((a) => a._id === id);
     if (!next || id === agentId) return;
-    if (dirtyKeys.length && !window.confirm("You have unsaved changes for this business. Leave without saving?")) return;
+    if (dirtyKeys.length && !(await askConfirm({
+      title: "You have unsaved changes for this business.",
+      message: "Leave without saving?",
+      confirmLabel: "Leave",
+      cancelLabel: "Stay",
+      danger: true,
+    }))) return;
     setActiveAgent(next);
     router.push(`/settings/${id}?tab=business`);
   }

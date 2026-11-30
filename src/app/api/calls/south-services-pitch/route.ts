@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPublicAppUrl } from "@/server/services/call.service";
 
 export async function GET(req: Request) {
   return handleSouthPitch(req);
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
 
 async function handleSouthPitch(req: Request) {
   const url = new URL(req.url);
+  const base = getPublicAppUrl(req) ?? "https://anthill-unwired-widely.ngrok-free.dev";
   const digits = url.searchParams.get("Digits");
   const rawCompany = url.searchParams.get("company") || "your business";
   const category = url.searchParams.get("category") || "general";
@@ -51,7 +53,7 @@ async function handleSouthPitch(req: Request) {
         I noticed ${company} in Bangalore has great customer reviews. ${valueOffer}
     </Speak>
     <Wait length="1"/>
-    <GetDigits action="https://pleadingly-nonfortifiable-tyron.ngrok-free.dev/api/calls/south-services-pitch?company=${encodeURIComponent(company)}&amp;category=${encodeURIComponent(category)}" method="POST" numDigits="1" timeout="7">
+    <GetDigits action="${base}/api/calls/south-services-pitch?company=${encodeURIComponent(company)}&amp;category=${encodeURIComponent(category)}" method="POST" numDigits="1" timeout="7">
         <Speak voice="Polly.Aditi" language="en-IN">
             If you would like a quick two-minute live demo sent directly to your WhatsApp, please press 1 on your phone keypad now. Or reach us anytime on 9 5 1 9 2 0 2 5 0 9.
         </Speak>

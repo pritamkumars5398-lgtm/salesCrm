@@ -167,7 +167,7 @@ function PlanCard({
 }
 
 export default function Plans() {
-  const { activeAgent, agents, showToast, isSuperadmin } = useAppStore();
+  const { activeAgent, agents, showToast, isSuperadmin, askConfirm } = useAppStore();
   const [data, setData] = useState<UsageData | null>(null);
   const [billing, setBilling] = useState<BillingData | null>(null);
   const [busy, setBusy] = useState(false);
@@ -211,7 +211,12 @@ export default function Plans() {
     const lose = days && billing?.plan?.purchased !== "free"
       ? `\n\nYou still have ${days} paid day${days === 1 ? "" : "s"} of ${PLANS[billing!.plan!.purchased].name} — they're lost (no refund).`
       : "";
-    if (!window.confirm(`Switch to Free now?${lose}${limitWarnings("free")}`)) return;
+    if (!(await askConfirm({
+      title: "Switch to Free now?",
+      message: `${lose}${limitWarnings("free")}`.trim() || undefined,
+      confirmLabel: "Switch to Free",
+      danger: true,
+    }))) return;
     setBusy(true);
     try {
       await apiFetch("/api/usage", { method: "PATCH", body: JSON.stringify({ agentId: activeAgent._id, planId: "free" }) });
@@ -231,11 +236,14 @@ export default function Plans() {
     if (current && !current.expired && current.purchased !== "free" && current.purchased !== planId && current.daysLeft) {
       const credit = Math.floor(current.daysLeft * PLANS[current.purchased].priceINR / PLANS[planId].priceINR);
       const downgrade = order.indexOf(planId) < order.indexOf(current.purchased);
-      const msg = `Switch from ${PLANS[current.purchased].name} to ${PLANS[planId].name}?\n\n`
-        + `${PLANS[planId].name} starts as soon as you pay, for 30 days`
+      const msg = `${PLANS[planId].name} starts as soon as you pay, for 30 days`
         + (credit > 0 ? ` + about ${credit} extra day${credit === 1 ? "" : "s"} from your unused ${PLANS[current.purchased].name} time.` : ".")
         + (downgrade ? limitWarnings(planId) : "");
-      if (!window.confirm(msg)) return;
+      if (!(await askConfirm({
+        title: `Switch from ${PLANS[current.purchased].name} to ${PLANS[planId].name}?`,
+        message: msg,
+        confirmLabel: "Switch plan",
+      }))) return;
     }
     setBusy(true);
     try {

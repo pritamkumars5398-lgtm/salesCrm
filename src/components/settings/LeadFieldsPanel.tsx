@@ -20,7 +20,7 @@ const sectionTitle = "text-[14px] font-semibold text-text";
 const hint = "text-[12px] text-text3 leading-relaxed";
 
 export default function LeadFieldsPanel({ readOnly }: Props) {
-  const { activeAgent, showToast } = useAppStore();
+  const { activeAgent, showToast, askConfirm } = useAppStore();
   const queryClient = useQueryClient();
   const agentId = activeAgent?._id;
   const [fields, setFields] = useState<LeadFieldDef[]>([]);
@@ -81,7 +81,12 @@ export default function LeadFieldsPanel({ readOnly }: Props) {
   }
 
   async function removeField(field: LeadFieldDef) {
-    if (!window.confirm(`Delete "${field.label}"? Its value is removed from every lead.`)) return;
+    if (!(await askConfirm({
+      title: `Delete "${field.label}"?`,
+      message: "Its value is removed from every lead.",
+      confirmLabel: "Delete field",
+      danger: true,
+    }))) return;
     try {
       const res = await deleteLeadField(field._id!);
       if (res.affectedGroups.length) {

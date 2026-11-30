@@ -24,7 +24,7 @@ function getInitials(name: string) {
 
 export default function Profile() {
   const router = useRouter();
-  const { userName, userEmail, logout, setPage, showToast } = useAppStore();
+  const { userName, userEmail, logout, setPage, showToast, askConfirm } = useAppStore();
 
   const [name, setName]         = useState(userName);
   const [email]                 = useState(userEmail);
@@ -210,11 +210,16 @@ export default function Profile() {
                   <p style={{ fontSize: 12, color: "var(--color-text3)", margin: "3px 0 0" }}>End your current session</p>
                 </div>
                 <button
-                  onClick={() => {
-                    if (window.confirm("Are you sure you want to log out?")) {
-                      logout();
-                      router.push("/");
-                    }
+                  onClick={async () => {
+                    const ok = await askConfirm({
+                      title: "Log out?",
+                      message: "You'll need to sign in again to get back in.",
+                      confirmLabel: "Log out",
+                      danger: true,
+                    });
+                    if (!ok) return;
+                    logout();
+                    router.push("/");
                   }}
                   style={{
                     display: "flex", alignItems: "center", gap: 7,

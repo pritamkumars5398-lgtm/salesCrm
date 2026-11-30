@@ -16,7 +16,7 @@ interface Props {
 
 export default function LeadGroupsPanel({ readOnly }: Props) {
   const router = useRouter();
-  const { activeAgent, showToast } = useAppStore();
+  const { activeAgent, showToast, askConfirm } = useAppStore();
   const agentId = activeAgent?._id;
   const [groups, setGroups] = useState<LeadGroup[]>([]);
   const [fields, setFields] = useState<LeadFieldDef[]>([]);
@@ -49,7 +49,12 @@ export default function LeadGroupsPanel({ readOnly }: Props) {
   }
 
   async function remove(group: LeadGroup) {
-    if (!window.confirm(`Delete the group "${group.name}"? The leads stay — they're only taken out of the group.`)) return;
+    if (!(await askConfirm({
+      title: `Delete the group "${group.name}"?`,
+      message: "The leads stay — they're only taken out of the group.",
+      confirmLabel: "Delete group",
+      danger: true,
+    }))) return;
     try {
       await deleteLeadGroup(group._id);
       showToast("Group deleted", "success");

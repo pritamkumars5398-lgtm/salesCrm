@@ -2,14 +2,18 @@
 
 set -euo pipefail
 
-# Your SalesCRM Ngrok Token
+# Your SalesCRM Ngrok Token (kept here on purpose: .env is not shared in dev)
 NGROK_AUTHTOKEN="3Miw0cpx5LlfmSCj1zRyQTbAcPb_33pFFX7JRQp6KYjvzSmBq"
 PORT="3000"
+
+# Domain comes from .env so the tunnel and PUBLIC_APP_URL can never drift apart.
+NGROK_DOMAIN="$(sed -n 's/^NGROK_DOMAIN=//p' .env 2>/dev/null | tail -n 1)"
+NGROK_DOMAIN="${NGROK_DOMAIN:-anthill-unwired-widely.ngrok-free.dev}"
 
 start_ngrok() {
   local cmd=(
     npx ngrok http "$PORT"
-    --domain "anthill-unwired-widely.ngrok-free.dev"
+    --domain "$NGROK_DOMAIN"
     --authtoken "$NGROK_AUTHTOKEN"
     --log stdout
     --log-format logfmt

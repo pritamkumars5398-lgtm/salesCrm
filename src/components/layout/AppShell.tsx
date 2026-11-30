@@ -10,6 +10,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import Topbar from "@/components/layout/Topbar";
 import ConversationDrawer from "@/components/drawer/ConversationDrawer";
 import ToastContainer from "@/components/ui/Toast";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import AddLeadModal from "@/components/ui/AddLeadModal";
 import SyncPanel from "@/components/ui/SyncPanel";
 import SyncPreviewModal from "@/components/sync/SyncPreviewModal";
@@ -257,6 +258,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       />
       <AssistantPanel />
       <ToastContainer />
+      <ConfirmDialog />
     </div>
   );
 }

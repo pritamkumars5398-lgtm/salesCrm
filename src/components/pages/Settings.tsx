@@ -23,7 +23,7 @@ import ElevenLabsVoiceStudio from "@/components/settings/ElevenLabsVoiceStudio";
 import GeminiVoiceStudio from "@/components/settings/GeminiVoiceStudio";
 
 export default function Settings() {
-  const { activeAgent, showToast, agents, updateAgent, isSuperadmin } = useAppStore();
+  const { activeAgent, showToast, agents, updateAgent, isSuperadmin, askConfirm } = useAppStore();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [active, setActive] = useState("business");
@@ -381,9 +381,12 @@ export default function Settings() {
         setToggles(newToggles);
         showToast(`Loaded ${activeCard.title} settings from ${sourceAgent.name}. Click 'Save changes' to apply.`);
       } else {
-        const confirmCopy = window.confirm(
-          `Are you sure you want to copy all integration configurations (AI Brain, WhatsApp, Voice, Email, SMS, Calendly) from ${sourceAgent.name} to ${activeAgent.name}? This will overwrite existing integration settings.`
-        );
+        const confirmCopy = await askConfirm({
+          title: `Copy all integrations from ${sourceAgent.name} to ${activeAgent.name}?`,
+          message: "AI Brain, WhatsApp, Voice, Email, SMS and Calendly settings are copied over, replacing what this workspace has now.",
+          confirmLabel: "Copy settings",
+          danger: true,
+        });
         if (!confirmCopy) return;
 
         const integrationKeys: string[] = [];
