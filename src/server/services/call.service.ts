@@ -12,6 +12,7 @@ import { currentMonth } from "@/lib/utils/date";
 import { makePlivoCall, normalizeDialableNumber, hangupPlivoCall, cancelPlivoRequest } from "@/lib/plivo-service";
 import { getVoiceConfig, VoiceConfig, getSettingsMap, getWhatsAppConfig } from "./settings.service";
 import { sendWhatsAppMessage } from "./whatsapp.service";
+import { getEmailConfig, sendEmail } from "@/lib/email-service";
 import { analyzeCallTranscript, generateCallFollowUpWhatsApp } from "./ai.service";
 import { buildCallInstructions } from "./call-prompt";
 import { applyAiFieldValues } from "./playbook.service";
@@ -377,6 +378,130 @@ export async function sendCallWhatsAppDetails(
     agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "whatsapp",
     event: source === "during_call" ? "WhatsApp details sent during call" : "WhatsApp details sent after call",
     detail: message.slice(0, 2000),
+  });
+  emitLeadUpdate(lead._id);
+  return { ok: true };
+}
+
+/**
+ * A spoken address only counts once the agent has read it back and the lead
+ * confirmed it, so the shape is all we can still check here. Deliberately
+ * strict about the obvious dictation slips (spaces, a missing TLD, "at"/"dot"
+ * left as words) rather than clever — a wrong address silently goes nowhere.
+ */
+export function parseSpokenEmail(raw: string): { email?: string; error?: string } {
+  let v = String(raw || "").trim().toLowerCase();
+  if (!v) return { error: "No email address given." };
+  // Dictation leaves these as words often enough to be worth undoing.
+  v = v
+    .replace(/\s+at\s+the\s+rate\s+(of\s+)?/g, "@")
+    .replace(/\s+at\s+/g, "@")
+    .replace(/\s+dot\s+/g, ".")
+    .replace(/\s+underscore\s+/g, "_")
+    .replace(/\s+(dash|hyphen)\s+/g, "-")
+    .replace(/\s+/g, "");
+  if (!/^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/.test(v)) {
+    return { error: "That doesn't look like a complete email address." };
+  }
+  if (v.length > 254) return { error: "That email address is too long." };
+  return { email: v };
+}
+
+/**
+ * Email the lead our details — the fallback for when WhatsApp can't carry them.
+ * `spokenEmail` is an address the lead gave on the call: it is validated, then
+ * saved to the lead so the next channel has it too.
+ */
+export async function sendCallEmailDetails(
+  callId: string,
+  topic: string,
+  spokenEmail?: string,
+): Promise<{ ok: boolean; alreadySent?: boolean; error?: string }> {
+  const call = await Call.findById(callId);
+  if (!call) return { ok: false, error: "Call not found" };
+  if (call.emailSentAt) return { ok: true, alreadySent: true };
+  if (!call.leadId) return { ok: false, error: "Test calls don't send email." };
+  const lead = await Lead.findById(call.leadId);
+  if (!lead) return { ok: false, error: "Lead not found" };
+  const agentId = String(call.agentId);
+
+  const fail = async (error: string) => {
+    await Call.updateOne({ _id: call._id }, { $set: { emailError: error.slice(0, 300) } });
+    emitLeadUpdate(lead._id);
+    return { ok: false, error };
+  };
+
+  let target: string | undefined = lead.email || undefined;
+  if (spokenEmail) {
+    const parsed = parseSpokenEmail(spokenEmail);
+    if (parsed.error) return { ok: false, error: `${parsed.error} Please ask them to say it again.` };
+    target = parsed.email;
+  }
+  if (!target) return fail("We have no email address for this lead — ask them for one.");
+
+  const cfg = await getEmailConfig(agentId);
+  if (!cfg) return fail("Email isn't configured (Settings → Email).");
+  if (!(await checkUsageLimit(agentId, "emailsSent", 1))) return fail("Monthly email limit reached for your plan.");
+
+  // Claim the send so the in-call tool and any retry can't both go out.
+  const claimed = await Call.findOneAndUpdate(
+    { _id: call._id, $or: [{ emailSentAt: null }, { emailSentAt: { $exists: false } }] },
+    { $set: { emailSentAt: new Date() }, $unset: { emailError: "" } },
+  );
+  if (!claimed) return { ok: true, alreadySent: true };
+
+  const s = await getSettingsMap(agentId, ["businessWebsite", "calendlyLink", "docLink", "businessPhone", "callLanguage", "agentName"]);
+  const agent = await Agent.findById(agentId).select("name").lean();
+  const senderName = s.agentName || agent?.name || "our team";
+  const leadName = lead.fullName || lead.company || "there";
+  let body: string;
+  try {
+    const history = await getLeadHistory(lead._id, { maxChars: 1500 }).catch(() => null);
+    body = await generateCallFollowUpWhatsApp(agentId, {
+      leadName, company: lead.company, topic, language: s.callLanguage || "English", senderName,
+      history: history?.hasHistory ? history.timeline : undefined,
+    });
+  } catch {
+    body = `Hi ${leadName}, thank you for your time on the call today. As discussed, here are our details.`;
+  }
+  // Same rule as WhatsApp: links and numbers are ours, never written by the AI.
+  const details = [
+    s.businessWebsite && `Website: ${withScheme(s.businessWebsite)}`,
+    s.calendlyLink && `Book a free call: ${s.calendlyLink}`,
+    s.docLink && withScheme(s.docLink) !== withScheme(s.businessWebsite || "") && `Details: ${withScheme(s.docLink)}`,
+    s.businessPhone && `Call us: ${s.businessPhone}`,
+  ].filter(Boolean);
+  const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n– ${senderName}`;
+  const subject = `As discussed on our call — ${senderName}`;
+
+  try {
+    await sendEmail(cfg, target, subject, message);
+  } catch (err) {
+    await Call.updateOne({ _id: call._id }, { $set: { emailSentAt: null } });
+    return fail(`Email send failed: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+  }
+
+  // Only keep an address the send actually worked for.
+  if (target !== lead.email) {
+    await Lead.updateOne({ _id: lead._id }, {
+      $set: { email: target },
+      $push: { history: { field: "email", from: lead.email || "—", to: target, by: "AI Voice Agent", at: new Date(), note: "Given by the lead on a call" } },
+    });
+  }
+
+  await Usage.findOneAndUpdate({ agentId, month: currentMonth() }, { $inc: { emailsSent: 1 } }, { upsert: true });
+  await Conversation.findOneAndUpdate(
+    { leadId: lead._id, channel: "email" },
+    {
+      $setOnInsert: { agentId: call.agentId },
+      $push: { messages: { role: "agent", content: `Subject: ${subject}\n\n${message}`, timestamp: new Date(), meta: { type: "call_follow_up", callId: String(call._id) } } },
+    },
+    { upsert: true }
+  );
+  await Activity.create({
+    agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "email",
+    event: "Email details sent during call",
+    detail: `To: ${target}\n\n${message}`.slice(0, 2000),
   });
   emitLeadUpdate(lead._id);
   return { ok: true };

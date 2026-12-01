@@ -51,6 +51,9 @@ export interface ICall extends Document {
   /** WhatsApp follow-up with our details (sent during or right after the call) */
   whatsappSentAt?: Date | null;
   whatsappError?: string;
+  /** Email follow-up — the fallback when WhatsApp can't carry the details */
+  emailSentAt?: Date | null;
+  emailError?: string;
   bridgeEndedAt?: Date;
   finalizedAt?: Date | null;
   /** full agent instructions + opening line, built from the workspace playbook when the call is placed */
@@ -103,6 +106,8 @@ const CallSchema = new Schema<ICall>(
     endedByUser: { type: Boolean },
     whatsappSentAt: { type: Date, default: null },
     whatsappError:  { type: String },
+    emailSentAt: { type: Date, default: null },
+    emailError:  { type: String },
     bridgeEndedAt: { type: Date },
     finalizedAt:   { type: Date, default: null },
     aiPrompt:       { type: String, select: false },

@@ -76,7 +76,7 @@ function permissionFrom(r: ElevenResult): { granted: boolean | null; invalidKey?
 export const GREETING_VARIABLE = "{{greeting}}";
 const GREETING_PLACEHOLDERS = { greeting: "नमस्ते! मैं प्रिया बोल रही हूँ।", company_name: "your business" };
 
-function agentIssues(agent: any, language: string | null, whatsappToolId?: string | null): string[] {
+function agentIssues(agent: any, language: string | null, callToolIds: Record<string, string> = {}): string[] {
   const issues: string[] = [];
   const cfg = agent?.conversation_config ?? {};
   const out = cfg.tts?.agent_output_audio_format;
@@ -97,8 +97,12 @@ function agentIssues(agent: any, language: string | null, whatsappToolId?: strin
   if (!tools.voicemail_detection) issues.push("Voicemail detection is off.");
   if (!(cfg.turn?.silence_end_call_timeout > 0)) issues.push("No silence timeout — a silent line is never ended.");
   const toolIds: string[] = cfg.agent?.prompt?.tool_ids ?? [];
-  if (!whatsappToolId || !toolIds.includes(whatsappToolId)) {
+  const attached = (name: string) => !!callToolIds[name] && toolIds.includes(callToolIds[name]);
+  if (!attached(WHATSAPP_TOOL_NAME)) {
     issues.push("The agent can't send WhatsApp details during calls (send_whatsapp_details tool not attached) — they'll go out after the call instead.");
+  }
+  if (!attached(EMAIL_TOOL_NAME)) {
+    issues.push("The agent can't fall back to email during calls (send_email_details tool not attached) — press Fix to attach it.");
   }
   return issues;
 }
@@ -120,16 +124,46 @@ const WHATSAPP_TOOL_CONFIG = {
   response_timeout_secs: 20,
 };
 
-/** Find (or create) the account's send_whatsapp_details client tool and return its id. */
-async function ensureWhatsAppTool(apiKey: string): Promise<{ id?: string; error?: string }> {
+export const EMAIL_TOOL_NAME = "send_email_details";
+
+const EMAIL_TOOL_CONFIG = {
+  type: "client",
+  name: EMAIL_TOOL_NAME,
+  description:
+    "Email the lead our company details. Use this only when WhatsApp could not deliver them, or when the lead asks for email instead. "
+    + "Pass `email` only when the lead said an address out loud on this call and you have read it back to them and they confirmed it. "
+    + "Leave `email` out to use the address already on their record.",
+  parameters: {
+    type: "object",
+    properties: {
+      topic: { type: "string", description: "What the lead needs and any agreed day/time, e.g. 'pricing for clinic automation, call back Friday 4 PM'" },
+      email: { type: "string", description: "The address the lead spelled out and confirmed on this call. Omit it if you are using the address we already hold." },
+    },
+    required: ["topic"],
+  },
+  expects_response: true,
+  response_timeout_secs: 20,
+};
+
+const CALL_TOOLS: { name: string; config: unknown }[] = [
+  { name: WHATSAPP_TOOL_NAME, config: WHATSAPP_TOOL_CONFIG },
+  { name: EMAIL_TOOL_NAME, config: EMAIL_TOOL_CONFIG },
+];
+
+/** Find (or create) the account's client tools for phone calls and return their ids by name. */
+async function ensureCallTools(apiKey: string): Promise<{ ids: Record<string, string>; error?: string }> {
   const list = await el(apiKey, "/convai/tools");
-  if (list.status === 200) {
-    const found = (list.data.tools ?? []).find((t: any) => t.tool_config?.name === WHATSAPP_TOOL_NAME);
-    if (found?.id) return { id: found.id };
+  const existing: any[] = list.status === 200 ? list.data.tools ?? [] : [];
+  const ids: Record<string, string> = {};
+  let error: string | undefined;
+  for (const { name, config } of CALL_TOOLS) {
+    const found = existing.find((t: any) => t.tool_config?.name === name);
+    if (found?.id) { ids[name] = found.id; continue; }
+    const created = await el(apiKey, "/convai/tools", { method: "POST", body: JSON.stringify({ tool_config: config }) });
+    if (created.status >= 200 && created.status < 300 && created.data?.id) ids[name] = created.data.id;
+    else error ??= errorInfo(created).message;
   }
-  const created = await el(apiKey, "/convai/tools", { method: "POST", body: JSON.stringify({ tool_config: WHATSAPP_TOOL_CONFIG }) });
-  if (created.status >= 200 && created.status < 300 && created.data?.id) return { id: created.data.id };
-  return { error: errorInfo(created).message };
+  return { ids, error };
 }
 
 export function elevenLanguageCode(callLanguage: string): string | null {
@@ -166,13 +200,17 @@ export async function checkElevenLabs(apiKey: string, agentId: string, callLangu
       el(apiKey, `/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`),
       el(apiKey, "/convai/tools"),
     ]);
-    const whatsappToolId = tools.status === 200
-      ? (tools.data.tools ?? []).find((t: any) => t.tool_config?.name === WHATSAPP_TOOL_NAME)?.id ?? null
-      : null;
+    const callToolIds: Record<string, string> = {};
+    if (tools.status === 200) {
+      for (const t of tools.data.tools ?? []) {
+        const name = t.tool_config?.name;
+        if (t.id && (name === WHATSAPP_TOOL_NAME || name === EMAIL_TOOL_NAME)) callToolIds[name] = t.id;
+      }
+    }
     const signedPerm = permissionFrom(signed);
     result.permissions.convai_write = signedPerm.granted;
     if (agentRes.status === 200) {
-      result.agent = { id: agentId, found: true, name: agentRes.data.name, issues: agentIssues(agentRes.data, elevenLanguageCode(callLanguage), whatsappToolId) };
+      result.agent = { id: agentId, found: true, name: agentRes.data.name, issues: agentIssues(agentRes.data, elevenLanguageCode(callLanguage), callToolIds) };
     } else {
       result.agent = { id: agentId, found: false, unknown: agentRes.status !== 404, issues: [] };
     }
@@ -264,12 +302,12 @@ function phoneAgentConfig(callLanguage: string) {
 /** Apply the phone-call essentials to an existing agent (keeps its prompt and voice). */
 export async function fixElevenLabsAgent(apiKey: string, agentId: string, callLanguage: string): Promise<{ ok: boolean; error?: string }> {
   const cfg = phoneAgentConfig(callLanguage);
-  const [tool, current] = await Promise.all([
-    ensureWhatsAppTool(apiKey),
+  const [tools, current] = await Promise.all([
+    ensureCallTools(apiKey),
     el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`),
   ]);
   const existingIds: string[] = current.data?.conversation_config?.agent?.prompt?.tool_ids ?? [];
-  const toolIds = tool.id ? [...new Set([...existingIds, tool.id])] : existingIds;
+  const toolIds = [...new Set([...existingIds, ...Object.values(tools.ids)])];
   const body = {
     conversation_config: {
       ...cfg.conversation_config,
@@ -295,7 +333,8 @@ export async function createElevenLabsAgent(
 ): Promise<{ ok: boolean; agentId?: string; error?: string }> {
   const cfg = phoneAgentConfig(callLanguage);
   const hindi = cfg.conversation_config.agent?.language === "hi";
-  const tool = await ensureWhatsAppTool(apiKey);
+  const tools = await ensureCallTools(apiKey);
+  const newToolIds = Object.values(tools.ids);
   const build = (modelId?: string) => ({
     name,
     conversation_config: {
@@ -309,7 +348,7 @@ export async function createElevenLabsAgent(
         prompt: {
           prompt: "You are Priya, a friendly business consultant on a phone call. Keep replies short. The CRM sends full instructions for each call.",
           built_in_tools: cfg.builtInTools,
-          ...(tool.id ? { tool_ids: [tool.id] } : {}),
+          ...(newToolIds.length ? { tool_ids: newToolIds } : {}),
         },
       },
       tts: { ...cfg.conversation_config.tts, voice_id: voice, ...(modelId ? { model_id: modelId } : {}) },

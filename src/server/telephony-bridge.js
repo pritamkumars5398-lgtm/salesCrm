@@ -468,9 +468,30 @@ async function handlePlivoStream(plivoWs, req) {
         console.log(`[TelephonyBridge] WhatsApp details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
         return { ok: true, text: r.alreadySent ? "Already sent on WhatsApp earlier in this call." : "Sent on WhatsApp — the lead now has our website, booking link and contact details." };
       }
-      return { ok: false, text: `Couldn't send the WhatsApp message (${r.error || "unknown error"}). Tell the lead our team will share the details with them shortly.` };
+      return { ok: false, text: `Couldn't send the WhatsApp message (${r.error || "unknown error"}). Offer to email the details instead, then use send_email_details.` };
     } catch (err) {
-      return { ok: false, text: "Couldn't send the WhatsApp message right now. Tell the lead our team will share the details with them shortly." };
+      return { ok: false, text: "Couldn't send the WhatsApp message right now. Offer to email the details instead, then use send_email_details." };
+    }
+  }
+
+  /** Fallback when WhatsApp can't carry the details, or the lead prefers email. */
+  async function sendEmailDetails(topic, email) {
+    try {
+      const res = await fetch(`${internalAppUrl()}/api/calls/email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callId, token, topic, email }),
+        signal: AbortSignal.timeout(18000),
+      });
+      const r = await res.json().catch(() => ({}));
+      if (r.ok) {
+        console.log(`[TelephonyBridge] Email details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
+        return { ok: true, text: r.alreadySent ? "Already emailed earlier in this call." : "Emailed — the lead now has our website, booking link and contact details." };
+      }
+      // r.error is written for the agent to act on (bad address -> ask again).
+      return { ok: false, text: `Couldn't send the email (${r.error || "unknown error"}). If the address was wrong, ask them to say it again and read it back; otherwise tell them our team will share the details shortly.` };
+    } catch (err) {
+      return { ok: false, text: "Couldn't send the email right now. Tell the lead our team will share the details with them shortly." };
     }
   }
 
@@ -593,8 +614,11 @@ async function handlePlivoStream(plivoWs, req) {
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "client_tool_result", tool_call_id: tc.tool_call_id, result, is_error: !!isError }));
           };
           if (!tc.tool_call_id) break;
+          const toolParams = tc.parameters || {};
           if (tc.tool_name === "send_whatsapp_details") {
-            sendWhatsAppDetails((tc.parameters && tc.parameters.topic) || "").then((r) => reply(r.text, !r.ok));
+            sendWhatsAppDetails(toolParams.topic || "").then((r) => reply(r.text, !r.ok));
+          } else if (tc.tool_name === "send_email_details") {
+            sendEmailDetails(toolParams.topic || "", toolParams.email || "").then((r) => reply(r.text, !r.ok));
           } else {
             reply("Tool not available on phone calls", true);
           }
