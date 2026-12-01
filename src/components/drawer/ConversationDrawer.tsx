@@ -8,6 +8,7 @@ import { useAppStore } from "@/store/useAppStore";
 import type { Channel } from "@/store/types";
 import Avatar from "@/components/ui/Avatar";
 import WAConvo from "./WAConvo";
+import { deliverWhatsAppMessage } from "@/lib/api/whatsapp-client";
 import EmailConvo from "./EmailConvo";
 import SMSConvo from "./SMSConvo";
 import CallConvo from "./CallConvo";
@@ -32,7 +33,7 @@ const REPLY_HINTS: Record<Channel, { icon: React.ElementType; color: string; lab
 export default function ConversationDrawer() {
   const {
     drawer, closeDrawer, setDrawerChannel,
-    conversations, setConversations, appendMessage,
+    conversations, setConversations, appendMessage, updateMessageMeta,
     updateLead, activeAgent, showToast,
   } = useAppStore();
 
@@ -300,7 +301,10 @@ export default function ConversationDrawer() {
         }),
       });
 
+      let savedIndex = -1;
       if (res.ok) {
+        const savedConvo = await res.json().catch(() => null);
+        savedIndex = Array.isArray(savedConvo?.messages) ? savedConvo.messages.length - 1 : -1;
         // Fetch updated conversations
         const convoRes = await fetch(`/api/conversations?leadId=${lead._id}`);
         if (convoRes.ok) {
@@ -340,25 +344,16 @@ export default function ConversationDrawer() {
           }
         }
       } else if (role === "agent" && channel === "whatsapp") {
-        if (!lead.phone) {
-          showToast("Lead has no phone number", "error");
-        } else {
-          const waSendRes = await fetch("/api/whatsapp", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              agentId: activeAgent._id,
-              to: lead.phone,
-              text: content,
-            }),
-          });
-          const data = await waSendRes.json();
-          if (!waSendRes.ok) {
-            showToast(data.error ?? "WhatsApp send failed", "error");
-          } else {
-            showToast(`WhatsApp message sent to ${lead.phone}`);
-          }
-        }
+        await deliverWhatsAppMessage({
+          agentId: activeAgent._id,
+          leadId: lead._id,
+          phone: lead.phone,
+          text: content,
+          messageIndex: savedIndex,
+          updateMessageMeta,
+          setConversations,
+          showToast,
+        });
       } else if (role === "agent" && channel === "sms") {
         if (!lead.phone) {
           showToast("Lead has no phone number", "error");
@@ -538,7 +533,27 @@ export default function ConversationDrawer() {
 
           {/* Conversation body */}
           <div className="flex-1 overflow-hidden">
-            {channel === "whatsapp" && <WAConvo messages={currentConvo?.messages ?? []} lead={lead} agentTyping={agentTyping} leadTyping={leadTyping} />}
+            {channel === "whatsapp" && (
+              <WAConvo
+                messages={currentConvo?.messages ?? []}
+                lead={lead}
+                agentTyping={agentTyping}
+                leadTyping={leadTyping}
+                onRetry={(msg, index) => {
+                  if (!activeAgent) return;
+                  deliverWhatsAppMessage({
+                    agentId: activeAgent._id,
+                    leadId: lead._id,
+                    phone: lead.phone,
+                    text: msg.content,
+                    messageIndex: index,
+                    updateMessageMeta,
+                    setConversations,
+                    showToast,
+                  });
+                }}
+              />
+            )}
             {channel === "email" && <EmailConvo messages={currentConvo?.messages ?? []} lead={lead} agentTyping={agentTyping} leadTyping={leadTyping} />}
             {channel === "sms" && <SMSConvo messages={currentConvo?.messages ?? []} lead={lead} agentTyping={agentTyping} leadTyping={leadTyping} />}
             {channel === "call" && <CallConvo lead={lead} refreshKey={callsRefreshKey} />}

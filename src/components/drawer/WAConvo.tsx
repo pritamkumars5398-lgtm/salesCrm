@@ -1,5 +1,5 @@
 import { useRef, useEffect } from "react";
-import { IconChecks, IconFileText, IconDownload } from "@tabler/icons-react";
+import { IconAlertCircle, IconChecks, IconFileText, IconDownload, IconRefresh } from "@tabler/icons-react";
 import type { Message, Lead } from "@/store/types";
 
 function formatTime(iso: string) {
@@ -11,10 +11,11 @@ interface Props {
   messages: Message[]; 
   lead: Lead; 
   agentTyping?: boolean; 
-  leadTyping?: boolean; 
+  leadTyping?: boolean;
+  onRetry?: (msg: Message, index: number) => void;
 }
 
-export default function WAConvo({ messages, lead, agentTyping, leadTyping }: Props) {
+export default function WAConvo({ messages, lead, agentTyping, leadTyping, onRetry }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => { bodyRef.current?.scrollTo(0, bodyRef.current.scrollHeight); }, [messages, agentTyping, leadTyping]);
 
@@ -49,10 +50,51 @@ export default function WAConvo({ messages, lead, agentTyping, leadTyping }: Pro
 
       {messages.map((msg, i) => {
         const isAgent = msg.role === "agent";
+        const deliveryStatus = isAgent ? (msg.meta?.deliveryStatus as string | undefined) : undefined;
+        const isFailed = deliveryStatus === "failed";
+        const isSending = deliveryStatus === "sending";
+        const failureReason = typeof msg.meta?.error === "string" && msg.meta.error ? msg.meta.error : "Failed to send";
         const rawMediaUrl = (msg.meta?.mediaUrl as string | undefined) || (msg.content.startsWith("http") && /\.(jpeg|jpg|gif|png|webp|pdf|doc|docx)/i.test(msg.content) ? msg.content : null);
         const mediaUrl = rawMediaUrl && rawMediaUrl.includes("api.twilio.com")
           ? `/api/whatsapp/media?agentId=${lead.agentId}&url=${encodeURIComponent(rawMediaUrl)}`
           : rawMediaUrl;
+
+        const bubbleBg = isFailed
+          ? "rgba(239, 68, 68, 0.08)"
+          : isAgent
+            ? "rgba(34, 201, 122, 0.08)"
+            : "var(--color-bg3)";
+        const bubbleBorder = isFailed
+          ? "rgba(239, 68, 68, 0.35)"
+          : isAgent
+            ? "rgba(34, 201, 122, 0.18)"
+            : "rgba(0,0,0,0.06)";
+
+        const statusFooter = (
+          <div className="flex items-center justify-end gap-1.5 mt-1 text-[9.5px]" style={{ color: "var(--color-text3)" }}>
+            <span>{formatTime(msg.timestamp)}</span>
+            {isAgent && isSending && (
+              <span className="inline-flex items-center gap-1 text-[10px]" style={{ color: "var(--color-text3)" }}>
+                <IconRefresh size={11} className="animate-spin" /> Sending
+              </span>
+            )}
+            {isAgent && isFailed && (
+              <span className="inline-flex items-center gap-1.5" title={failureReason}>
+                <IconAlertCircle size={12} className="text-red-500" />
+                {onRetry && (
+                  <button
+                    type="button"
+                    onClick={() => onRetry(msg, i)}
+                    className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-red-400 hover:text-red-300 bg-transparent border-none p-0 cursor-pointer underline"
+                  >
+                    <IconRefresh size={10} /> Retry
+                  </button>
+                )}
+              </span>
+            )}
+            {isAgent && !isFailed && !isSending && <IconChecks size={11} style={{ color: "#22c97a" }} />}
+          </div>
+        );
 
         return (
           <div key={i} className={`flex flex-col mb-1.5 ${isAgent ? "items-end" : "items-start"}`}>
@@ -65,8 +107,8 @@ export default function WAConvo({ messages, lead, agentTyping, leadTyping }: Pro
                 className="max-w-[80%] p-1 shadow-sm border"
                 style={{
                   borderRadius: isAgent ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
-                  background: isAgent ? "rgba(34, 201, 122, 0.08)" : "var(--color-bg3)",
-                  borderColor: isAgent ? "rgba(34, 201, 122, 0.18)" : "rgba(0,0,0,0.06)",
+                  background: bubbleBg,
+                  borderColor: bubbleBorder,
                 }}
               >
                 {/\.(pdf|doc|docx)/i.test(mediaUrl) ? (
@@ -107,31 +149,21 @@ export default function WAConvo({ messages, lead, agentTyping, leadTyping }: Pro
                     </div>
                   </>
                 )}
-                <div className="flex items-center justify-end gap-1 mt-1 px-1.5 pb-0.5 text-[9.5px]" style={{ color: "var(--color-text3)" }}>
-                  <span>
-                    {formatTime(msg.timestamp)}
-                  </span>
-                  {isAgent && <IconChecks size={11} style={{ color: "#22c97a" }} />}
-                </div>
+                <div className="px-1.5 pb-0.5">{statusFooter}</div>
               </div>
             ) : (
               <div
                 className={`max-w-[80%] px-3 py-2 text-[13px] leading-[1.5] shadow-sm whitespace-pre-wrap border font-[family-name:var(--font-sans)]`}
                 style={{
                   borderRadius: isAgent ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
-                  background: isAgent ? "rgba(34, 201, 122, 0.08)" : "var(--color-bg3)",
-                  borderColor: isAgent ? "rgba(34, 201, 122, 0.18)" : "rgba(0,0,0,0.06)",
+                  background: bubbleBg,
+                  borderColor: bubbleBorder,
                   color: "var(--color-text)",
                   wordBreak: "break-word",
                 }}
               >
                 {msg.content}
-                <div className="flex items-center justify-end gap-1 mt-1 text-[9.5px]" style={{ color: "var(--color-text3)" }}>
-                  <span>
-                    {formatTime(msg.timestamp)}
-                  </span>
-                  {isAgent && <IconChecks size={11} style={{ color: "#22c97a" }} />}
-                </div>
+                {statusFooter}
               </div>
             )}
           </div>

@@ -56,6 +56,7 @@ export async function POST(req: Request) {
     role:      body.role,
     content:   body.content,
     timestamp: new Date(),
+    ...(body.meta && typeof body.meta === "object" ? { meta: body.meta } : {}),
   });
   await convo.save();
 
@@ -75,6 +76,29 @@ export async function POST(req: Request) {
     await handleAgentReply(lead, String(lead.agentId), body.content, body.channel);
     convo = await Conversation.findOne({ leadId: lead._id, channel: body.channel });
   }
+
+  return NextResponse.json(convo, { status: 200 });
+}
+
+export async function PATCH(req: Request) {
+  await connectDB();
+  const body = await req.json().catch(() => ({}));
+  const access = await authorizeLead(req, body.leadId);
+  if (!access.ok) return access.response;
+  const { lead } = access;
+  if (!CHANNELS.includes(body.channel) || typeof body.messageIndex !== "number" || !body.meta || typeof body.meta !== "object") {
+    return NextResponse.json({ error: "channel, messageIndex and meta are required" }, { status: 400 });
+  }
+
+  const convo = await Conversation.findOne({ leadId: lead._id, channel: body.channel });
+  if (!convo || body.messageIndex < 0 || body.messageIndex >= convo.messages.length) {
+    return NextResponse.json({ error: "Message not found" }, { status: 404 });
+  }
+
+  const existingMeta = convo.messages[body.messageIndex].meta ?? {};
+  convo.messages[body.messageIndex].meta = { ...existingMeta, ...body.meta };
+  convo.markModified("messages");
+  await convo.save();
 
   return NextResponse.json(convo, { status: 200 });
 }

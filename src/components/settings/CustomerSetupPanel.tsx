@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconCheck, IconSettings, IconX } from "@tabler/icons-react";
+import { IconCheck, IconSend, IconSettings, IconX } from "@tabler/icons-react";
 import { ADMIN_SETUP_SECTIONS } from "@/lib/constants/admin-settings";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import { useAppStore } from "@/store/useAppStore";
@@ -50,6 +50,9 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
   const [saving, setSaving] = useState(false);
   const [applyToAll, setApplyToAll] = useState(false);
   const [healthKey, setHealthKey] = useState(0);
+  const [testTo, setTestTo] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const customer = withWorkspaces.find((c) => c.id === customerId);
   const current = openSection ? ADMIN_SETUP_SECTIONS.find((s) => s.key === openSection) ?? null : null;
@@ -60,6 +63,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
       closeTimerRef.current = null;
     }
     setDraft({});
+    setTestResult(null);
     setOpenSection(sectionKey);
     requestAnimationFrame(() => requestAnimationFrame(() => setDrawerOpen(true)));
   }
@@ -140,6 +144,38 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
       showToast(err instanceof Error ? err.message : "Save failed", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  const testChannel =
+    openSection === "whatsapp" ? "whatsapp"
+      : openSection === "sms" ? "sms"
+        : openSection === "email" ? "email"
+          : openSection === "calls" || openSection === "voice" ? "voice"
+            : null;
+
+  async function runChannelTest() {
+    if (!testChannel) return;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/channels/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, channel: testChannel, to: testChannel === "email" ? undefined : testTo }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const r = res.ok
+        ? { ok: true, message: data.message || "Test sent." }
+        : { ok: false, message: data.error || "Test failed." };
+      setTestResult(r);
+      showToast(r.message, r.ok ? "success" : "error");
+    } catch {
+      const r = { ok: false, message: "Couldn't reach the server." };
+      setTestResult(r);
+      showToast(r.message, "error");
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -256,6 +292,47 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {!loading && testChannel && (
+                <div className="mt-5 pt-4 border-t border-bg4 flex flex-col gap-2">
+                  <span className="text-[12px] font-semibold text-text2">
+                    {testChannel === "email"
+                      ? "Test email"
+                      : testChannel === "voice"
+                        ? "Test AI call"
+                        : `Test ${testChannel === "sms" ? "SMS" : "WhatsApp"}`}
+                  </span>
+                  <span className="text-[11.5px] text-text3">
+                    {testChannel === "email"
+                      ? "Save your changes first, then send a test email to your account."
+                      : "Save your changes first, then enter a phone number with country code to test."}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {testChannel !== "email" && (
+                      <input
+                        type="tel"
+                        className="form-input text-[12.5px] py-1.5 px-3 flex-1 min-w-0"
+                        placeholder="+91 98765 43210"
+                        value={testTo}
+                        onChange={(e) => setTestTo(e.target.value)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      disabled={testing || (testChannel !== "email" && !testTo.trim())}
+                      onClick={runChannelTest}
+                      className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12.5px] font-bold text-white bg-emerald-600 cursor-pointer disabled:opacity-50 border-none"
+                    >
+                      <IconSend size={14} /> {testing ? "Sending…" : testChannel === "voice" ? "Test call" : "Send test"}
+                    </button>
+                  </div>
+                  {testResult && (
+                    <p className="text-[12px] m-0" style={{ color: testResult.ok ? "#10b981" : "#ef4444" }}>
+                      {testResult.message}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
