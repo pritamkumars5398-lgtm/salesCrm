@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { IconMail, IconBrandWhatsapp, IconMessage, IconPhone, IconActivity, IconCalendar } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -36,7 +37,7 @@ export default function Activity() {
 
   const { data, isLoading: loading } = useQuery<{ activities: ActivityRecord[]; total: number }>({
     queryKey: ["activities", activeAgent?._id, channel, range, page, pageSize],
-    queryFn: () => fetch(`/api/activities?${query}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/activities?${query}`).then((r) => r.json()),
     enabled: !!activeAgent,
     placeholderData: keepPreviousData, // paging keeps the current rows on screen
   });

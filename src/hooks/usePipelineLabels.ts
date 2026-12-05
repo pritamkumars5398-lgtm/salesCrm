@@ -1,3 +1,4 @@
+import { crmFetch } from "@/lib/api/client";
 import { useQuery } from "@tanstack/react-query";
 import { DEFAULT_PIPELINE_LABELS } from "@/lib/constants/business-templates";
 
@@ -6,7 +7,7 @@ export function usePipelineLabels(agentId: string | undefined): Record<string, s
   const { data } = useQuery({
     queryKey: ["pipeline-labels", agentId],
     queryFn: async () => {
-      const res = await fetch(`/api/settings?agentId=${agentId}`);
+      const res = await crmFetch(`/api/settings?agentId=${agentId}`);
       if (!res.ok) return DEFAULT_PIPELINE_LABELS;
       const settings = (await res.json()) as Record<string, string>;
       try {

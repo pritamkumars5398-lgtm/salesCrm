@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -39,7 +40,7 @@ export default function CreateWorkspaceModal({ onClose }: Props) {
     }
     setSaving(true);
     try {
-      const res = await fetch("/api/agents", {
+      const res = await crmFetch("/api/agents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim(), templateId, organizationId, copyIntegrationsFrom: copyFrom || null }),

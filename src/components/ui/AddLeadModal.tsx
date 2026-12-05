@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { sourceLabel } from "@/lib/utils/lead-source";
 import { useState, useRef } from "react";
 import {
@@ -75,7 +76,7 @@ export default function AddLeadModal({ open, onClose }: Props) {
 
   useEffect(() => {
     if (open && activeAgent) {
-      fetch(`/api/usage?agentId=${activeAgent._id}`)
+      crmFetch(`/api/usage?agentId=${activeAgent._id}`)
         .then((r) => r.json())
         .then((d) => {
           setPlanId(d.planId);
@@ -144,7 +145,7 @@ export default function AddLeadModal({ open, onClose }: Props) {
         agentId: activeAgent._id,
         status: startOutreach ? "in_outreach" : "new",
       };
-      const res = await fetch("/api/leads", {
+      const res = await crmFetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -170,7 +171,7 @@ export default function AddLeadModal({ open, onClose }: Props) {
     }
     setParsing(true);
     try {
-      const res = await fetch("/api/ai/parse-leads", {
+      const res = await crmFetch("/api/ai/parse-leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: pastedText, agentId: activeAgent._id }),
@@ -371,7 +372,7 @@ export default function AddLeadModal({ open, onClose }: Props) {
 
     setSaving(true);
     try {
-      const res = await fetch("/api/leads", {
+      const res = await crmFetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(leadsToSave),

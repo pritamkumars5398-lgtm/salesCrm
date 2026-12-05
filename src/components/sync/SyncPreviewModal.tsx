@@ -1,11 +1,12 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   IconAlertTriangle, IconBrandGoogleMaps, IconBrandLinkedin, IconDatabase, IconLoader2, IconRefresh, IconSparkles, IconX,
 } from "@tabler/icons-react";
-import type { SyncPreview } from "@/server/services/sync-preview.service";
+import type { SyncPreview } from "@/lib/types/sync-preview";
 
 interface Props {
   agentId: string;
@@ -54,7 +55,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
   }
 
   useEffect(() => {
-    fetch(`/api/lead-groups?agentId=${agentId}`)
+    crmFetch(`/api/lead-groups?agentId=${agentId}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list: GroupOption[]) => {
         const manual = (Array.isArray(list) ? list : []).filter((g) => g.kind !== "smart");
@@ -82,7 +83,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
     if (appliedKeyword) q.set("keyword", appliedKeyword);
     if (placesParam) q.set("locations", placesParam);
     if (appliedTotal) q.set("total", appliedTotal);
-    fetch(`/api/apify/preview?${q.toString()}`)
+    crmFetch(`/api/apify/preview?${q.toString()}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Couldn't load the sync preview");

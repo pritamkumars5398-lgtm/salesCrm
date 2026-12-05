@@ -95,7 +95,7 @@ Usage
 
 ## Plan Limits
 
-Defined in `src/lib/plans.ts`. Checked in `src/app/api/apify/route.ts` before importing leads.
+Defined in `src/lib/plans.ts`. Checked in `backend/src/ported/apify/route.ts (or services/apify.service.ts)` before importing leads.
 
 | Plan | Leads/mo | Messages/mo | Calls/mo | Emails/mo | Agents |
 |------|----------|-------------|----------|-----------|--------|
@@ -136,7 +136,7 @@ Defined in `src/lib/plans.ts`. Checked in `src/app/api/apify/route.ts` before im
 
 ## Adding a New Scraper
 
-1. Add actor config in `src/app/api/apify/route.ts` inside `getAllConfigs(agentId)`
+1. Add actor config in `backend/src/ported/apify/route.ts (or services/apify.service.ts)` inside `getAllConfigs(agentId)`
 2. Add enable/disable setting key in `Settings.tsx` under the Sources section
 3. Add field mapping in the `PATCH` handler's scraper type switch
 4. Add source badge color in `src/components/pages/Leads.tsx` → `SOURCE_META`
@@ -147,7 +147,7 @@ Defined in `src/lib/plans.ts`. Checked in `src/app/api/apify/route.ts` before im
 ## Adding a New Outreach Channel
 
 1. Add toggle + fields in `Settings.tsx` → `CARDS` array
-2. Add send logic in `src/app/api/leads/[id]/outreach/route.ts`
+2. Add send logic in `backend/src/ported/leads/[id]/outreach/route.ts`
 3. Add channel icon in `Leads.tsx` → `CHANNEL_ICONS`
 4. Add outreach row in `Sidebar.tsx` → `OUTREACH_CHANNELS`
 5. Add usage tracking: increment `messagesSent` / `callsMade` via `POST /api/usage`

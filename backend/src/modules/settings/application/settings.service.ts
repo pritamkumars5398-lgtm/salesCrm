@@ -1,0 +1,145 @@
+import { Setting } from "@/infrastructure/db/models/Setting";
+import { platformEnv } from "@/modules/settings/application/platform-credentials";
+
+/** Load a set of settings keys for an agent as a plain map. */
+export async function getSettingsMap(agentId: string, keys: string[]): Promise<Record<string, string>> {
+  const rows = await Setting.find({ agentId, key: { $in: keys } }).lean();
+  const m: Record<string, string> = {};
+  rows.forEach((r) => { m[r.key] = r.value; });
+  return m;
+}
+
+export interface LLMConfig {
+  apiKey: string;
+  model: string;
+  provider: string;
+}
+
+export async function getLLMConfig(agentId: string): Promise<LLMConfig | null> {
+  const [m, env] = await Promise.all([
+    getSettingsMap(agentId, ["llmApiKey", "llmModel", "llmProvider"]),
+    platformEnv(agentId),
+  ]);
+  const apiKey = m.llmApiKey || env("GROQ_API_KEY");
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    model: m.llmModel || process.env.GROQ_MODEL || "",
+    provider: m.llmProvider || "Groq (Llama 3)",
+  };
+}
+
+export interface VoiceConfig {
+  callProvider: string;
+  voiceProvider: string;
+  voiceId: string;
+  geminiApiKey: string;
+  geminiVoiceModel: string;
+  plivoAuthId: string;
+  plivoAuthToken: string;
+  /** raw configured caller number; validated by the call service */
+  callerPhone: string;
+  elevenLabsAgentId: string;
+  elevenLabsApiKey: string;
+  /** raw values — empty when not configured, so the ElevenLabs agent's own config applies */
+  callScript: string;
+  callGreeting: string;
+  maxDurationMin: number;
+  /** calling hours in 24h server time; null when not configured */
+  windowStartHour: number | null;
+  windowEndHour: number | null;
+  recordCalls: boolean;
+  hangupOnVoicemail: boolean;
+  /** "Hindi" | "Hinglish" | "English", or "" to keep the ElevenLabs agent's language */
+  callLanguage: string;
+  /** how many automated (sequence/campaign) calls may be live at once */
+  maxConcurrentCalls: number;
+}
+
+/** Plivo auth tokens are 40 letters/digits. */
+export function isPlivoToken(value: string | undefined): boolean {
+  return /^[A-Za-z0-9]{40}$/.test(value || "");
+}
+
+function parseHour(v: string | undefined): number | null {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 24 ? n : null;
+}
+
+export async function getVoiceConfig(agentId: string): Promise<VoiceConfig> {
+  const env = await platformEnv(agentId);
+  const m = await getSettingsMap(agentId, [
+    "callProvider", "voiceProvider", "voiceId", "geminiApiKey", "geminiVoiceModel",
+    "plivoAuthId", "plivoAuthToken", "callApiKey", "callerPhone",
+    "elevenLabsAgentId", "voiceApiKey", "callScript", "callGreeting", "callMaxDuration",
+    "callWindowStart", "callWindowEnd", "callRecording", "callVoicemailDetection", "callLanguage", "callConcurrency",
+  ]);
+  const concurrency = parseInt(m.callConcurrency || "", 10);
+  const provider = m.callProvider || "Plivo";
+  const voiceProvider = m.voiceProvider || "Google Gemini";
+  const maxDuration = parseInt(m.callMaxDuration || "", 10);
+  return {
+    callProvider: provider,
+    voiceProvider,
+    voiceId: m.voiceId || (voiceProvider === "Google Gemini" ? "Puck" : "ch9J8IB6HKlEHQaWQFdk"),
+    geminiApiKey: (m.geminiApiKey || process.env.GEMINI_API_KEY || "").trim(),
+    geminiVoiceModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
+    plivoAuthId: m.plivoAuthId || env("PLIVO_AUTH_ID"),
+    // callApiKey held the Plivo token before plivoAuthToken existed. Only trust it when it
+    // looks like one — the same field also holds Vapi keys (UUIDs), which Plivo rejects.
+    plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && isPlivoToken(m.callApiKey) ? m.callApiKey : "") || env("PLIVO_AUTH_TOKEN"),
+    callerPhone: m.callerPhone || env("PLIVO_FROM_NUMBER"),
+    elevenLabsAgentId: (m.elevenLabsAgentId || env("ELEVENLABS_AGENT_ID")).trim(),
+    elevenLabsApiKey: (m.voiceApiKey || env("ELEVENLABS_API_KEY")).trim(),
+    callScript: (m.callScript || "").trim(),
+    callGreeting: (m.callGreeting || "").trim(),
+    maxDurationMin: Number.isFinite(maxDuration) && maxDuration > 0 ? Math.min(maxDuration, 60) : 5,
+    windowStartHour: parseHour(m.callWindowStart),
+    windowEndHour: parseHour(m.callWindowEnd),
+    recordCalls: (m.callRecording || "On") !== "Off",
+    hangupOnVoicemail: (m.callVoicemailDetection || "Off") !== "Off",
+    callLanguage: ["Hindi", "Hinglish", "English"].includes(m.callLanguage) ? m.callLanguage : "",
+    // Unset = 3 calls at once (the admin can set 1 to dial strictly one by one).
+    maxConcurrentCalls: Number.isFinite(concurrency) && concurrency > 0 ? Math.min(concurrency, 10) : 3,
+  };
+}
+
+export interface WhatsAppConfig {
+  provider: string;
+  apiKey: string;
+  sessionId: string;
+  twilioPhoneNumber?: string;
+}
+
+export async function getWhatsAppConfig(agentId: string): Promise<WhatsAppConfig | null> {
+  const m = await getSettingsMap(agentId, ["waProvider", "waApiKey", "waSessionId", "twilioPhoneNumber"]);
+  if (!m.waApiKey || !m.waSessionId) return null;
+  return {
+    provider: m.waProvider || "WireWeb",
+    apiKey: m.waApiKey,
+    sessionId: m.waSessionId,
+    twilioPhoneNumber: m.twilioPhoneNumber,
+  };
+}
+
+/** Public base URL for webhooks / callbacks (ngrok in local dev). */
+export function getPublicAppUrl(req?: Request): string {
+  const publicUrl = (process.env.PUBLIC_APP_URL || process.env.NGROK_URL || "").replace(/\/$/, "");
+  if (publicUrl) return publicUrl;
+  return getAppBaseUrl(req);
+}
+
+/** Canonical base URL for links embedded in outgoing messages. */
+export function getAppBaseUrl(req?: Request): string {
+  const publicUrl = (process.env.PUBLIC_APP_URL || process.env.NGROK_URL || "").replace(/\/$/, "");
+  // Prefer the tunnel URL in local/dev so copied webhook links are reachable.
+  if (publicUrl) return publicUrl;
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  if (req) {
+    const proto = req.headers.get("x-forwarded-proto") || "http";
+    const host = req.headers.get("host") || "localhost:3000";
+    return `${proto}://${host}`;
+  }
+  return "http://localhost:3000";
+}

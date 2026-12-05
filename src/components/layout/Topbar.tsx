@@ -11,7 +11,7 @@ import { avatarColor, getInitials } from "@/lib/utils/avatar";
 import { PAGE_TITLES } from "@/lib/constants/pages";
 import { publishAgent, updateAgentStatus } from "@/lib/api/agents.api";
 import { getActiveCampaigns } from "@/lib/api/campaigns.api";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, crmFetch } from "@/lib/api/client";
 import CampaignProgress from "@/components/ui/CampaignProgress";
 
 interface Props {
@@ -59,7 +59,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
       .catch(() => { /* no campaign to resume */ });
 
     // Check Sync Limit
-    fetch(`/api/usage?agentId=${activeAgent._id}`)
+    crmFetch(`/api/usage?agentId=${activeAgent._id}`)
       .then(r => r.json())
       .then(d => {
         if (!cancelled) {
@@ -85,7 +85,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
       const res = await publishAgent(activeAgent._id);
       updateAgent(activeAgent._id, { status: "active" });
       // Publish only re-arms schedules Unpublish paused; ones the user turned off stay off.
-      fetch(`/api/crons?agentId=${activeAgent._id}`).then((r) => (r.ok ? r.json() : null)).then((jobs) => { if (jobs) setCronJobs(jobs); }).catch(() => {});
+      crmFetch(`/api/crons?agentId=${activeAgent._id}`).then((r) => (r.ok ? r.json() : null)).then((jobs) => { if (jobs) setCronJobs(jobs); }).catch(() => {});
       setStatusMenuOpen(false);
       if (res.schedules && res.schedules > 0) {
         showToast(`Agent published — ${res.schedules} schedule${res.schedules !== 1 ? "s" : ""} armed. Outreach runs at the scheduled times.`, "success");

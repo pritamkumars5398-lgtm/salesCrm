@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -359,7 +360,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
 
   useEffect(() => {
     if (!agentId) return;
-    fetch(`/api/settings?agentId=${agentId}`)
+    crmFetch(`/api/settings?agentId=${agentId}`)
       .then((r) => r.json())
       .then((data) => {
         setAgentSettings(data);
@@ -424,7 +425,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
     if (!activeAgent) return;
     const patch: Record<string, string> = {};
     keys.forEach((k) => { patch[k] = values[k] ?? ""; });
-    await fetch("/api/settings", {
+    await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ agentId: activeAgent._id, settings: patch }),
@@ -440,7 +441,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
 
   async function handleSetActive(type: ScraperType) {
     patchValues({ activeScraperType: type });
-    await fetch("/api/settings", {
+    await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -461,7 +462,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
   async function handleToggleEnabled(type: ScraperType, enabled: boolean) {
     const key = enabledKey(type);
     patchValues({ [key]: String(enabled) });
-    await fetch("/api/settings", {
+    await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -478,7 +479,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
     if (!sourceAgent) return;
 
     try {
-      const res = await fetch(`/api/settings?agentId=${copySourceAgentId}`);
+      const res = await crmFetch(`/api/settings?agentId=${copySourceAgentId}`);
       if (!res.ok) throw new Error("Failed to fetch settings");
       const sourceData = await res.json() as Record<string, string>;
 
@@ -502,7 +503,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
 
   async function handleMasterToggle(enabled: boolean) {
     patchValues({ apifyScraperEnabled: String(enabled) });
-    await fetch("/api/settings", {
+    await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import CustomerSetupPanel from "@/components/settings/CustomerSetupPanel";
 import { useEffect, useState } from "react";
@@ -98,7 +99,7 @@ export default function Superadmin() {
 
   function fetchData() {
     setLoading(true);
-    fetch("/api/superadmin")
+    crmFetch("/api/superadmin")
       .then((r) => r.json())
       .then((res) => {
         if (res.error) {
@@ -166,7 +167,7 @@ export default function Superadmin() {
       : null;
 
     try {
-      const res = await fetch("/api/superadmin", {
+      const res = await crmFetch("/api/superadmin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

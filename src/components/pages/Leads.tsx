@@ -23,7 +23,7 @@ import { listLeadGroups } from "@/lib/api/workspace.api";
 import LeadGroupBar from "@/components/leads/LeadGroupBar";
 import BulkGroupActions from "@/components/leads/BulkGroupActions";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, crmFetch } from "@/lib/api/client";
 
 const CHANNEL_ICONS: Record<string, { Icon: React.ElementType; cls: string }> = {
   email: { Icon: CHANNEL_CONFIG.email.Icon, cls: "text-[#4dabf7] bg-[rgba(77,171,247,0.1)]" },
@@ -160,7 +160,7 @@ export default function Leads({ onAddLead }: Props) {
 
   const { data: sequences } = useQuery<any[]>({
     queryKey: ["sequences", activeAgent?._id],
-    queryFn: () => fetch(`/api/sequences?agentId=${activeAgent!._id}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/sequences?agentId=${activeAgent!._id}`).then((r) => r.json()),
     enabled: !!activeAgent,
   });
   useEffect(() => {
@@ -199,7 +199,7 @@ export default function Leads({ onAddLead }: Props) {
       if (missingContact) params.set("missingContact", "true");
       if (groupFilter !== "all") params.set("groupId", groupFilter);
       if (tagFilter.trim()) params.set("tag", tagFilter.trim());
-      return fetch(`/api/leads?${params}`).then(async (r) => {
+      return crmFetch(`/api/leads?${params}`).then(async (r) => {
         const body = await r.json();
         // A group deleted in another tab: drop the filter instead of showing an error forever.
         if (r.status === 404 && groupFilter !== "all") selectGroup("all");
@@ -286,7 +286,7 @@ export default function Leads({ onAddLead }: Props) {
 
   const { data: agentSettings } = useQuery<any>({
     queryKey: ["settings", activeAgent?._id],
-    queryFn: () => fetch(`/api/settings?agentId=${activeAgent!._id}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/settings?agentId=${activeAgent!._id}`).then((r) => r.json()),
     enabled: !!activeAgent,
   });
   useEffect(() => {
@@ -318,7 +318,7 @@ export default function Leads({ onAddLead }: Props) {
     const serialized = JSON.stringify(updated);
     const firstActive = updated.find(l => l.active)?.name || updated[0]?.name || "";
     try {
-      await fetch("/api/settings", {
+      await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -421,7 +421,7 @@ export default function Leads({ onAddLead }: Props) {
 
   async function markAsBooked(lead: Lead) {
     try {
-      const res = await fetch(`/api/leads/${lead._id}/mark-booked`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/mark-booked`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -525,7 +525,7 @@ export default function Leads({ onAddLead }: Props) {
       confirmLabel: "Delete them",
       danger: true,
     }))) return;
-    const res = await fetch(`/api/leads?agentId=${activeAgent._id}`, { method: "DELETE" });
+    const res = await crmFetch(`/api/leads?agentId=${activeAgent._id}`, { method: "DELETE" });
     const data = await res.json();
     if (res.ok) {
       showToast(`Removed ${data.deleted} incomplete lead${data.deleted !== 1 ? "s" : ""}`, "success");

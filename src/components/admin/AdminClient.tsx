@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconCheck, IconPlus } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -78,7 +79,7 @@ export default function AdminClient({ id }: { id: string }) {
   }, []);
 
   const load = useCallback(() => {
-    fetch(`/api/admin/clients/${id}`)
+    crmFetch(`/api/admin/clients/${id}`)
       .then(async (r) => (r.ok ? apply(await r.json()) : setErr((await r.json().catch(() => ({}))).error || "Couldn't load")))
       .catch(() => setErr("Couldn't load"));
   }, [id, apply]);
@@ -87,7 +88,7 @@ export default function AdminClient({ id }: { id: string }) {
   async function patch(body: Record<string, unknown>, what: string) {
     setSaving(what);
     try {
-      const r = await fetch(`/api/admin/clients/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await crmFetch(`/api/admin/clients/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Couldn't save");
       apply(d);

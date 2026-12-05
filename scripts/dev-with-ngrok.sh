@@ -1,65 +1,53 @@
 #!/usr/bin/env bash
+# Starts the Express API (with /ws/plivo) behind ngrok, and the Next UI locally.
+# Plivo webhooks + WebSockets must reach the API process — not the UI.
 
 set -euo pipefail
 
 # Your SalesCRM Ngrok Token (kept here on purpose: .env is not shared in dev)
 NGROK_AUTHTOKEN="3Miw0cpx5LlfmSCj1zRyQTbAcPb_33pFFX7JRQp6KYjvzSmBq"
-PORT="3000"
+API_PORT="${API_PORT:-4000}"
+WEB_PORT="${WEB_PORT:-3000}"
 
-# Domain comes from .env so the tunnel and PUBLIC_APP_URL can never drift apart.
 NGROK_DOMAIN="$(sed -n 's/^NGROK_DOMAIN=//p' .env 2>/dev/null | tail -n 1)"
 NGROK_DOMAIN="${NGROK_DOMAIN:-anthill-unwired-widely.ngrok-free.dev}"
 
-start_ngrok() {
-  local cmd=(
-    npx ngrok http "$PORT"
-    --domain "$NGROK_DOMAIN"
-    --authtoken "$NGROK_AUTHTOKEN"
-    --log stdout
-    --log-format logfmt
-  )
-
-  # Run quietly in the background and capture PID
-  "${cmd[@]}" >/tmp/salescrm-ngrok.log 2>&1 &
-  NGROK_PID=$!
-}
-
-start_ngrok
-
-# Function to cleanly kill Ngrok on Ctrl+C
 cleanup() {
-  if kill -0 "$NGROK_PID" >/dev/null 2>&1; then
-    kill "$NGROK_PID" >/dev/null 2>&1 || true
-  fi
+  [[ -n "${NGROK_PID:-}" ]] && kill "$NGROK_PID" >/dev/null 2>&1 || true
+  [[ -n "${API_PID:-}" ]] && kill "$API_PID" >/dev/null 2>&1 || true
+  [[ -n "${WEB_PID:-}" ]] && kill "$WEB_PID" >/dev/null 2>&1 || true
 }
-
 trap cleanup EXIT INT TERM
 
-# Give Ngrok 2 seconds to boot
+echo "Starting API on :$API_PORT …"
+npm run dev:api >/tmp/salescrm-api.log 2>&1 &
+API_PID=$!
+
+# Wait for API health
+for i in $(seq 1 60); do
+  curl -sf "http://127.0.0.1:$API_PORT/health" >/dev/null && break
+  sleep 0.5
+done
+
+echo "Starting ngrok → API :$API_PORT ($NGROK_DOMAIN) …"
+npx ngrok http "$API_PORT" \
+  --domain "$NGROK_DOMAIN" \
+  --authtoken "$NGROK_AUTHTOKEN" \
+  --log stdout \
+  --log-format logfmt \
+  >/tmp/salescrm-ngrok.log 2>&1 &
+NGROK_PID=$!
 sleep 2
 
-if ! kill -0 "$NGROK_PID" >/dev/null 2>&1; then
-  echo "Failed to start ngrok. Check /tmp/salescrm-ngrok.log"
-  exit 1
-fi
+export API_URL="http://127.0.0.1:$API_PORT"
+export PUBLIC_APP_URL="https://$NGROK_DOMAIN"
+export NEXT_PUBLIC_APP_URL="https://$NGROK_DOMAIN"
 
-echo -e "\n============================================================"
-echo "🚀 ngrok is running perfectly for SalesCRM!"
+echo "Starting Next UI on :$WEB_PORT (API_URL=$API_URL, PUBLIC_APP_URL=$PUBLIC_APP_URL) …"
+npm run dev:web &
+WEB_PID=$!
 
-# Extract and print URL
-FRONTEND_URL="$(sed -n 's/.*url=\(https:[^ ]*\).*/\1/p' /tmp/salescrm-ngrok.log | tail -n 1 || true)"
-if [[ -z "$FRONTEND_URL" ]]; then
-  FRONTEND_URL="$(grep -Eo 'https://[^ ]*ngrok[^ ]*' /tmp/salescrm-ngrok.log | tail -n 1 || true)"
-fi
-
-if [[ -n "$FRONTEND_URL" ]]; then
-  echo "🔗 Public Webhook URL: $FRONTEND_URL"
-else
-  echo "Could not read URL. Check /tmp/salescrm-ngrok.log"
-fi
-echo -e "============================================================\n"
-
-echo "Starting Sales CRM & Telephony Bridge on port $PORT..."
-
-# Start unified Next.js + Plivo Telephony Bridge server in foreground
-node server.js
+echo "Ready."
+echo "  UI:     http://localhost:$WEB_PORT"
+echo "  API/WS: https://$NGROK_DOMAIN  (and http://localhost:$API_PORT)"
+wait

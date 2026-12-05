@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -56,7 +57,7 @@ export default function UsageAlerts() {
 
   const load = useCallback(() => {
     if (!activeAgent) return;
-    fetch(`/api/usage?agentId=${activeAgent._id}`)
+    crmFetch(`/api/usage?agentId=${activeAgent._id}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setData(d))
       .catch(() => {});

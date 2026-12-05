@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IconBrain, IconPhone, IconBrandWhatsapp, IconMail, IconMessage, IconCalendar, IconDatabase,
@@ -84,7 +85,7 @@ export default function ChannelsStatusPanel() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/channels?agentId=${agentId}${fresh ? "&fresh=1" : ""}`);
+      const res = await crmFetch(`/api/channels?agentId=${agentId}${fresh ? "&fresh=1" : ""}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Couldn't load the status.");
       setChannels(data.channels);
@@ -99,7 +100,7 @@ export default function ChannelsStatusPanel() {
     setChannels(null);
     load();
     if (!agentId) return;
-    fetch(`/api/settings?agentId=${agentId}`)
+    crmFetch(`/api/settings?agentId=${agentId}`)
       .then((r) => r.json())
       .then((s) => setBrand({ persona: s?.aiPersonaName || "", brand: s?.brandName || "" }))
       .catch(() => {});
@@ -263,7 +264,7 @@ function ChannelPage({ channel: c, agentId, persona, brandName, onToast }: {
 
 async function runTest(agentId: string, channel: string, to?: string): Promise<{ ok: boolean; message: string }> {
   try {
-    const res = await fetch("/api/channels/test", {
+    const res = await crmFetch("/api/channels/test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ agentId, channel, to }),
@@ -388,7 +389,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const loadVoices = useCallback(() => {
-    fetch(`/api/channels/voices?agentId=${agentId}`)
+    crmFetch(`/api/channels/voices?agentId=${agentId}`)
       .then((r) => r.json())
       .then((d) => {
         if (!d?.current) return;
@@ -412,7 +413,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
     if (playingId === key) { setPlayingId(null); return; }
     setPlayingId(key);
     try {
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, text }),
@@ -432,7 +433,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
   async function saveGreeting(text: string) {
     setSavingGreeting(true);
     try {
-      const res = await fetch("/api/channels/voices", {
+      const res = await crmFetch("/api/channels/voices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, greeting: text }),
@@ -460,7 +461,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
         : language === "Hinglish"
           ? `Hello! Main ${who}${brandName ? `, ${brandName} se` : ""}. Kya abhi ek minute baat ho sakti hai?`
           : `Hello! I'm ${who}${brandName ? ` from ${brandName}` : ""}. Is this a good time to talk for a minute?`;
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, text, voiceId: v.id }),
@@ -480,7 +481,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
   async function choose(v: VoiceOption) {
     setSwitching(v.id);
     try {
-      const res = await fetch("/api/channels/voices", {
+      const res = await crmFetch("/api/channels/voices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, voiceId: v.id }),
@@ -500,7 +501,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
     const before = language;
     setLanguage(lang);
     try {
-      const res = await fetch("/api/channels/voices", {
+      const res = await crmFetch("/api/channels/voices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, language: lang }),

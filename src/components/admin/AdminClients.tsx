@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconSearch } from "@tabler/icons-react";
@@ -37,7 +38,7 @@ export default function AdminClients() {
   const [rows, setRows] = useState<ClientRow[] | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | ClientStatus>("all");
-  useEffect(() => { fetch("/api/admin/clients").then((r) => r.json()).then((d) => setRows(d.clients ?? [])).catch(() => setRows([])); }, []);
+  useEffect(() => { crmFetch("/api/admin/clients").then((r) => r.json()).then((d) => setRows(d.clients ?? [])).catch(() => setRows([])); }, []);
 
   const shown = useMemo(() => (rows ?? []).filter((c) =>
     (filter === "all" || c.status === filter) &&

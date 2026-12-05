@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconSearch, IconPhone, IconPhoneCall, IconPlayerStop, IconX } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -149,7 +150,7 @@ export default function VoiceInbox() {
 
   async function callSlots(): Promise<{ live: number; max: number }> {
     try {
-      const res = await fetch(`/api/voice/calls?agentId=${agentId}&status=live`);
+      const res = await crmFetch(`/api/voice/calls?agentId=${agentId}&status=live`);
       const data = await res.json();
       return { live: data?.slots?.live ?? data?.stats?.live ?? 0, max: Math.max(1, data?.slots?.max ?? 1) };
     } catch {
@@ -177,7 +178,7 @@ export default function VoiceInbox() {
     /** Fetch the latest call row for a lead and return its error if it's an infrastructure failure. */
     async function checkInfraError(leadId: string): Promise<string | null> {
       try {
-        const res = await fetch(`/api/voice/calls?agentId=${agentId}`);
+        const res = await crmFetch(`/api/voice/calls?agentId=${agentId}`);
         if (!res.ok) return null;
         const data = await res.json();
         const row = (data.rows as CalledRow[]).find((r) => r.lead._id === leadId);
@@ -197,7 +198,7 @@ export default function VoiceInbox() {
         const slots = await callSlots();
         setRun({ total: ids.length, done, failed, current: lead.fullName, max: slots.max });
         if (slots.live >= slots.max) { await sleep(4000); continue; }
-        const res = await fetch(`/api/leads/${id}/call`, {
+        const res = await crmFetch(`/api/leads/${id}/call`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({}),
@@ -269,7 +270,7 @@ export default function VoiceInbox() {
       const [dFrom, dTo] = presetRange(datePresetRef.current);
       if (dFrom) qs.set("dateFrom", dFrom);
       if (dTo) qs.set("dateTo", dTo);
-      const res = await fetch(`/api/voice/calls?${qs}`);
+      const res = await crmFetch(`/api/voice/calls?${qs}`);
       if (!res.ok) return;
       const data = await res.json();
       if (reqId !== callsReq.current) return; // a newer refresh already ran
@@ -291,7 +292,7 @@ export default function VoiceInbox() {
       const q = (debouncedSearch ? `&q=${encodeURIComponent(debouncedSearch)}` : "") + (groupId ? `&groupId=${groupId}` : "");
       // The server leaves out every lead that was ever called, so "Not called" stays right
       // whichever filter is on (the call rows aren't loaded for the "Not called" filter).
-      const res = await fetch(`/api/leads?agentId=${agentId}&page=${page}&limit=25&requireContact=phone&notCalled=1${q}`);
+      const res = await crmFetch(`/api/leads?agentId=${agentId}&page=${page}&limit=25&requireContact=phone&notCalled=1${q}`);
       const data = await res.json();
       if (reqId !== othersReq.current) return; // a newer search superseded this one
       const fresh: Lead[] = data.leads ?? [];

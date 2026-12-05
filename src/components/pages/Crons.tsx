@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useState } from "react";
 import {
   IconClock, IconPlus, IconTrash, IconToggleRight, IconToggleLeft,
@@ -49,7 +50,7 @@ export default function Crons() {
 
   const { data, isLoading: loading } = useQuery({
     queryKey: cronsKey,
-    queryFn: () => fetch(`/api/crons?agentId=${activeAgent!._id}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/crons?agentId=${activeAgent!._id}`).then((r) => r.json()),
     enabled: !!activeAgent,
   });
   useEffect(() => { if (data) setCronJobs(data); }, [data, setCronJobs]);
@@ -60,7 +61,7 @@ export default function Crons() {
   // Whether anything is triggering schedules (server.js ticks every minute).
   const { data: scheduler } = useQuery({
     queryKey: ["scheduler-status"],
-    queryFn: () => fetch("/api/crons/scheduler").then((r) => r.json()) as Promise<{ alive: boolean; lastTickAt: string | null }>,
+    queryFn: () => crmFetch("/api/crons/scheduler").then((r) => r.json()) as Promise<{ alive: boolean; lastTickAt: string | null }>,
     refetchInterval: 30000,
   });
 
@@ -95,7 +96,7 @@ export default function Crons() {
 
     const startsEnabled = activeAgent.status !== "inactive";
 
-    const res = await fetch("/api/crons", {
+    const res = await crmFetch("/api/crons", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -128,7 +129,7 @@ export default function Crons() {
       showToast("Cannot enable schedules when the agent is unpublished. Please publish the agent from the top bar first.", "error");
       return;
     }
-    await fetch(`/api/crons/${job._id}`, {
+    await crmFetch(`/api/crons/${job._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: !job.enabled }),
@@ -159,7 +160,7 @@ export default function Crons() {
     setExpandedId(job._id);
     const refreshRuns = setTimeout(() => queryClient.invalidateQueries({ queryKey: ["cron-runs", job._id] }), 1500);
     try {
-      const res = await fetch(`/api/crons/${job._id}/run`, { method: "POST" });
+      const res = await crmFetch(`/api/crons/${job._id}/run`, { method: "POST" });
       const data = await res.json();
       if (data.ok) {
         updateCronJob(job._id, {
@@ -202,7 +203,7 @@ export default function Crons() {
       showToast("Enter a name and a valid schedule.", "error");
       return;
     }
-    const res = await fetch(`/api/crons/${job._id}`, {
+    const res = await crmFetch(`/api/crons/${job._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: editForm.name.trim(), cronExpression, action: editForm.action }),

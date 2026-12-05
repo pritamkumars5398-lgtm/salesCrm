@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconCircleCheckFilled, IconCircleDashed, IconChevronDown, IconChevronUp, IconX, IconCheck } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -93,8 +94,8 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     if (!agentId) return;
     setLoaded(false);
     const [s, k] = await Promise.all([
-      fetch(`/api/settings?agentId=${agentId}`).then((r) => r.json()).catch(() => ({})),
-      fetch(`/api/knowledge?agentId=${agentId}`).then((r) => r.json()).catch(() => []),
+      crmFetch(`/api/settings?agentId=${agentId}`).then((r) => r.json()).catch(() => ({})),
+      crmFetch(`/api/knowledge?agentId=${agentId}`).then((r) => r.json()).catch(() => []),
     ]);
     const picked: Record<string, string> = {};
     for (const key of ALL_KEYS) picked[key] = s?.[key] ?? "";
@@ -133,7 +134,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     setSaving(true);
     try {
       const patch = Object.fromEntries(dirtyKeys.map((k) => [k, values[k] ?? ""]));
-      const res = await fetch("/api/settings", {
+      const res = await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, settings: patch }),
@@ -168,7 +169,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     setCopyFrom("");
     if (!src) return;
     try {
-      const d: Record<string, string> = await fetch(`/api/settings?agentId=${id}`).then((r) => r.json());
+      const d: Record<string, string> = await crmFetch(`/api/settings?agentId=${id}`).then((r) => r.json());
       const picked: Record<string, string> = {};
       for (const key of ALL_KEYS) picked[key] = d?.[key] ?? "";
       picked.leadLocations = JSON.stringify(parseLocations(picked));

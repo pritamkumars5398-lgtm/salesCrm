@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { IconBrain, IconLoader2, IconPlayerPlay, IconPlayerStop, IconVolume } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -62,7 +63,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/voice/elevenlabs/setup?agentId=${agentId}`);
+        const res = await crmFetch(`/api/voice/elevenlabs/setup?agentId=${agentId}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Couldn't load the agent");
         if (cancelled) return;
@@ -109,7 +110,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
     }
     setSpeaking(true);
     try {
-      const res = await fetch("/api/voice/elevenlabs/setup", {
+      const res = await crmFetch("/api/voice/elevenlabs/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, voiceId, text: sampleText, ttsModel: draft!.ttsModel, speed: draft!.speed, stability: draft!.stability, similarity: draft!.similarity }),
@@ -133,7 +134,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
     }))) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/voice/elevenlabs/setup", {
+      const res = await crmFetch("/api/voice/elevenlabs/setup", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -159,7 +160,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
     setVoice(v);
     setSaving(true);
     try {
-      const res = await fetch("/api/voice/elevenlabs/setup", {
+      const res = await crmFetch("/api/voice/elevenlabs/setup", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

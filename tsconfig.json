@@ -31,11 +31,12 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    ".next-bridge/types/**/*.ts",
-    ".next/types/**/*.ts",
     "next-env.d.ts"
   ],
   "exclude": [
+    ".next",
+    ".next-bridge",
+    "backend",
     "node_modules",
     "scratch.ts"
   ]

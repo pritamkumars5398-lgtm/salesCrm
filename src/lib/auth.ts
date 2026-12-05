@@ -1,3 +1,4 @@
+import { crmFetch } from "@/lib/api/client";
 const STORAGE_KEY = "sa_user";
 
 /**
@@ -7,7 +8,7 @@ const STORAGE_KEY = "sa_user";
  */
 export async function authSignup(name: string, email: string, password: string): Promise<{ error?: string }> {
   try {
-    const res = await fetch("/api/auth/signup", {
+    const res = await crmFetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password }),
@@ -36,7 +37,7 @@ export async function requestAccess(details: {
   customPrompt?: string;
 }): Promise<{ message?: string; error?: string }> {
   try {
-    const res = await fetch("/api/auth/request-access", {
+    const res = await crmFetch("/api/auth/request-access", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(details),
@@ -51,7 +52,7 @@ export async function requestAccess(details: {
 
 export async function authLogin(email: string, password: string): Promise<{ user?: { name: string; email: string }; error?: string }> {
   try {
-    const res = await fetch("/api/auth/login", {
+    const res = await crmFetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -82,7 +83,7 @@ export function getStoredUser(): { name: string; email: string } | null {
 export async function authLogout(): Promise<void> {
   localStorage.removeItem(STORAGE_KEY);
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await crmFetch("/api/auth/logout", { method: "POST" });
   } catch (err) {
     console.error("[auth] logout request failed", err);
   }
@@ -96,7 +97,7 @@ export async function authLogout(): Promise<void> {
  */
 export async function hasServerSession(): Promise<boolean> {
   try {
-    const res = await fetch("/api/auth/me");
+    const res = await crmFetch("/api/auth/me");
     if (res.ok) return true;
     if (res.status === 401) localStorage.removeItem(STORAGE_KEY);
     return false;
@@ -108,7 +109,7 @@ export async function hasServerSession(): Promise<boolean> {
 /** Where a signed-in user lands: the admin panel for superadmins, otherwise their dashboard. */
 export async function homePath(): Promise<string> {
   try {
-    const res = await fetch("/api/auth/me");
+    const res = await crmFetch("/api/auth/me");
     if (res.ok) {
       const d = await res.json();
       if (d?.user?.isSuperadmin) return "/admin";

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconBrandWhatsapp, IconLoader2, IconMail, IconMessage, IconRefresh, IconSend, IconX } from "@tabler/icons-react";
@@ -53,7 +54,7 @@ export default function PracticeChatModal({ leadId, leadName, channel, onClose }
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/practice/message", {
+      const res = await crmFetch("/api/practice/message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ leadId, channel, mode, turns: history.map(({ role, text }) => ({ role, text })) }),

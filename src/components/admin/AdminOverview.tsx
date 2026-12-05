@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { IconAlertTriangle } from "@tabler/icons-react";
@@ -20,7 +21,7 @@ export default function AdminOverview() {
   const [d, setD] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    fetch("/api/admin/overview").then(async (r) => (r.ok ? setD(await r.json()) : setErr((await r.json().catch(() => ({}))).error || "Couldn't load"))).catch(() => setErr("Couldn't load"));
+    crmFetch("/api/admin/overview").then(async (r) => (r.ok ? setD(await r.json()) : setErr((await r.json().catch(() => ({}))).error || "Couldn't load"))).catch(() => setErr("Couldn't load"));
   }, []);
   const monthName = d ? new Date(`${d.month}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : "";
 

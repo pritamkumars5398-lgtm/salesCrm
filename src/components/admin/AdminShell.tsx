@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,7 +24,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/me")
+    crmFetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled) return;
@@ -67,7 +68,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <Link href="/dashboard/default" className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold no-underline text-text2 hover:bg-bg3">
             <IconArrowLeft size={16} /> Back to app
           </Link>
-          <button type="button" onClick={() => { logout(); fetch("/api/auth/logout", { method: "POST" }).finally(() => router.replace("/")); }} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold text-text3 bg-transparent border-none cursor-pointer text-left hover:bg-bg3">
+          <button type="button" onClick={() => { logout(); crmFetch("/api/auth/logout", { method: "POST" }).finally(() => router.replace("/")); }} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold text-text3 bg-transparent border-none cursor-pointer text-left hover:bg-bg3">
             <IconLogout size={16} /> Log out
           </button>
         </div>

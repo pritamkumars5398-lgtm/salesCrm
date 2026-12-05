@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
 import { IconPlus, IconDeviceFloppy, IconRoute, IconHandStop } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -26,7 +27,7 @@ export default function Sequence() {
   const { data: sequences } = useQuery<any[]>({
     queryKey: ["sequences", activeAgent?._id],
     queryFn: async () => {
-      const res = await fetch(`/api/sequences?agentId=${activeAgent!._id}`);
+      const res = await crmFetch(`/api/sequences?agentId=${activeAgent!._id}`);
       if (!res.ok) throw new Error("Failed to load sequence");
       return res.json();
     },
@@ -46,7 +47,7 @@ export default function Sequence() {
 
   useEffect(() => {
     if (!activeAgent) return;
-    fetch(`/api/channels?agentId=${activeAgent._id}`)
+    crmFetch(`/api/channels?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d: { channels?: { key: string; state: string }[] }) => setChannelStates(Object.fromEntries((d.channels ?? []).map((c) => [c.key, c.state]))))
       .catch(() => {});
@@ -74,7 +75,7 @@ export default function Sequence() {
     try {
       // Keep steps in day order so "step 2" really comes after "step 1".
       const ordered = [...steps].sort((a, b) => a.dayOffset - b.dayOffset || a.sendTime.localeCompare(b.sendTime)).map((s, i) => ({ ...s, order: i + 1 }));
-      const res = await fetch("/api/sequences", {
+      const res = await crmFetch("/api/sequences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, name: sequenceName.trim() || "Follow-up plan", steps: ordered, afterNoReply: "stop" }),

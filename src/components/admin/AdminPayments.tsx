@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PLANS, type PlanId } from "@/lib/plans";
@@ -13,7 +14,7 @@ interface Row {
 export default function AdminPayments() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [kind, setKind] = useState<"all" | "plan" | "topup" | "failed">("all");
-  useEffect(() => { fetch("/api/admin/payments").then((r) => r.json()).then((d) => setRows(d.payments ?? [])).catch(() => setRows([])); }, []);
+  useEffect(() => { crmFetch("/api/admin/payments").then((r) => r.json()).then((d) => setRows(d.payments ?? [])).catch(() => setRows([])); }, []);
   const shown = useMemo(() => (rows ?? []).filter((r) => kind === "all" || (kind === "failed" ? r.status !== "paid" : r.kind === kind && r.status === "paid")), [rows, kind]);
   const paid = (rows ?? []).filter((r) => r.status === "paid" && !r.fake);
 

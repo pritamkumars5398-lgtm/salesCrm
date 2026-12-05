@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconPlayerPlay, IconPlayerStop, IconSearch } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -50,7 +51,7 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
       setError("");
       try {
         const params = new URLSearchParams({ agentId, library: "1", language, gender, search });
-        const res = await fetch(`/api/voice/elevenlabs/setup?${params}`);
+        const res = await crmFetch(`/api/voice/elevenlabs/setup?${params}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Couldn't load voices");
         setLibrary(data.voices);

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -79,7 +80,7 @@ export default function LeadFilterPanel({
   async function handleSave() {
     setSaving(true);
     try {
-      const res = await fetch("/api/settings", {
+      const res = await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

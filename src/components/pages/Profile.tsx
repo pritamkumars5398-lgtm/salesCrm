@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -36,7 +37,7 @@ export default function Profile() {
   const initials = getInitials(userName || "U");
 
   async function saveProfile() {
-    const res = await fetch("/api/auth/me", {
+    const res = await crmFetch("/api/auth/me", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
@@ -55,7 +56,7 @@ export default function Profile() {
 
   async function savePassword() {
     if (!currentPw || !newPw) return;
-    const res = await fetch("/api/auth/password", {
+    const res = await crmFetch("/api/auth/password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword: currentPw, newPassword: newPw }),

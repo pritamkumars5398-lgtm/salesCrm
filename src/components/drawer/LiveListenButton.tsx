@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { IconHeadphones, IconHeadphonesOff, IconLoader2, IconVolume, IconVolumeOff } from "@tabler/icons-react";
 
@@ -65,7 +66,7 @@ export default function LiveListenButton({ callId, live }: Props) {
     gainRef.current = gain;
 
     try {
-      const res = await fetch(`/api/voice/listen?callId=${callId}`);
+      const res = await crmFetch(`/api/voice/listen?callId=${callId}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't start listening");
 

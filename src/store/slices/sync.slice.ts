@@ -1,3 +1,4 @@
+import { crmFetch } from "@/lib/api/client";
 import type { StateCreator } from "zustand";
 import type { SyncRun } from "@/components/ui/SyncPanel";
 import type { AppState } from "../useAppStore";
@@ -50,7 +51,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
 
       try {
         // Fetch agent settings to see what is enabled
-        const settingsRes = await fetch(`/api/settings?agentId=${agentId}`);
+        const settingsRes = await crmFetch(`/api/settings?agentId=${agentId}`);
         if (!settingsRes.ok) throw new Error("Could not load this workspace's settings");
         const settings = await settingsRes.json();
 
@@ -81,7 +82,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
 
             try {
               patchRun(runId, { status: "importing", itemCount: 0 }); // LLMs run instantly and then import
-              const res = await fetch("/api/llm-scraper", {
+              const res = await crmFetch("/api/llm-scraper", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ agentId, providerType: provider.type, groupId: opts.groupId, keyword: opts.keyword, locations: opts.locations, total: opts.total })
@@ -108,7 +109,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
         let apifyPromise = Promise.resolve();
         if (isApifyEnabled) {
           apifyPromise = (async () => {
-            const startRes = await fetch("/api/apify", {
+            const startRes = await crmFetch("/api/apify", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ agentId, keyword: opts.keyword, locations: opts.locations, total: opts.total }),
@@ -160,7 +161,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
                     finalStatus = "ABORTED";
                     break;
                   }
-                  const res = await fetch(`/api/apify?runId=${runId}&agentId=${agentId}`).catch(() => null);
+                  const res = await crmFetch(`/api/apify?runId=${runId}&agentId=${agentId}`).catch(() => null);
                   const poll = res ? await res.json().catch(() => ({})) : {};
                   if (!res?.ok) {
                     pollError = poll.error || "Lost contact with lead search";
@@ -191,7 +192,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
                 continue;
               }
               patchRun(runId, { status: "importing" });
-              const res = await fetch("/api/apify", {
+              const res = await crmFetch("/api/apify", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ agentId, datasetId, scraperType, groupId: opts.groupId }),
@@ -221,7 +222,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
         // Refresh agent lead counts.
         const { setAgents, setActiveAgent } = get();
         try {
-          const agentsRes = await fetch("/api/agents");
+          const agentsRes = await crmFetch("/api/agents");
           if (agentsRes.ok) {
             const agentsList = await agentsRes.json();
             if (Array.isArray(agentsList)) {
@@ -269,7 +270,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
         return;
       }
       try {
-        const res = await fetch("/api/apify", {
+        const res = await crmFetch("/api/apify", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ agentId, runId }),

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, Fragment } from "react";
 import { IconDatabase, IconEye, IconEyeOff, IconCopy, IconPhone, IconMicrophone, IconPlayerPlay, IconAlertTriangle, IconMessage, IconCheck, IconTrash, IconBrain, IconMail, IconBrandWhatsapp, IconCalendar, IconSparkles } from "@tabler/icons-react";
 import ChannelsStatusPanel from "@/components/settings/ChannelsStatusPanel";
@@ -81,7 +82,7 @@ export default function Settings() {
     setPlayingPreview(true);
     try {
       const sampleText = greeting.replace(/\{\{leadName\}\}/gi, "Rahul");
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -130,7 +131,7 @@ export default function Settings() {
 
     setPlayingTest(true);
     try {
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -192,7 +193,7 @@ export default function Settings() {
 
     setCallingReal(true);
     try {
-      const res = await fetch("/api/voice/call-test", {
+      const res = await crmFetch("/api/voice/call-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -217,7 +218,7 @@ export default function Settings() {
     setCheckingSms(true);
     setLastReceivedSms(null);
     try {
-      const res = await fetch(`/api/sms/test?agentId=${activeAgent._id}`);
+      const res = await crmFetch(`/api/sms/test?agentId=${activeAgent._id}`);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "Failed to fetch last SMS", "error");
@@ -239,7 +240,7 @@ export default function Settings() {
     setCheckingWa(true);
     setLastReceivedWa(null);
     try {
-      const res = await fetch(`/api/whatsapp/test?agentId=${activeAgent._id}`);
+      const res = await crmFetch(`/api/whatsapp/test?agentId=${activeAgent._id}`);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "Failed to fetch last WhatsApp message", "error");
@@ -266,7 +267,7 @@ export default function Settings() {
     setWaStatusLabel("Sending…");
     setTestWaResult(null);
     try {
-      const res = await fetch("/api/whatsapp/test", {
+      const res = await crmFetch("/api/whatsapp/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, to: testWaTo.trim() }),
@@ -294,7 +295,7 @@ export default function Settings() {
     setSmsStatusLabel("Sending…");
     setTestSmsResult(null);
     try {
-      const res = await fetch("/api/sms/test", {
+      const res = await crmFetch("/api/sms/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, to: testSmsTo.trim() }),
@@ -320,8 +321,7 @@ export default function Settings() {
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         try {
-          const sr = await fetch(
-            `/api/sms/status?agentId=${activeAgent._id}&provider=${encodeURIComponent(provider)}&msgId=${encodeURIComponent(msgId)}`
+          const sr = await crmFetch(`/api/sms/status?agentId=${activeAgent._id}&provider=${encodeURIComponent(provider)}&msgId=${encodeURIComponent(msgId)}`
           );
           const sd = await sr.json();
           const state: string = sd.state || "";
@@ -355,7 +355,7 @@ export default function Settings() {
     if (!sourceAgent) return;
 
     try {
-      const res = await fetch(`/api/settings?agentId=${copySourceAgentId}`);
+      const res = await crmFetch(`/api/settings?agentId=${copySourceAgentId}`);
       if (!res.ok) throw new Error("Failed to fetch settings");
       const sourceData = await res.json() as Record<string, string>;
 
@@ -404,13 +404,13 @@ export default function Settings() {
           }
         });
 
-        await fetch("/api/settings", {
+        await crmFetch("/api/settings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ agentId: activeAgent._id, settings: patch }),
         });
 
-        const refreshRes = await fetch(`/api/settings?agentId=${activeAgent._id}`);
+        const refreshRes = await crmFetch(`/api/settings?agentId=${activeAgent._id}`);
         const freshData = await refreshRes.json();
         setValues(freshData);
         const t: Record<string, boolean> = {};
@@ -442,7 +442,7 @@ export default function Settings() {
   useEffect(() => {
     if (!activeAgent) return;
     setCopySourceAgentId("");
-    fetch(`/api/settings?agentId=${activeAgent._id}`)
+    crmFetch(`/api/settings?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((data) => {
         setValues({ ...data, agentName: activeAgent.name });
@@ -461,7 +461,7 @@ export default function Settings() {
     if (card.key === "profile") {
       patch["leadLocations"] = values["leadLocations"] ?? "";
       if (patch.agentName && patch.agentName !== activeAgent.name) {
-        const res = await fetch(`/api/agents/${activeAgent._id}`, {
+        const res = await crmFetch(`/api/agents/${activeAgent._id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: patch.agentName }),
@@ -475,7 +475,7 @@ export default function Settings() {
         }
       }
     }
-    const res = await fetch("/api/settings", {
+    const res = await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ agentId: activeAgent._id, settings: patch }),

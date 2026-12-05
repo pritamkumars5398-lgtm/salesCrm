@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, useRef } from "react";
 import {
   IconRobot, IconBrandWhatsapp, IconMail, IconMessage, IconSend,
@@ -53,7 +54,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
 
   useEffect(() => {
     if (!activeAgent || !channel) return;
-    fetch(`/api/usage?agentId=${activeAgent._id}`)
+    crmFetch(`/api/usage?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => {
          const { plan, usage } = d;
@@ -73,7 +74,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
   const sendTypingStatus = async (isTyping: boolean) => {
     if (!lead || !activeAgent) return;
     try {
-      await fetch("/api/conversations/typing", {
+      await crmFetch("/api/conversations/typing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ leadId: lead._id, role: sendAs, isTyping, by: "user" }),
@@ -95,7 +96,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const res = await crmFetch("/api/upload", { method: "POST", body: formData });
       if (!res.ok) throw new Error("Upload failed");
       const data = await res.json();
       if (channel === "email") {
@@ -128,24 +129,51 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
 
   // Fetch + live updates for the selected lead's thread
   useEffect(() => {
-    const loadData = () => {
-      fetch(`/api/conversations?leadId=${lead._id}`)
-        .then((r) => r.json())
-        .then((data) => setConversations(lead._id, data))
-        .catch(() => {});
-      fetch(`/api/leads/${lead._id}`)
-        .then((r) => r.json())
-        .then((data) => updateLead(lead._id, data))
-        .catch(() => {});
+    let cancelled = false;
+    let emailSyncInFlight = false;
+
+    const loadData = async () => {
+      try {
+        const [convoRes, leadRes] = await Promise.all([
+          crmFetch(`/api/conversations?leadId=${lead._id}`),
+          crmFetch(`/api/leads/${lead._id}`),
+        ]);
+        if (cancelled) return;
+        if (convoRes.ok) setConversations(lead._id, await convoRes.json());
+        if (leadRes.ok) updateLead(lead._id, await leadRes.json());
+      } catch {
+        // next tick will retry
+      }
     };
-    loadData();
+
+    // Same IMAP pull as the refresh button — without toasts — so new customer
+    // emails show up while this thread is open.
+    const silentEmailSync = async () => {
+      if (channel !== "email" || emailSyncInFlight || cancelled) return;
+      emailSyncInFlight = true;
+      try {
+        const res = await crmFetch(`/api/conversations/sync?leadId=${lead._id}`);
+        const data = await res.json().catch(() => null);
+        if (!cancelled && res.ok && data?.count > 0) {
+          await loadData();
+          onSent?.();
+        }
+      } catch {
+        // keep polling
+      } finally {
+        emailSyncInFlight = false;
+      }
+    };
+
+    void loadData();
+    void silentEmailSync();
 
     const eventSource = new EventSource(`/api/conversations/events?leadId=${lead._id}`);
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === "message") {
-          loadData();
+          void loadData();
           onSent?.();
         } else if (data.type === "typing" && data.by !== "user") {
           if (data.role === "agent") setAgentTyping(data.isTyping);
@@ -157,13 +185,22 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     };
     eventSource.onerror = () => console.warn("SSE connection lost. Retrying connection...");
 
-    return () => eventSource.close();
-  }, [lead._id]);
+    const pollId = setInterval(() => {
+      void loadData();
+      void silentEmailSync();
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      eventSource.close();
+      clearInterval(pollId);
+    };
+  }, [lead._id, channel]);
 
   async function toggleAgent(checked: boolean) {
     if (!lead || !activeAgent) return;
     setAgentOn(checked);
-    await fetch(`/api/leads/${lead._id}`, {
+    await crmFetch(`/api/leads/${lead._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ agentEnabled: checked }),
@@ -176,7 +213,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     if (!lead || marking) return;
     setMarking(true);
     try {
-      const res = await fetch(`/api/leads/${lead._id}/mark-booked`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/mark-booked`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -196,15 +233,15 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     setSyncing(true);
     showToast("Checking inbox for replies...");
     try {
-      const res = await fetch(`/api/conversations/sync?leadId=${lead._id}`);
+      const res = await crmFetch(`/api/conversations/sync?leadId=${lead._id}`);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error ?? "Failed to sync inbox", "error");
       } else if (data.count > 0) {
         showToast(`Synced! Found ${data.count} new reply email(s).`, "success");
-        const convoRes = await fetch(`/api/conversations?leadId=${lead._id}`);
+        const convoRes = await crmFetch(`/api/conversations?leadId=${lead._id}`);
         if (convoRes.ok) setConversations(lead._id, await convoRes.json());
-        const leadRes = await fetch(`/api/leads/${lead._id}`);
+        const leadRes = await crmFetch(`/api/leads/${lead._id}`);
         if (leadRes.ok) updateLead(lead._id, await leadRes.json());
         onSent?.();
       } else {
@@ -240,7 +277,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     appendMessage(lead._id, channel, { role, content: savedContent, timestamp: new Date().toISOString() });
 
     try {
-      const res = await fetch("/api/conversations", {
+      const res = await crmFetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ leadId: lead._id, agentId: activeAgent._id, channel, role, content: savedContent }),
@@ -250,9 +287,9 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
       if (res.ok) {
         const savedConvo = await res.json().catch(() => null);
         savedIndex = Array.isArray(savedConvo?.messages) ? savedConvo.messages.length - 1 : -1;
-        const convoRes = await fetch(`/api/conversations?leadId=${lead._id}`);
+        const convoRes = await crmFetch(`/api/conversations?leadId=${lead._id}`);
         if (convoRes.ok) setConversations(lead._id, await convoRes.json());
-        const leadRes = await fetch(`/api/leads/${lead._id}`);
+        const leadRes = await crmFetch(`/api/leads/${lead._id}`);
         if (leadRes.ok) updateLead(lead._id, await leadRes.json());
         onSent?.();
       }
@@ -262,7 +299,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
           showToast("Lead has no email address", "error");
         } else {
           const finalSubject = subject || `Hi ${lead.fullName.split(" ")[0]}, a message for you`;
-          const emailSendRes = await fetch("/api/email", {
+          const emailSendRes = await crmFetch("/api/email", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ agentId: activeAgent._id, to: lead.email, subject: finalSubject, body: content }),
@@ -286,7 +323,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         if (!lead.phone) {
           showToast("Lead has no phone number", "error");
         } else {
-          const smsSendRes = await fetch("/api/sms/send", {
+          const smsSendRes = await crmFetch("/api/sms/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ agentId: activeAgent._id, to: lead.phone, text: content }),

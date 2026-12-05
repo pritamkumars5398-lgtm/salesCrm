@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import {
   IconBrain, IconKey, IconCheck, IconTerminal2, IconChevronDown, IconChevronUp, IconCircleFilled, IconSettings, IconRobot
@@ -254,7 +255,7 @@ export default function LlmSources() {
 
   useEffect(() => {
     if (!activeAgent) return;
-    fetch(`/api/settings?agentId=${activeAgent._id}`)
+    crmFetch(`/api/settings?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((data) => {
         const filtered: Record<string, string> = {};
@@ -282,7 +283,7 @@ export default function LlmSources() {
     keys.forEach((k) => { patch[k] = values[k] ?? ""; });
 
     try {
-      await fetch("/api/settings", {
+      await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, settings: patch }),
@@ -299,7 +300,7 @@ export default function LlmSources() {
     if (!activeAgent) return;
     setSavingPrompt(true);
     try {
-      await fetch("/api/settings", {
+      await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, settings: { llmPrompt: values.llmPrompt } }),
@@ -317,7 +318,7 @@ export default function LlmSources() {
     const newVal = !current;
     patchValues({ [enabledKey(type)]: String(newVal) });
     try {
-      await fetch("/api/settings", {
+      await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: activeAgent._id, settings: { [enabledKey(type)]: String(newVal) } }),
@@ -332,7 +333,7 @@ export default function LlmSources() {
   async function handleMasterToggle(enabled: boolean) {
     if (!activeAgent) return;
     patchValues({ llmScraperEnabled: String(enabled) });
-    await fetch("/api/settings", {
+    await crmFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

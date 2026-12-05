@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { sourceLabel } from "@/lib/utils/lead-source";
 import { useEffect, useState } from "react";
 import {
@@ -80,7 +81,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
       setSequence(null);
       return;
     }
-    fetch(`/api/sequences?agentId=${activeAgent._id}`)
+    crmFetch(`/api/sequences?agentId=${activeAgent._id}`)
       .then((res) => res.json())
       .then((data) => {
         if (data && data.length > 0) {
@@ -97,7 +98,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
     setCalling(true);
 
     try {
-      const res = await fetch(`/api/leads/${lead._id}/call`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/call`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode }),
@@ -128,7 +129,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
     if (!newNote.trim() || postingNote) return;
     setPostingNote(true);
     try {
-      const res = await fetch(`/api/leads/${lead._id}/notes`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: newNote.trim(), author: "User" }),
@@ -197,7 +198,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
     setSaving(true);
     try {
       const fullName = `${form.firstName} ${form.lastName}`.trim();
-      const res = await fetch(`/api/leads/${lead._id}`, {
+      const res = await crmFetch(`/api/leads/${lead._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, fullName, changeNote }),

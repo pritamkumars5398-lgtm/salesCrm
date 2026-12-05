@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconPencilPlus, IconInbox } from "@tabler/icons-react";
 import type { Channel, Lead } from "@/store/types";
@@ -51,8 +52,8 @@ export default function ChannelInboxPanel({ channel, agentId }: Props) {
       const qParam = (query ? `&q=${encodeURIComponent(query)}` : "") + (groupId ? `&groupId=${groupId}` : "");
       const reqContact = meta.requires;
       const [leadsRes, convosRes] = await Promise.all([
-        fetch(`/api/leads?agentId=${agentId}&page=${pageNum}&limit=25&requireContact=${reqContact}${qParam}`),
-        fetch(`/api/conversations?agentId=${agentId}&channel=${channel}`),
+        crmFetch(`/api/leads?agentId=${agentId}&page=${pageNum}&limit=25&requireContact=${reqContact}${qParam}`),
+        crmFetch(`/api/conversations?agentId=${agentId}&channel=${channel}`),
       ]);
       const leadsData = await leadsRes.json();
       const convosData = await convosRes.json();

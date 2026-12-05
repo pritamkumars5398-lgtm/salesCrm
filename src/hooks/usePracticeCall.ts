@@ -1,3 +1,4 @@
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decodeAgentAudio, encodeMicAudio, parseFormat, type AudioFormat } from "@/lib/audio/pcm-codec";
 
@@ -84,7 +85,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
   useEffect(() => {
     if (!agentId) return;
     // Show the voice the AI voice card shows (the one calls really use) before the call starts.
-    fetch(`/api/channels/voices?agentId=${agentId}`)
+    crmFetch(`/api/channels/voices?agentId=${agentId}`)
       .then((r) => r.json())
       .then((d) => {
         if (d?.current?.name) setVoiceName(d.current.name);
@@ -164,7 +165,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
     setAgentSpeaking(true);
 
     try {
-      const res = await fetch("/api/voice/practice/chat", {
+      const res = await crmFetch("/api/voice/practice/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -201,7 +202,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
     setStatus("connecting");
 
     try {
-      const res = await fetch("/api/voice/practice", {
+      const res = await crmFetch("/api/voice/practice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, leadId }),
@@ -226,7 +227,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
         if (data.greeting) {
           add({ role: "agent", text: data.greeting });
           // Fetch initial greeting audio
-          fetch("/api/voice/preview", {
+          crmFetch("/api/voice/preview", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

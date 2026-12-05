@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { IconSearch, IconFilter, IconChevronDown, IconCheck, IconX, IconTrash, IconRestore } from "@tabler/icons-react";
 import { SOURCE_META } from "@/lib/constants/leads";
@@ -121,7 +122,7 @@ export default function CRM() {
       if (debouncedSearch) params.set("q", debouncedSearch);
       if (missingContact) params.set("missingContact", "true");
 
-      const data = await fetch(`/api/leads?${params}`).then((r) => r.json());
+      const data = await crmFetch(`/api/leads?${params}`).then((r) => r.json());
       
       setLeads((prev: Lead[]) => {
         if (isInitial) {
@@ -212,7 +213,7 @@ export default function CRM() {
     updateLead(leadId, { ...lead, pipelineStage: stage, updatedAt: new Date().toISOString() });
 
     try {
-      const res = await fetch(`/api/leads/${leadId}`, {
+      const res = await crmFetch(`/api/leads/${leadId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pipelineStage: stage, changeNote: note }),
@@ -240,7 +241,7 @@ export default function CRM() {
 
     try {
       const params = new URLSearchParams({ agentId: activeAgent._id });
-      const res = await fetch(`/api/leads/${lead._id}/recent?${params}`, { method: "POST" });
+      const res = await crmFetch(`/api/leads/${lead._id}/recent?${params}`, { method: "POST" });
       if (!res.ok) throw new Error("Recent update failed");
       const updated = await res.json();
       updateLead(lead._id, updated);

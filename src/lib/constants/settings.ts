@@ -104,7 +104,7 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
       { label: "Session ID / Phone Number ID", key: "waSessionId", placeholder: "Enter Session ID or Phone Number ID" },
       { label: "WhatsApp Number (Twilio)", key: "twilioPhoneNumber", placeholder: "e.g. +14154239886", hint: "Your Twilio Sender Number (Sandbox or Production)" },
       { label: "Webhook Verify Token", key: "waVerifyToken", type: "password", placeholder: "Enter webhook verification token (Meta only)", hint: "Required for Meta Webhook setup verification" },
-      { label: "Webhook URL", key: "waWebhookUrl", type: "webhook-url", hint: "Copy this and paste in your Provider dashboard" },
+      { label: "Webhook URL", key: "waWebhookUrl", type: "webhook-url", hint: "Copy → paste as Meta Callback URL. Without this, outbound works but replies never arrive." },
     ],
   },
   {

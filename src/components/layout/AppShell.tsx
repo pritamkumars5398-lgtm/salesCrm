@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -105,7 +106,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         workspaces: Agent[];
       };
       try {
-        const res = await fetch("/api/auth/me");
+        const res = await crmFetch("/api/auth/me");
         if (res.status === 401) {
           localStorage.removeItem("sa_user");
           router.replace("/");
@@ -133,7 +134,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         } catch (e) {
           console.error("[onboarding parse error]", e);
         }
-        const res = await fetch("/api/agents", {
+        const res = await crmFetch("/api/agents", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -155,7 +156,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           workspaces = [await res.json()];
         } else if (res.status === 409) {
           // A workspace exists but wasn't listed (e.g. migrated just now) — ask again.
-          const again = await fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const again = await crmFetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
           workspaces = again?.workspaces ?? [];
         } else {
           showToast((await res.json().catch(() => ({}))).error || "Could not create your workspace", "error");

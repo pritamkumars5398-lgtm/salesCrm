@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useMemo, useState } from "react";
 import { IconX, IconMail, IconSend } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -30,7 +31,7 @@ export default function ComposeEmailModal({ leads, agentId, onClose, onSent }: P
     setSending(true);
     const content = `Subject: ${subject.trim()}\n\n${body.trim()}`;
     try {
-      const convoRes = await fetch("/api/conversations", {
+      const convoRes = await crmFetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ leadId: selectedLead._id, agentId, channel: "email", role: "agent", content }),
@@ -40,7 +41,7 @@ export default function ComposeEmailModal({ leads, agentId, onClose, onSent }: P
         setConversations(selectedLead._id, [convo]);
       }
 
-      const emailRes = await fetch("/api/email", {
+      const emailRes = await crmFetch("/api/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, to: selectedLead.email, subject: subject.trim(), body: body.trim() }),

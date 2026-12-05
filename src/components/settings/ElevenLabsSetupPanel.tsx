@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { IconCircleCheck, IconCircleX, IconHelpCircle, IconLoader2, IconRefresh, IconSparkles, IconTool } from "@tabler/icons-react";
 
@@ -47,7 +48,7 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
     setBusy(action);
     setError(null);
     try {
-      const res = await fetch("/api/voice/elevenlabs", {
+      const res = await crmFetch("/api/voice/elevenlabs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, action, apiKey, elevenAgentId }),

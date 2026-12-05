@@ -54,3 +54,13 @@ export const apiPut = <T>(path: string, body?: unknown) =>
   apiFetch<T>(path, { method: "PUT", body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const apiDelete = <T>(path: string) => apiFetch<T>(path, { method: "DELETE" });
+
+
+/**
+ * Drop-in replacement for `fetch("/api/...")` in UI code.
+ * Prefer apiGet/apiPost/apiPut/apiDelete when you want parsed JSON + ApiError;
+ * use crmFetch when you need the raw Response (status checks, FormData, streams).
+ */
+export function crmFetch(input: string, init?: RequestInit): Promise<Response> {
+  return fetch(input, init);
+}

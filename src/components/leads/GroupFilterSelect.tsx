@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { IconUsersGroup } from "@tabler/icons-react";
 
@@ -20,7 +21,7 @@ export default function GroupFilterSelect({ agentId, value, onChange, className 
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/lead-groups?agentId=${agentId}`)
+    crmFetch(`/api/lead-groups?agentId=${agentId}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => { if (!cancelled) setGroups(Array.isArray(list) ? list : []); })
       .catch(() => { if (!cancelled) setGroups([]); });

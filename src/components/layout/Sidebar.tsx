@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import WorkspaceSwitcher from "@/components/workspace/WorkspaceSwitcher";
@@ -174,7 +175,7 @@ export default function Sidebar() {
   // ── All existing data fetches preserved exactly ──────────────
   useEffect(() => {
     if (!activeAgent) return;
-    fetch(`/api/usage?agentId=${activeAgent._id}`)
+    crmFetch(`/api/usage?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => setMiniUsage({
         planId: d.planId,
@@ -182,20 +183,20 @@ export default function Sidebar() {
         leadsLimit: d.plan?.limits?.leadsPerMonth ?? 25,
       }))
       .catch(() => {});
-    fetch(`/api/settings?agentId=${activeAgent._id}`)
+    crmFetch(`/api/settings?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => setOutreach(d))
       .catch(() => {});
-    fetch(`/api/channels?agentId=${activeAgent._id}`)
+    crmFetch(`/api/channels?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d: { channels?: { key: string; state: string }[] }) =>
         setChannelStates(Object.fromEntries((d.channels ?? []).map((c) => [c.key, c.state]))))
       .catch(() => {});
-    fetch(`/api/crons?agentId=${activeAgent._id}`)
+    crmFetch(`/api/crons?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => setCronJobs(d))
       .catch(() => {});
-    fetch(`/api/dashboard?agentId=${activeAgent._id}`)
+    crmFetch(`/api/dashboard?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => setLiveInOutreach(d.stats?.inOutreach ?? 0))
       .catch(() => {});
@@ -203,7 +204,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     if (!userEmail) return;
-    fetch(`/api/agents/summary?userEmail=${encodeURIComponent(userEmail)}`)
+    crmFetch(`/api/agents/summary?userEmail=${encodeURIComponent(userEmail)}`)
       .then((r) => r.json())
       .then((rows: { agentId: string; newCount: number; inOutreachCount: number; totalCount: number }[]) => {
         const m: Record<string, { newCount: number; inOutreachCount: number; totalCount: number }> = {};

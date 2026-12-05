@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconPencil, IconSparkles, IconX } from "@tabler/icons-react";
@@ -79,7 +80,7 @@ export default function LeadAttributesSection({ lead }: Props) {
   const { data: groups = [] } = useQuery({ queryKey: ["lead-groups", agentId], queryFn: () => listLeadGroups(agentId!), enabled: !!agentId });
   const { data: matched = [], refetch: refetchMatched } = useQuery<MatchedGroup[]>({
     queryKey: ["lead-matched-groups", lead._id, lead.updatedAt],
-    queryFn: () => fetch(`/api/leads/${lead._id}?groups=1`).then((r) => r.json()).then((d) => d.matchedGroups ?? []),
+    queryFn: () => crmFetch(`/api/leads/${lead._id}?groups=1`).then((r) => r.json()).then((d) => d.matchedGroups ?? []),
   });
 
   useEffect(() => { setValues(lead.customFields ?? {}); setEditing(false); }, [lead._id, lead.customFields]);
@@ -87,7 +88,7 @@ export default function LeadAttributesSection({ lead }: Props) {
   async function save(patch: Record<string, unknown>, success?: string) {
     setSaving(true);
     try {
-      const res = await fetch(`/api/leads/${lead._id}`, {
+      const res = await crmFetch(`/api/leads/${lead._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),

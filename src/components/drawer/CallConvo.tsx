@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useState } from "react";
 import {
   IconPhone, IconPhoneCall, IconPhoneOff, IconMicrophone, IconBrandWhatsapp, IconChevronDown, IconChevronRight, IconAlertTriangle, IconLoader2, IconBookmark, IconBookmarkFilled,
@@ -90,7 +91,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
   const workspaceId = String((lead as { agentId?: unknown }).agentId || activeAgent?._id || "");
   useEffect(() => {
     if (!workspaceId) return;
-    fetch(`/api/voice/saved?agentId=${workspaceId}`)
+    crmFetch(`/api/voice/saved?agentId=${workspaceId}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.callIds && setSavedIds(new Set(d.callIds)))
       .catch(() => {});
@@ -100,7 +101,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
     const save = !savedIds.has(callId);
     setSavedIds((prev) => { const n = new Set(prev); if (save) n.add(callId); else n.delete(callId); return n; });
     try {
-      const res = await fetch("/api/voice/saved", {
+      const res = await crmFetch("/api/voice/saved", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: workspaceId, callId, saved: save }),
@@ -118,7 +119,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/leads/${lead._id}/calls`);
+      const res = await crmFetch(`/api/leads/${lead._id}/calls`);
       if (!res.ok) throw new Error();
       setCalls(await res.json());
       setLoadError(false);
@@ -141,7 +142,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
     if (dialing || activeCall || !lead.phone) return;
     setDialing(true);
     try {
-      const res = await fetch(`/api/leads/${lead._id}/call`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/call`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "ai_call" }),
@@ -174,7 +175,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
     if (!ok) return;
     setEnding(true);
     try {
-      const res = await fetch(`/api/voice/hangup?callId=${call._id}`, { method: "POST" });
+      const res = await crmFetch(`/api/voice/hangup?callId=${call._id}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't end the call");
       showToast(ringing ? "Call canceled" : "Call ended", "success");

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, useRef } from "react";
 import {
   IconX, IconRobot, IconBrandWhatsapp, IconMail, IconMessage, IconPhone, IconSend,
@@ -73,7 +74,7 @@ export default function ConversationDrawer() {
   const sendTypingStatus = async (isTyping: boolean) => {
     if (!lead || !activeAgent) return;
     try {
-      await fetch("/api/conversations/typing", {
+      await crmFetch("/api/conversations/typing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -106,7 +107,7 @@ export default function ConversationDrawer() {
     formData.append("file", file);
 
     try {
-      const res = await fetch("/api/upload", {
+      const res = await crmFetch("/api/upload", {
         method: "POST",
         body: formData,
       });
@@ -141,29 +142,52 @@ export default function ConversationDrawer() {
   useEffect(() => {
     if (!open || !lead) return;
 
-    const loadData = () => {
-      fetch(`/api/conversations?leadId=${lead._id}`)
-        .then((r) => r.json())
-        .then((data) => setConversations(lead._id, data))
-        .catch(() => { });
+    let cancelled = false;
+    let emailSyncInFlight = false;
+    const leadId = lead._id;
 
-      fetch(`/api/leads/${lead._id}`)
-        .then((r) => r.json())
-        .then((data) => updateLead(lead._id, data))
-        .catch(() => { });
+    const loadData = async () => {
+      try {
+        const [convoRes, leadRes] = await Promise.all([
+          crmFetch(`/api/conversations?leadId=${leadId}`),
+          crmFetch(`/api/leads/${leadId}`),
+        ]);
+        if (cancelled) return;
+        if (convoRes.ok) setConversations(leadId, await convoRes.json());
+        if (leadRes.ok) updateLead(leadId, await leadRes.json());
+      } catch {
+        // next tick will retry
+      }
     };
 
-    // Load data initially
-    loadData();
+    // Same IMAP pull as the refresh button — without toasts.
+    const silentEmailSync = async () => {
+      if (channel !== "email" || emailSyncInFlight || cancelled) return;
+      emailSyncInFlight = true;
+      try {
+        const res = await crmFetch(`/api/conversations/sync?leadId=${leadId}`);
+        const data = await res.json().catch(() => null);
+        if (!cancelled && res.ok && data?.count > 0) {
+          await loadData();
+          setCallsRefreshKey((k) => k + 1);
+        }
+      } catch {
+        // keep polling
+      } finally {
+        emailSyncInFlight = false;
+      }
+    };
 
-    // Connect to Server-Sent Events
-    const eventSource = new EventSource(`/api/conversations/events?leadId=${lead._id}`);
+    void loadData();
+    void silentEmailSync();
+
+    const eventSource = new EventSource(`/api/conversations/events?leadId=${leadId}`);
 
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === "message") {
-          loadData();
+          void loadData();
           setCallsRefreshKey((k) => k + 1);
         } else if (data.type === "typing") {
           if (data.by !== "user") {
@@ -183,15 +207,22 @@ export default function ConversationDrawer() {
       console.warn("SSE connection lost. Retrying connection...");
     };
 
+    const pollId = setInterval(() => {
+      void loadData();
+      void silentEmailSync();
+    }, 5000);
+
     return () => {
+      cancelled = true;
       eventSource.close();
+      clearInterval(pollId);
     };
-  }, [open, lead?._id]);
+  }, [open, lead?._id, channel]);
 
   async function toggleAgent(checked: boolean) {
     if (!lead || !activeAgent) return;
     setAgentOn(checked);
-    await fetch(`/api/leads/${lead._id}`, {
+    await crmFetch(`/api/leads/${lead._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ agentEnabled: checked }),
@@ -204,7 +235,7 @@ export default function ConversationDrawer() {
     if (!lead || marking) return;
     setMarking(true);
     try {
-      const res = await fetch(`/api/leads/${lead._id}/mark-booked`, {
+      const res = await crmFetch(`/api/leads/${lead._id}/mark-booked`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -224,7 +255,7 @@ export default function ConversationDrawer() {
     setSyncing(true);
     showToast("Checking Gmail inbox for replies...");
     try {
-      const res = await fetch(`/api/conversations/sync?leadId=${lead._id}`);
+      const res = await crmFetch(`/api/conversations/sync?leadId=${lead._id}`);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error ?? "Failed to sync inbox", "error");
@@ -233,14 +264,14 @@ export default function ConversationDrawer() {
           showToast(`Synced! Found ${data.count} new reply email(s).`, "success");
 
           // Fetch updated standard conversation document list
-          const convoRes = await fetch(`/api/conversations?leadId=${lead._id}`);
+          const convoRes = await crmFetch(`/api/conversations?leadId=${lead._id}`);
           if (convoRes.ok) {
             const updatedConvos = await convoRes.json();
             setConversations(lead._id, updatedConvos);
           }
 
           // Fetch updated lead details to sync UI status badge
-          const leadRes = await fetch(`/api/leads/${lead._id}`);
+          const leadRes = await crmFetch(`/api/leads/${lead._id}`);
           if (leadRes.ok) {
             const updatedLead = await leadRes.json();
             updateLead(lead._id, updatedLead);
@@ -289,7 +320,7 @@ export default function ConversationDrawer() {
 
     try {
       // Save to conversation history
-      const res = await fetch("/api/conversations", {
+      const res = await crmFetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -306,14 +337,14 @@ export default function ConversationDrawer() {
         const savedConvo = await res.json().catch(() => null);
         savedIndex = Array.isArray(savedConvo?.messages) ? savedConvo.messages.length - 1 : -1;
         // Fetch updated conversations
-        const convoRes = await fetch(`/api/conversations?leadId=${lead._id}`);
+        const convoRes = await crmFetch(`/api/conversations?leadId=${lead._id}`);
         if (convoRes.ok) {
           const updatedConvos = await convoRes.json();
           setConversations(lead._id, updatedConvos);
         }
 
         // Fetch updated lead info (e.g. status)
-        const leadRes = await fetch(`/api/leads/${lead._id}`);
+        const leadRes = await crmFetch(`/api/leads/${lead._id}`);
         if (leadRes.ok) {
           const updatedLead = await leadRes.json();
           updateLead(lead._id, updatedLead);
@@ -326,7 +357,7 @@ export default function ConversationDrawer() {
           showToast("Lead has no email address", "error");
         } else {
           const finalSubject = subject || `Hi ${lead.fullName.split(" ")[0]}, a message for you`;
-          const emailSendRes = await fetch("/api/email", {
+          const emailSendRes = await crmFetch("/api/email", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -358,7 +389,7 @@ export default function ConversationDrawer() {
         if (!lead.phone) {
           showToast("Lead has no phone number", "error");
         } else {
-          const smsSendRes = await fetch("/api/sms/send", {
+          const smsSendRes = await crmFetch("/api/sms/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { IconMicrophone } from "@tabler/icons-react";
@@ -12,7 +13,7 @@ export default function PracticeLauncher() {
   const [open, setOpen] = useState(false);
   const { data } = useQuery({
     queryKey: ["practice-leads", activeAgent?._id],
-    queryFn: () => fetch(`/api/leads?agentId=${activeAgent!._id}&page=1&limit=100`).then((r) => r.json()) as Promise<{ leads: { _id: string; fullName: string; company?: string }[] }>,
+    queryFn: () => crmFetch(`/api/leads?agentId=${activeAgent!._id}&page=1&limit=100`).then((r) => r.json()) as Promise<{ leads: { _id: string; fullName: string; company?: string }[] }>,
     enabled: !!activeAgent,
   });
   const leads = data?.leads ?? [];

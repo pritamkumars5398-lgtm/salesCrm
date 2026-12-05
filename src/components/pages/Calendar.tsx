@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconPlus, IconExternalLink, IconCopy } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -13,7 +14,7 @@ export default function Calendar() {
   useEffect(() => {
     if (!activeAgent) return;
     setBooking(null);
-    fetch(`/api/channels?agentId=${activeAgent._id}`)
+    crmFetch(`/api/channels?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => {
         const c = (d.channels ?? []).find((x: { key: string }) => x.key === "calendly");
@@ -24,7 +25,7 @@ export default function Calendar() {
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ["meetings", activeAgent?._id],
-    queryFn: () => fetch(`/api/meetings?agentId=${activeAgent!._id}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/meetings?agentId=${activeAgent!._id}`).then((r) => r.json()),
     enabled: !!activeAgent,
   });
   useEffect(() => { if (data) setMeetings(data); }, [data, setMeetings]);

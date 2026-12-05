@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -69,7 +70,7 @@ export default function GeminiVoiceStudio({
 
     try {
       const sampleSentence = `Hello! This is ${voice.name}, testing voice synthesis with Google Gemini.`;
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -119,7 +120,7 @@ export default function GeminiVoiceStudio({
     setPlayingVoiceId(null);
 
     try {
-      const res = await fetch("/api/voice/preview", {
+      const res = await crmFetch("/api/voice/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -163,7 +164,7 @@ export default function GeminiVoiceStudio({
 
     setSavingVoiceId(voice.id);
     try {
-      const res = await fetch("/api/settings", {
+      const res = await crmFetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

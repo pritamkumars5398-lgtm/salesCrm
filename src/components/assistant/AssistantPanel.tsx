@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -146,7 +147,7 @@ export default function AssistantPanel() {
   const [allowance, setAllowance] = useState<{ used: number; limit: number; credits: number; left: number | null } | null>(null);
   const loadAllowance = () => {
     if (!agentId) return;
-    fetch(`/api/assistant/usage?agentId=${agentId}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setAllowance(d)).catch(() => {});
+    crmFetch(`/api/assistant/usage?agentId=${agentId}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setAllowance(d)).catch(() => {});
   };
   useEffect(() => { if (assistantOpen) loadAllowance(); }, [assistantOpen, agentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const outOfTokens = allowance?.left === 0;
@@ -189,7 +190,7 @@ export default function AssistantPanel() {
     queryClient.invalidateQueries();
     window.dispatchEvent(new CustomEvent("crm:data-changed", { detail: { changes } }));
     if (changes.includes("agent") && agentId) {
-      const res = await fetch(`/api/agents/${agentId}`).catch(() => null);
+      const res = await crmFetch(`/api/agents/${agentId}`).catch(() => null);
       if (res?.ok) {
         const agent = await res.json();
         if (agent?.status) updateAgent(agentId, { status: agent.status, name: agent.name });
@@ -219,7 +220,7 @@ export default function AssistantPanel() {
     setError(null);
     setLive([{ key: "s0", kind: "status", text: confirm ? (confirm.approved ? "Running it…" : "Cancelling…") : "Thinking…", state: "running" }]);
     try {
-      const res = await fetch("/api/assistant", {
+      const res = await crmFetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, messages: history, page, confirm, stream: true }),

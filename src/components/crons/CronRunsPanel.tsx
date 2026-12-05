@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -42,7 +43,7 @@ function RunLeads({ jobId, run }: { jobId: string; run: RunSummary }) {
   const live = isLive(run);
   const { data, isLoading } = useQuery({
     queryKey: ["cron-run", run._id],
-    queryFn: () => fetch(`/api/crons/${jobId}/runs/${run._id}`).then((r) => r.json()) as Promise<{ leads: RunLead[] }>,
+    queryFn: () => crmFetch(`/api/crons/${jobId}/runs/${run._id}`).then((r) => r.json()) as Promise<{ leads: RunLead[] }>,
     refetchInterval: live ? 3000 : false,
   });
   if (!run.campaign) return null;
@@ -97,7 +98,7 @@ export default function CronRunsPanel({ jobId }: { jobId: string }) {
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const { data: runs = [], isLoading } = useQuery({
     queryKey: ["cron-runs", jobId],
-    queryFn: () => fetch(`/api/crons/${jobId}/runs`).then((r) => r.json()) as Promise<RunSummary[]>,
+    queryFn: () => crmFetch(`/api/crons/${jobId}/runs`).then((r) => r.json()) as Promise<RunSummary[]>,
     refetchInterval: (q) => ((q.state.data as RunSummary[] | undefined)?.some(isLive) ? 3000 : 15000),
   });
 

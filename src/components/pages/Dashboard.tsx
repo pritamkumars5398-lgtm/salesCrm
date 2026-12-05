@@ -1,4 +1,5 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
 import { useRouter } from "next/navigation";
 import {
   IconUsers, IconActivity, IconTrendingUp, IconCalendarCheck,
@@ -62,7 +63,7 @@ export default function Dashboard() {
   // only refetches once it goes stale, instead of blanking out to skeletons.
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["dashboard", activeAgent?._id],
-    queryFn: () => fetch(`/api/dashboard?agentId=${activeAgent!._id}`).then((r) => r.json()),
+    queryFn: () => crmFetch(`/api/dashboard?agentId=${activeAgent!._id}`).then((r) => r.json()),
     enabled: !!activeAgent,
   });
   useEffect(() => { if (data) setDashboard(data); }, [data, setDashboard]);
