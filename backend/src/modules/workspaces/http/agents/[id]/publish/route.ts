@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Agent } from "@/infrastructure/db/models/Agent";
@@ -9,15 +9,15 @@ import { armSchedules } from "@/modules/crons/application/cron.service";
 /**
  * POST /api/agents/[id]/publish
  * Pre-flight checks the workspace's config, activates it, and ARMS its schedules.
- * Publishing does NOT send anything by itself — outreach runs when a schedule
+ * Publishing does NOT send anything by itself - outreach runs when a schedule
  * fires (e.g. 9pm "Sync Apify" scrapes then contacts the new leads), or when
  * the user presses Run on the Leads page.
  *
- * Body: { dryRun?: boolean }  — dryRun returns the pre-flight result only.
+ * Body: { dryRun?: boolean }  - dryRun returns the pre-flight result only.
  *
  * Responses:
- *  200 { published: true, schedules, warnings }  — live
- *  422 { published: false, issues, warnings }    — config blocks publishing
+ *  200 { published: true, schedules, warnings }  - live
+ *  422 { published: false, issues, warnings }    - config blocks publishing
  */
 export async function POST(
   req: Request,
@@ -50,7 +50,7 @@ export async function POST(
   const warnings = [...preflight.warnings];
   if (schedules === 0) {
     warnings.push(
-      "No schedules are switched on — automated outreach will not run. Create or enable one in Schedules, or use Run on the Leads page."
+      "No schedules are switched on - automated outreach will not run. Create or enable one in Schedules, or use Run on the Leads page."
     );
   }
 

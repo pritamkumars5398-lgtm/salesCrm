@@ -14,7 +14,7 @@ export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 export interface SessionPayload {
   uid: string;
   email: string;
-  /** must match User.sessionVersion — bumping it signs the user out everywhere */
+  /** must match User.sessionVersion - bumping it signs the user out everywhere */
   sv: number;
   exp: number;
 }

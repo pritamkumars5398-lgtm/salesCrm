@@ -11,19 +11,19 @@ import { isComingSoonChannel } from "@/lib/constants/coming-soon";
 // ─── types ──────────────────────────────────────────────────────────────────
 
 interface OnboardingData {
-  // step 1 — business profile
+  // step 1 - business profile
   businessName: string;
   businessType: string;
   industry: string;
   location: string;
-  // step 2 — channels
+  // step 2 - channels
   channels: string[];
-  // step 3 — lead source
+  // step 3 - lead source
   leadSources: string[];
-  // step 4 — agent
+  // step 4 - agent
   agentName: string;
   apifyToken: string;
-  // step 5 — feedback
+  // step 5 - feedback
   teamSize: string;
   goal: string;
 }
@@ -37,7 +37,7 @@ interface OnboardingProps {
 // ─── constants ───────────────────────────────────────────────────────────────
 
 const BUSINESS_TYPES = ["B2B SaaS", "E-commerce", "Real Estate", "Consulting / Agency", "Finance", "Healthcare", "Recruitment", "Other"];
-const TEAM_SIZES     = ["Just me", "2–5", "6–20", "21–100", "100+"];
+const TEAM_SIZES     = ["Just me", "2-5", "6-20", "21-100", "100+"];
 const GOALS          = [
   "Book more sales meetings",
   "Nurture and follow up leads",
@@ -176,7 +176,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
 
   function renderStep() {
     switch (step) {
-      // STEP 0 — Welcome
+      // STEP 0 - Welcome
       case 0:
         return (
           <div style={{ textAlign: "center" }}>
@@ -206,7 +206,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
           </div>
         );
 
-      // STEP 1 — Business details
+      // STEP 1 - Business details
       case 1:
         return (
           <div>
@@ -253,7 +253,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
           </div>
         );
 
-      // STEP 2 — Channels
+      // STEP 2 - Channels
       case 2:
         return (
           <div>
@@ -269,7 +269,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
           </div>
         );
 
-      // STEP 3 — Lead sources
+      // STEP 3 - Lead sources
       case 3:
         return (
           <div>
@@ -284,7 +284,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
             </div>
 
             <div style={{ padding: "14px 16px", borderRadius: 12, background: "rgba(31,122,58,0.05)", border: "1px solid rgba(31,122,58,0.15)" }}>
-              <p style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary)", margin: "0 0 8px" }}>Apify API token <span style={{ fontWeight: 400, color: "var(--color-text3)" }}>(optional — add later in Settings)</span></p>
+              <p style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary)", margin: "0 0 8px" }}>Apify API token <span style={{ fontWeight: 400, color: "var(--color-text3)" }}>(optional - add later in Settings)</span></p>
               <input
                 style={inputSx}
                 type="password"
@@ -299,7 +299,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
           </div>
         );
 
-      // STEP 4 — Agent + goal
+      // STEP 4 - Agent + goal
       case 4:
         return (
           <div>
@@ -358,7 +358,7 @@ export default function Onboarding({ userName, userEmail, onComplete }: Onboardi
           </div>
         );
 
-      // STEP 5 — Done
+      // STEP 5 - Done
       case 5:
         return (
           <div style={{ textAlign: "center" }}>

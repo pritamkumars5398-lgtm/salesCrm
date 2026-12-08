@@ -10,14 +10,21 @@ export interface OutreachResponse {
   error?: string;
 }
 
-export const startLeadOutreach = (leadId: string, senderName?: string) =>
-  apiPost<OutreachResponse>(`/api/leads/${leadId}/outreach`, { senderName });
+export const startLeadOutreach = (
+  leadId: string,
+  opts?: string | { senderName?: string; channel?: "email" | "whatsapp" | "sms" | "call"; force?: boolean },
+) => {
+  const body = typeof opts === "string"
+    ? { senderName: opts }
+    : { senderName: opts?.senderName, channel: opts?.channel, force: opts?.force };
+  return apiPost<OutreachResponse>(`/api/leads/${leadId}/outreach`, body);
+};
 
-/** Move one or more leads to Trash (soft-delete — recoverable). */
+/** Move one or more leads to Trash (soft-delete - recoverable). */
 export const deleteLeads = (agentId: string, ids: string[]) =>
   apiDelete<{ deleted: number }>(`/api/leads?agentId=${agentId}&ids=${ids.join(",")}`);
 
-/** Permanently delete leads (from Trash) — also removes conversations/activities. */
+/** Permanently delete leads (from Trash) - also removes conversations/activities. */
 export const permanentlyDeleteLeads = (agentId: string, ids: string[]) =>
   apiDelete<{ deleted: number }>(`/api/leads?agentId=${agentId}&ids=${ids.join(",")}&permanent=1`);
 

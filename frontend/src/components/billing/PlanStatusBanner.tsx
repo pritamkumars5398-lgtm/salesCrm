@@ -32,20 +32,20 @@ export default function PlanStatusBanner({ plan, canPay, paymentsEnabled, busy, 
 
   if (plan.purchased === "free") {
     title = "You're on the Free plan";
-    detail = "Paid plans are prepaid for 30 days at a time — pay again when a period ends to keep going.";
+    detail = "Paid plans are prepaid for 30 days at a time - pay again when a period ends to keep going.";
   } else if (plan.expired && plan.expiresAt) {
     tone = "ended";
     Icon = IconAlertTriangle;
-    title = `Your ${purchased.name} plan ended on ${fmt(plan.expiresAt)} — you're on Free now`;
+    title = `Your ${purchased.name} plan ended on ${fmt(plan.expiresAt)} - you're on Free now`;
     detail = `Free limits apply until you pay for another 30 days of ${purchased.name} (or any plan).`;
   } else if (plan.expiresAt) {
     const days = plan.daysLeft ?? 0;
     tone = days <= 3 ? "warn" : "ok";
     Icon = IconClockHour4;
-    title = `${purchased.name} plan — ${days} day${days === 1 ? "" : "s"} left`;
+    title = `${purchased.name} plan - ${days} day${days === 1 ? "" : "s"} left`;
     detail = `Active until ${fmt(plan.expiresAt)}. After that you're moved to Free automatically. Paying for ${purchased.name} again adds 30 days to the end date.`;
   } else {
-    title = `${purchased.name} plan — no expiry`;
+    title = `${purchased.name} plan - no expiry`;
     detail = "This plan was assigned by the SalesAgent team and doesn't run out.";
   }
 

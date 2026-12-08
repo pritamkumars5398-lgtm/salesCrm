@@ -57,7 +57,7 @@ export function computeNextRun(expression: string, from: Date = new Date()): Dat
     const domRestricted = domF !== "*";
     const dowRestricted = dowF !== "*";
 
-    // Search minute-by-minute up to ~1 year ahead — cheap and always correct.
+    // Search minute-by-minute up to ~1 year ahead - cheap and always correct.
     for (let i = 0; i < 366 * 24 * 60; i++) {
       const dayByDom = fieldMatches(domF, next.getDate(), 1, 31);
       const dayByDow = fieldMatches(dowF, next.getDay(), 0, 6);

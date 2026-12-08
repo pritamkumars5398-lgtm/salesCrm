@@ -12,7 +12,7 @@ export interface ICronJob extends Document {
   lastRunAt?: Date;
   nextRunAt?: Date;
   runCount: number;
-  /** turned off by Unpublish (not by the user) — Publish turns these back on */
+  /** turned off by Unpublish (not by the user) - Publish turns these back on */
   pausedByUnpublish?: boolean;
   createdAt: Date;
   updatedAt: Date;

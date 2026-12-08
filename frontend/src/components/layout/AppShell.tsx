@@ -18,6 +18,7 @@ import SyncPreviewModal from "@/components/sync/SyncPreviewModal";
 import AssistantPanel from "@/components/assistant/AssistantPanel";
 import DashboardLoader from "@/components/ui/DashboardLoader";
 import type { Agent, OrganizationSummary } from "@/store/types";
+import { useIsMobile } from "@/hooks/useMediaQuery";
 import "@/lib/devFetchLogger";
 import "@/lib/session-guard";
 
@@ -37,7 +38,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const segment = pathname.split("/")[1] ?? "";
   const isAppRoute = (VALID_PAGES as readonly string[]).includes(segment);
 
-  // The superadmin panel has its own frame (menu, auth check) — not the customer sidebar.
+  // The superadmin panel has its own frame (menu, auth check) - not the customer sidebar.
   if (segment === "admin") return <AdminShell>{children}</AdminShell>;
   if (!isAppRoute) return <>{children}</>;
   return <Shell>{children}</Shell>;
@@ -46,6 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [, pageParam, agentIdParam] = pathname.split("/");
+  const isMobile = useIsMobile();
 
   const router = useRouter();
   const {
@@ -56,7 +58,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   const [syncPreviewFor, setSyncPreviewFor] = useState<string | null>(null);
-  // A preview is for one workspace — drop it when the user switches.
+  // A preview is for one workspace - drop it when the user switches.
   useEffect(() => { setSyncPreviewFor(null); }, [activeAgent?._id]);
 
   // "Sync Sources" first shows what will run; the sync starts from the preview.
@@ -156,7 +158,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         if (res.ok) {
           workspaces = [await res.json()];
         } else if (res.status === 409) {
-          // A workspace exists but wasn't listed (e.g. migrated just now) — ask again.
+          // A workspace exists but wasn't listed (e.g. migrated just now) - ask again.
           const again = await crmFetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
           workspaces = again?.workspaces ?? [];
         } else {
@@ -212,11 +214,11 @@ function Shell({ children }: { children: React.ReactNode }) {
       <div
         className="flex flex-col flex-1 overflow-hidden"
         style={{
-          margin: "10px 10px 10px 0",
-          borderRadius: "var(--radius-2xl)",
+          margin: isMobile ? 0 : "10px 10px 10px 0",
+          borderRadius: isMobile ? 0 : "var(--radius-xl)",
           background: "var(--color-bg2)",
-          border: "1px solid var(--color-bg4)",
-          boxShadow: "var(--shadow-md)",
+          border: isMobile ? "none" : "1px solid color-mix(in srgb, var(--color-bg4) 55%, transparent)",
+          boxShadow: "none",
           minWidth: 0,
         }}
       >

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { User } from "@/infrastructure/db/models/User";

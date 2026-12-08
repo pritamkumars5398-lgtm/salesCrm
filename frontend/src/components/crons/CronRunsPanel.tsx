@@ -67,7 +67,7 @@ function RunLeads({ jobId, run }: { jobId: string; run: RunSummary }) {
             return (
               <tr key={l._id} className="border-t border-bg4 align-top text-text2">
                 <td className="px-3 py-2">
-                  <p className="font-semibold text-text">{l.name || "—"}</p>
+                  <p className="font-semibold text-text">{l.name || "-"}</p>
                   <p className="text-[11px] text-text3">{[l.company !== l.name ? l.company : "", l.contact].filter(Boolean).join(" · ")}</p>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
@@ -82,7 +82,7 @@ function RunLeads({ jobId, run }: { jobId: string; run: RunSummary }) {
                   {l.error && <p className="mt-0.5 text-[11px] text-red-500">{l.error}</p>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-text3">
-                  {l.at ? new Date(l.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "—"}
+                  {l.at ? new Date(l.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "-"}
                 </td>
               </tr>
             );
@@ -104,7 +104,7 @@ export default function CronRunsPanel({ jobId }: { jobId: string }) {
 
   if (isLoading) return <p className="px-4 pb-4 text-[12px] text-text3">Loading runs…</p>;
   if (runs.length === 0) {
-    return <p className="px-4 pb-4 text-[12px] text-text3">No runs yet. Runs appear here — with every lead they contacted — as soon as the schedule fires or you press Run.</p>;
+    return <p className="px-4 pb-4 text-[12px] text-text3">No runs yet. Runs appear here - with every lead they contacted - as soon as the schedule fires or you press Run.</p>;
   }
   const selected = runs.find((r) => r._id === openRunId) ?? runs[0];
 

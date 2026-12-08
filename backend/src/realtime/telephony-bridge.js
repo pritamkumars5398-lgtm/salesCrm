@@ -239,7 +239,7 @@ async function getElevenSignedUrl(cfg) {
         if (data.signed_url) return { url: data.signed_url };
       } else {
         reason = `HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`;
-        if (res.status === 401) break; // bad API key — the other path won't help
+        if (res.status === 401) break; // bad API key - the other path won't help
       }
     } catch (err) {
       reason = err.message;
@@ -281,7 +281,7 @@ function buildLeadVars(lead, call) {
 
 const LANGUAGE_RULES = {
   Hindi: "Speak in natural, conversational Hindi as spoken in India, written in Devanagari script. Keep everyday English business words in English (website, app, online booking, WhatsApp, Google). If the person replies in English, switch to simple English.",
-  Hinglish: "Speak natural Hinglish — mostly Hindi with common English words, the way Indian business owners talk on the phone. Write Hindi words in Devanagari. Mirror the language the person uses.",
+  Hinglish: "Speak natural Hinglish - mostly Hindi with common English words, the way Indian business owners talk on the phone. Write Hindi words in Devanagari. Mirror the language the person uses.",
   English: "Speak clear, simple Indian English. If the person prefers Hindi, switch to Hindi (Devanagari).",
   Tamil: "Speak in natural, polite Tanglish (conversational Tamil mixed with common English business words like appointment, booking, WhatsApp, demo, software). If the person speaks English, switch to English.",
   Telugu: "Speak in natural, polite Telugu-English (conversational Telugu mixed with common English business words like appointment, booking, WhatsApp, demo). If the person speaks English, switch to English.",
@@ -324,13 +324,13 @@ function buildCallPrompt(cfg, vars, lead) {
   if (cfg.customPrompt) parts.push("## Company guidelines", cfg.customPrompt.slice(0, 1500));
   parts.push(
     "## How to run this call",
-    "- This is a live phone call. Keep every reply to 1–2 short sentences, ask one question at a time, and let them speak.",
-    `- Talk only about THIS business: ${vars.company_name}, a ${vars.business_type}${vars.location ? ` in ${vars.location}` : ""}. Pick the 2–3 parts of what we offer (above) that matter most to a ${vars.business_type} and explain the benefit for them in plain words. Never read out a list.`,
+    "- This is a live phone call. Keep every reply to 1-2 short sentences, ask one question at a time, and let them speak.",
+    `- Talk only about THIS business: ${vars.company_name}, a ${vars.business_type}${vars.location ? ` in ${vars.location}` : ""}. Pick the 2-3 parts of what we offer (above) that matter most to a ${vars.business_type} and explain the benefit for them in plain words. Never read out a list.`,
     "- Never mention any other company or client by name, never offer anything not listed above, and never invent facts about their business.",
     "- Goal: understand their situation, then offer a free 15-minute call with our team. If they agree, confirm a convenient day and time.",
     "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time), then tell them you've sent it. If the tool reports a problem, say our team will share the details shortly. Never say you sent something unless the tool succeeded.",
     "- If they are busy, ask for a better time to call back. If they are not interested, thank them politely and end the call. If it is a wrong number, apologise and end the call.",
-    "- If you hear an automated phone menu, hold music or a recorded greeting (\"Press 1…\", \"Welcome to…\", \"Press 0 for operator\"), do not talk to it — end the call immediately.",
+    "- If you hear an automated phone menu, hold music or a recorded greeting (\"Press 1…\", \"Welcome to…\", \"Press 0 for operator\"), do not talk to it - end the call immediately.",
     "- Whenever the conversation is over (goodbye, not interested, wrong number, meeting or callback confirmed), say one short goodbye and then use the end_call tool. Never keep the line open in silence.",
   );
   if (cfg.language) parts.push("## Language", LANGUAGE_RULES[cfg.language]);
@@ -347,7 +347,7 @@ async function handlePlivoStream(plivoWs, req) {
   const callId = query.get("callId");
   const token = query.get("token");
 
-  // Plivo sends "start" immediately — queue messages until the call context is loaded.
+  // Plivo sends "start" immediately - queue messages until the call context is loaded.
   const queued = [];
   let onPlivoMessage = null;
   let cleanup = null;
@@ -412,7 +412,7 @@ async function handlePlivoStream(plivoWs, req) {
 
   function addTurn(role, content) {
     const text = String(content || "").trim();
-    // ElevenLabs reports silence / unintelligible audio as "..." — not speech.
+    // ElevenLabs reports silence / unintelligible audio as "..." - not speech.
     if (!text || /^[\s.…,!?-]*$/.test(text)) return;
     const turn = { role, content: text, timestamp: new Date() };
     transcript.push(turn);
@@ -436,7 +436,7 @@ async function handlePlivoStream(plivoWs, req) {
   function buildInitiation() {
     const greeting = call.aiFirstMessage || fillTemplate(cfg.callGreeting || DEFAULT_GREETING[cfg.language || "English"], vars);
     // Agents set up by the CRM open with {{greeting}}, so the greeting travels as a
-    // variable — some ElevenLabs accounts refuse a first_message override outright.
+    // variable - some ElevenLabs accounts refuse a first_message override outright.
     const payload = { type: "conversation_initiation_client_data", dynamic_variables: { ...vars, greeting } };
     if (overrideLevel > 0) {
       // The app builds the prompt from the workspace's playbook when it places the
@@ -445,16 +445,16 @@ async function handlePlivoStream(plivoWs, req) {
       // Older agents with a fixed greeting only change it through the override.
       if (overrideLevel > 2) agent.first_message = greeting;
       if (overrideLevel > 1 && speechLang) agent.language = speechLang;
-      // Only an ElevenLabs voice id (20 letters/digits) can override the agent's voice; anything
-      // else (a Gemini name, a leftover Deepgram id) made ElevenLabs reject the session, which then
-      // dropped the lead-specific prompt too. Without it the agent speaks in its own voice.
-      const tts = /^[A-Za-z0-9]{20}$/.test(cfg.geminiVoice || "") ? { voice_id: cfg.geminiVoice } : {};
-      payload.conversation_config_override = { agent, ...(Object.keys(tts).length ? { tts } : {}) };
+      // Do NOT send tts.voice_id here. Most agents (and our own create/fix defaults until
+      // platform_settings allow it) reject the session with:
+      //   "Override for field 'voice_id' is not allowed by config."
+      // Voice is set on the agent itself when Channels / Voice settings are saved.
+      payload.conversation_config_override = { agent };
     }
     return payload;
   }
 
-  /** Agent asked (mid-call) to WhatsApp our details to the lead — the Next app sends it. */
+  /** Agent asked (mid-call) to WhatsApp our details to the lead - the Next app sends it. */
   async function sendWhatsAppDetails(topic) {
     try {
       const res = await fetch(`${internalAppUrl()}/api/calls/whatsapp`, {
@@ -466,7 +466,7 @@ async function handlePlivoStream(plivoWs, req) {
       const r = await res.json().catch(() => ({}));
       if (r.ok) {
         console.log(`[TelephonyBridge] WhatsApp details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
-        return { ok: true, text: r.alreadySent ? "Already sent on WhatsApp earlier in this call." : "Sent on WhatsApp — the lead now has our website, booking link and contact details." };
+        return { ok: true, text: r.alreadySent ? "Already sent on WhatsApp earlier in this call." : "Sent on WhatsApp - the lead now has our website, booking link and contact details." };
       }
       return { ok: false, text: `Couldn't send the WhatsApp message (${r.error || "unknown error"}). Offer to email the details instead, then use send_email_details.` };
     } catch (err) {
@@ -486,7 +486,7 @@ async function handlePlivoStream(plivoWs, req) {
       const r = await res.json().catch(() => ({}));
       if (r.ok) {
         console.log(`[TelephonyBridge] Email details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
-        return { ok: true, text: r.alreadySent ? "Already emailed earlier in this call." : "Emailed — the lead now has our website, booking link and contact details." };
+        return { ok: true, text: r.alreadySent ? "Already emailed earlier in this call." : "Emailed - the lead now has our website, booking link and contact details." };
       }
       // r.error is written for the agent to act on (bad address -> ask again).
       return { ok: false, text: `Couldn't send the email (${r.error || "unknown error"}). If the address was wrong, ask them to say it again and read it back; otherwise tell them our team will share the details shortly.` };
@@ -521,7 +521,7 @@ async function handlePlivoStream(plivoWs, req) {
       return;
     }
     if (!elevenReady && !geminiActive) {
-      // The callee heard nothing from the agent — apologize instead of hanging up on silence.
+      // The callee heard nothing from the agent - apologize instead of hanging up on silence.
       const hindi = speechLang === "hi";
       plivoSpeak(
         cfg,
@@ -543,16 +543,30 @@ async function handlePlivoStream(plivoWs, req) {
   async function connectEleven() {
     elevenAttempts++;
     elevenReady = false;
-    const signed = await getElevenSignedUrl(cfg);
-    if (finished) return;
-    if (!signed.url && /HTTP 401/.test(signed.reason || "")) {
-      endCall(`ElevenLabs rejected the API key (${signed.reason}).`);
+    if (!cfg.elevenAgentId || !cfg.elevenApiKey) {
+      endCall("ElevenLabs isn't set up - missing API key or agent ID in Voice settings.");
       return;
     }
-    const url = signed.url || `wss://api.elevenlabs.io/v1/convai/conversation?agent_id=${encodeURIComponent(cfg.elevenAgentId)}`;
-    const ws = new WebSocket(url, signed.url ? {} : { headers: { "xi-api-key": cfg.elevenApiKey } });
+    const signed = await getElevenSignedUrl(cfg);
+    if (finished) return;
+    if (!signed.url) {
+      const reason = signed.reason || "unknown error";
+      if (/HTTP 401/.test(reason)) {
+        endCall(`ElevenLabs rejected the API key (${reason}).`);
+        return;
+      }
+      if (/HTTP 404|not_found|document_not_found/i.test(reason)) {
+        endCall(`ElevenLabs agent is missing or deleted (${cfg.elevenAgentId}). Create/fix the agent in Channels → Voice, then try again.`);
+        return;
+      }
+      // Don't fall back to an unsigned socket - that surfaces as a vague "agent not available".
+      endCall(`ElevenLabs session could not start: ${reason}`);
+      return;
+    }
+    const url = signed.url;
+    const ws = new WebSocket(url);
     elevenWs = ws;
-    let lastError = signed.url ? null : signed.reason;
+    let lastError = null;
 
     ws.on("open", () => ws.send(JSON.stringify(buildInitiation())));
 
@@ -593,7 +607,7 @@ async function handlePlivoStream(plivoWs, req) {
           addTurn("agent", data.agent_response_event && data.agent_response_event.agent_response);
           break;
         case "agent_response_correction": {
-          // The agent was cut off — keep only what the callee actually heard.
+          // The agent was cut off - keep only what the callee actually heard.
           const corrected = data.agent_response_correction_event && data.agent_response_correction_event.corrected_agent_response;
           for (let i = transcript.length - 1; i >= 0; i--) {
             if (transcript[i].role === "agent") {
@@ -798,7 +812,13 @@ RESPONSE: <your response to caller>`;
     try {
       const set = { bridgeEndedAt: new Date(), transcript, updatedAt: new Date() };
       if (conversationId) set.elevenConversationId = conversationId;
-      if (bridgeError) set.error = bridgeError.slice(0, 500);
+      if (bridgeError) {
+        // Keep the log on the contact, but never leave infra/AI failures as "completed".
+        set.error = bridgeError.slice(0, 500);
+        set.status = "failed";
+        set.active = false;
+        if (!set.endedAt) set.endedAt = new Date();
+      }
       await col("calls").updateOne({ _id: callObjectId }, { $set: set });
     } catch (err) {
       console.error("[TelephonyBridge] Failed to save call:", err.message);

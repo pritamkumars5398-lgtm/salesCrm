@@ -71,7 +71,7 @@ const SCRAPER_COLOR: Record<string, string> = {
 export default function SyncPanel({ runs, syncing, note, open, onClose, onCancel }: Props) {
   if (!open) return null;
 
-  // Finished when the flow says so — not only when runs exist, or a sync that
+  // Finished when the flow says so - not only when runs exist, or a sync that
   // never started a run would spin on "Starting scrapers…" forever.
   const allDone = !syncing;
   const totalNew = runs.reduce((s, r) => s + r.imported, 0);
@@ -81,8 +81,8 @@ export default function SyncPanel({ runs, syncing, note, open, onClose, onCancel
     : runs.length === 0
       ? "Nothing was synced"
       : totalNew > 0
-        ? `Done — ${totalNew} lead${totalNew === 1 ? "" : "s"} imported`
-        : anyFailed ? "Sync finished with problems" : "Sync complete — no new leads";
+        ? `Done - ${totalNew} lead${totalNew === 1 ? "" : "s"} imported`
+        : anyFailed ? "Sync finished with problems" : "Sync complete - no new leads";
 
   return (
     <div
@@ -125,7 +125,7 @@ export default function SyncPanel({ runs, syncing, note, open, onClose, onCancel
         <span style={{ fontSize: 13, fontWeight: 700, color: "var(--color-text)", flex: 1 }}>
           {title}
         </span>
-        {/* Closing only hides the panel — a running sync keeps going in the background. */}
+        {/* Closing only hides the panel - a running sync keeps going in the background. */}
           <button
             onClick={onClose}
             title={allDone ? "Close" : "Hide (the sync keeps running)"}

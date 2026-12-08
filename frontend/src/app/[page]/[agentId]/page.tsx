@@ -27,7 +27,7 @@ interface PageProps {
 }
 
 /**
- * Page body only — the shell (sidebar, topbar, auth bootstrap) lives in the
+ * Page body only - the shell (sidebar, topbar, auth bootstrap) lives in the
  * sibling layout and stays mounted across navigation.
  */
 export default function Home({ params }: PageProps) {
@@ -38,7 +38,7 @@ export default function Home({ params }: PageProps) {
   const isSuperadmin = useAppStore((s) => s.isSuperadmin);
   const setAddLeadOpen = useAppStore((s) => s.setAddLeadOpen);
 
-  // Mirror the route into the store — Sidebar highlights off `currentPage`.
+  // Mirror the route into the store - Sidebar highlights off `currentPage`.
   useEffect(() => {
     if (pageParam && currentPage !== pageParam && (VALID_PAGES as string[]).includes(pageParam)) {
       setPage(pageParam as Page);

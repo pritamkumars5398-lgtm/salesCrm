@@ -55,7 +55,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
   /** open on this customer and hide the customer picker (the admin client page) */
   fixedCustomerId?: string;
   initialAgentId?: string;
-  /** inside the admin client page: no heading, no pickers — the page chooses the workspace */
+  /** inside the admin client page: no heading, no pickers - the page chooses the workspace */
   embedded?: boolean;
 }) {
   const showToast = useAppStore((s) => s.showToast);
@@ -239,7 +239,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
       {!embedded && <div>
         <h3 className="text-[15px] font-bold text-text m-0 flex items-center gap-2"><IconSettings size={17} /> Set up a customer</h3>
         <p className="text-[12.5px] text-text3 m-0 mt-1">
-          Pick a customer and workspace, then add their keys, providers and models. Customers never see these — only &ldquo;Configured · Active&rdquo; on their Channels page.
+          Pick a customer and workspace, then add their keys, providers and models. Customers never see these - only &ldquo;Configured · Active&rdquo; on their Channels page.
         </p>
       </div>}
 
@@ -265,7 +265,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
             key={`${agentId}-${healthKey}`}
             endpoint={`/api/integrations/status?agentId=${agentId}`}
             title="Is it working?"
-            subtitle="Live check of this workspace's keys with each provider — click any card to set up or update its keys."
+            subtitle="Live check of this workspace's keys with each provider - click any card to set up or update its keys."
             onSelectCard={(item) => openDrawer(sectionForCard(item))}
           />
           <div className="flex justify-end">
@@ -274,7 +274,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
               onClick={() => openDrawer("llm-scraper")}
               className="text-[12px] text-text3 hover:text-text underline bg-transparent border-none cursor-pointer p-0"
             >
-              Lead sources — AI search settings
+              Lead sources - AI search settings
             </button>
           </div>
         </>
@@ -282,11 +282,11 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
 
       {agentId && current && typeof document !== "undefined" && createPortal(
         <div
-          className={`fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px] transition-opacity duration-250 ease-out ${drawerOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+          className={`fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${drawerOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
           onClick={closeDrawer}
         >
           <aside
-            className={`w-full max-w-xl h-full bg-bg2 border-l border-bg4 shadow-2xl flex flex-col transform transition-transform duration-250 ease-out ${drawerOpen ? "translate-x-0" : "translate-x-full"}`}
+            className={`w-full max-w-xl h-full bg-bg2 border-l border-bg4 shadow-2xl flex flex-col transform transition-transform duration-[360ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${drawerOpen ? "translate-x-0" : "translate-x-full"}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 p-5 border-b border-bg4">
@@ -360,7 +360,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                             className="form-input text-[13px]"
                             type={isSecret ? "password" : "text"}
                             autoComplete="off"
-                            placeholder={isSecret ? (saved.startsWith(MASK) ? `Saved (${saved}) — type to replace` : "Not set") : f.placeholder}
+                            placeholder={isSecret ? (saved.startsWith(MASK) ? `Saved (${saved}) - type to replace` : "Not set") : f.placeholder}
                             value={isSecret ? draft[f.key] ?? "" : value(f.key)}
                             onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
                           />
@@ -598,7 +598,7 @@ function VoicesField({ agentId, provider, raw, onChange, reloadKey, defaultId, o
       </div>
       {defaultId && <span className="text-[12px] text-text3">★ Default voice: <strong className="text-text2">{shortName(all.find((v) => v.id === defaultId)?.name || list.find((v) => v.id === defaultId)?.name || defaultId)}</strong></span>}
       {!isGemini && account === null && <span className="text-[12px] text-text3">Loading voices from the account…</span>}
-      {!isGemini && account?.length === 0 && <span className="text-[12px]" style={{ color: "#f59e0b" }}>No voices found — check the ElevenLabs API key above (paste a working key and Save), then Reload voices.</span>}
+      {!isGemini && account?.length === 0 && <span className="text-[12px]" style={{ color: "#f59e0b" }}>No voices found - check the ElevenLabs API key above (paste a working key and Save), then Reload voices.</span>}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
         {all.map((v) => (
           <div key={v.id} className="flex items-start gap-2 p-2 rounded-lg border border-bg4 bg-bg3">

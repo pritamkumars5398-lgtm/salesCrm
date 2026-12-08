@@ -86,6 +86,16 @@ export class MongoWorkspaceAdapter implements WorkspacePort {
   }
 
   async callsForLead(agentId: string, leadId: string) {
+    // Reclassify AI/bridge failures that were wrongly stored as completed.
+    await Call.updateMany(
+      {
+        leadId,
+        agentId,
+        status: "completed",
+        error: { $regex: /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field/i },
+      },
+      { $set: { status: "failed" } }
+    );
     return Call.find({ leadId, agentId }).sort({ createdAt: -1 }).limit(50).lean();
   }
 }

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Membership } from "@/infrastructure/db/models/Membership";
@@ -7,7 +7,7 @@ import { TeamError, assertCanAssign, getMembership, memberAccessPayload } from "
 
 type Ctx = { params: Promise<{ id: string; userId: string }> };
 
-/** PUT { role, allWorkspaces?, workspaceIds? } — change what a member can do / open. */
+/** PUT { role, allWorkspaces?, workspaceIds? } - change what a member can do / open. */
 export async function PUT(req: Request, { params }: Ctx) {
   try {
     await connectDB();
@@ -30,7 +30,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   }
 }
 
-/** DELETE — remove a member, or leave the organization yourself. Access ends on their next request. */
+/** DELETE - remove a member, or leave the organization yourself. Access ends on their next request. */
 export async function DELETE(req: Request, { params }: Ctx) {
   try {
     await connectDB();

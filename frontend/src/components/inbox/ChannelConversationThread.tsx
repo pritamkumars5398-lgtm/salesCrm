@@ -174,7 +174,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
       }
     };
 
-    // Same IMAP pull as the refresh button — without toasts — so new customer
+    // Same IMAP pull as the refresh button - without toasts - so new customer
     // emails show up while this thread is open.
     const silentEmailSync = async () => {
       if (channel !== "email" || emailSyncInFlight || cancelled) return;
@@ -518,7 +518,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
             onClick={markAsBooked}
             disabled={marking}
             className="inline-flex items-center justify-center gap-1 rounded-md text-[10.5px] font-semibold text-white whitespace-nowrap transition-all duration-150 hover:brightness-105 flex-shrink-0"
-            style={{ padding: "4px 8px", background: marking ? "#9ca3af" : "linear-gradient(135deg,#22c97a,#10b981)", cursor: marking ? "wait" : "pointer", border: "none" }}
+            style={{ padding: "4px 8px", background: marking ? "#9ca3af" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)", cursor: marking ? "wait" : "pointer", border: "none" }}
           >
             <IconCalendarCheck size={11} />
             {marking ? "Booking..." : "Mark Booked"}
@@ -542,7 +542,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         <div className="flex items-center gap-1.5 text-[12px]">
           <IconRobot size={14} style={{ color: agentOn ? "#22c97a" : "#ff6b6b" }} />
           <span style={{ color: agentOn ? "#22c97a" : "#ff6b6b", fontWeight: 500 }}>{agentOn ? "Agent active" : "Agent paused"}</span>
-          <span style={{ color: "var(--color-text3)", fontSize: 11.5 }}>{agentOn ? "— active" : "— manual"}</span>
+          <span style={{ color: "var(--color-text3)", fontSize: 11.5 }}>{agentOn ? "- active" : "- manual"}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono" style={{ color: agentOn ? "#22c97a" : "#ff6b6b" }}>{agentOn ? "ON" : "OFF"}</span>
@@ -588,7 +588,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
               type="button"
               onClick={() => setSendAs("agent")}
               className="px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all duration-150 border-none cursor-pointer"
-              style={{ background: sendAs === "agent" ? "#6c63ff" : "transparent", color: sendAs === "agent" ? "#fff" : "var(--color-text3)" }}
+              style={{ background: sendAs === "agent" ? "#1f7a3a" : "transparent", color: sendAs === "agent" ? "#fff" : "var(--color-text3)" }}
             >
               Agent
             </button>
@@ -609,7 +609,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         {!agentOn && sendAs === "agent" && (
           <div className="flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 mb-2 text-[11.5px] border border-dashed w-full" style={{ background: "rgba(255,107,107,0.05)", borderColor: "rgba(255,107,107,0.2)", color: "#ff6b6b" }}>
             <IconAlertCircle size={14} />
-            Agent paused — you are replying manually
+            Agent paused - you are replying manually
           </div>
         )}
 
@@ -791,7 +791,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
               onClick={() => sendReply()}
               disabled={sending || uploading || isLocked}
               className={`w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors border-none ${isLocked ? 'opacity-50 cursor-not-allowed' : ''}`}
-              style={{ background: (sending || uploading || isLocked) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : "#6c63ff"), color: isLocked ? "var(--color-text4)" : "#fff", cursor: (sending || uploading || isLocked) ? (isLocked ? "not-allowed" : "wait") : "pointer" }}
+              style={{ background: (sending || uploading || isLocked) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : "#1f7a3a"), color: isLocked ? "var(--color-text4)" : "#fff", cursor: (sending || uploading || isLocked) ? (isLocked ? "not-allowed" : "wait") : "pointer" }}
             >
               <IconSend size={14} />
             </button>
@@ -814,17 +814,18 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     {channel === "whatsapp" && showTemplates && (
       <div
         className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
-        style={{ background: "rgba(0,0,0,0.55)" }}
+        style={{ background: "rgba(0,0,0,0.62)" }}
         onClick={closeTemplatePopup}
         role="presentation"
       >
         <div
-          className="w-full max-w-[440px] rounded-2xl border shadow-2xl flex flex-col"
+          className="w-full max-w-[420px] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
           style={{
             background: "var(--color-bg2)",
             borderColor: "var(--color-bg4)",
-            height: "min(84vh, 640px)",
-            maxHeight: "84vh",
+            color: "var(--color-text)",
+            maxHeight: "min(84vh, 640px)",
+            height: waTemplatesLoading || waTemplatesError || waTemplates.length === 0 ? "auto" : "min(84vh, 640px)",
           }}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
@@ -833,11 +834,11 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         >
           <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg3)" }}>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[13.5px] font-semibold" style={{ color: "var(--color-text)" }}>
-                <IconTemplate size={16} style={{ color: "#22c97a" }} />
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: "var(--color-text)" }}>
+                <IconTemplate size={15} style={{ color: "var(--color-whatsapp)" }} />
                 First-time template
               </div>
-              <div className="text-[11.5px] mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>
+              <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>
                 To {lead.fullName}{lead.phone ? ` · ${lead.phone}` : ""}
               </div>
             </div>
@@ -852,18 +853,27 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
             </button>
           </div>
 
-          <div className="px-4 py-2 text-[11.5px] border-b shrink-0" style={{ borderColor: "var(--color-bg4)", color: "var(--color-text3)", background: "rgba(34,201,122,0.05)" }}>
+          <div className="px-4 py-2 text-[11px] border-b shrink-0" style={{ borderColor: "var(--color-bg4)", color: "var(--color-text3)", background: "var(--color-whatsapp-bg)" }}>
             Meta requires an approved template for the first message. After the lead replies, you can chat freely.
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col gap-2 min-h-0">
             {waTemplatesLoading && (
-              <div className="flex items-center gap-2 text-[12px] px-1 py-6 justify-center" style={{ color: "var(--color-text3)" }}>
-                <IconLoader2 size={16} className="animate-spin" /> Loading Meta templates…
+              <div className="flex items-center gap-2 text-[12px] px-1 py-5 justify-center" style={{ color: "var(--color-text3)" }}>
+                <IconLoader2 size={15} className="animate-spin" /> Loading Meta templates…
               </div>
             )}
             {!waTemplatesLoading && waTemplatesError && (
-              <p className="text-[12px] m-0 px-1 py-4 text-center" style={{ color: "#ff6b6b" }}>{waTemplatesError}</p>
+              <div
+                className="rounded-xl px-3 py-3 text-[12px] text-center"
+                style={{
+                  color: "var(--color-red)",
+                  background: "var(--color-red-bg)",
+                  border: "1px solid rgba(239,68,68,0.25)",
+                }}
+              >
+                {waTemplatesError}
+              </div>
             )}
             {!waTemplatesLoading && waTemplates.map((t) => {
               const approved = t.status === "APPROVED";
@@ -876,7 +886,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                   onClick={() => pickTemplate(t)}
                   className="text-left p-3 rounded-xl border transition-colors disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer shrink-0"
                   style={{
-                    background: picked ? "rgba(34,201,122,0.1)" : "var(--color-bg3)",
+                    background: picked ? "var(--color-whatsapp-bg)" : "var(--color-bg3)",
                     borderColor: picked ? "rgba(34,201,122,0.5)" : "var(--color-bg4)",
                   }}
                 >
@@ -885,10 +895,10 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: "var(--color-bg2)", color: "var(--color-text3)" }}>{t.language}</span>
                       <span
-                        className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded"
                         style={{
-                          background: approved ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.12)",
-                          color: approved ? "#10b981" : "#f59e0b",
+                          background: approved ? "var(--color-green-bg)" : "var(--color-amber-bg)",
+                          color: approved ? "var(--color-green)" : "var(--color-amber)",
                         }}
                       >
                         {t.status}
@@ -917,8 +927,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                           setTemplateParams(next);
                         }}
                         placeholder={`{{${idx + 1}}}`}
-                        className="w-full rounded-lg px-3 py-2 text-[12.5px] outline-none border"
-                        style={{ background: "var(--color-bg)", borderColor: "var(--color-bg4)", color: "var(--color-text)" }}
+                        className="form-input form-input--compact"
                       />
                     ))}
                   </div>
@@ -940,16 +949,15 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
             )}
           </div>
 
-          {/* Always-visible action bar — never pushed off-screen by long templates */}
           <div
-            className="px-4 py-3 flex gap-2 border-t shrink-0"
+            className="px-4 py-2.5 flex gap-2 border-t shrink-0"
             style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg3)" }}
           >
             <button
               type="button"
               onClick={closeTemplatePopup}
-              className="flex-1 py-2.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer"
-              style={{ background: "var(--color-bg)", borderColor: "var(--color-bg4)", color: "var(--color-text2)" }}
+              className="flex-1 py-2 rounded-xl text-[12px] font-medium border cursor-pointer"
+              style={{ background: "var(--color-bg2)", borderColor: "var(--color-bg4)", color: "var(--color-text2)" }}
             >
               Cancel
             </button>
@@ -957,10 +965,13 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
               type="button"
               onClick={sendSelectedTemplate}
               disabled={sendingTemplate || isLocked || !activeWaTemplate}
-              className="flex-[1.4] py-2.5 rounded-xl text-[12.5px] font-bold border-none cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: sendingTemplate || isLocked || !activeWaTemplate ? "var(--color-bg4)" : "#22c97a", color: "#fff" }}
+              className="flex-[1.4] py-2 rounded-xl text-[12px] font-semibold border-none cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                background: sendingTemplate || isLocked || !activeWaTemplate ? "var(--color-bg4)" : "var(--color-whatsapp)",
+                color: sendingTemplate || isLocked || !activeWaTemplate ? "var(--color-text3)" : "#fff",
+              }}
             >
-              {sendingTemplate ? <IconLoader2 size={15} className="animate-spin" /> : <IconSend size={15} />}
+              {sendingTemplate ? <IconLoader2 size={14} className="animate-spin" /> : <IconSend size={14} />}
               {sendingTemplate ? "Sending…" : activeWaTemplate ? "Send template" : "Pick a template"}
             </button>
           </div>

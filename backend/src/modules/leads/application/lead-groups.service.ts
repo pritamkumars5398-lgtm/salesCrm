@@ -6,7 +6,7 @@ import { GroupRule, LeadFieldDef, ruleFieldInfo, validateRule, normalizeTag } fr
 
 type Filter = Record<string, unknown>;
 
-/** Matches no document — used when a smart group has no usable rule. */
+/** Matches no document - used when a smart group has no usable rule. */
 export const MATCH_NOTHING: Filter = { _id: { $exists: false } };
 
 function escapeRegex(value: string) {
@@ -72,7 +72,7 @@ function ruleToFilter(rule: GroupRule, defs: LeadFieldDef[]): Filter | null {
 /**
  * Mongo filter selecting a group's leads (without the agentId/deletedAt scope).
  * A smart group whose rules are all invalid (e.g. its field was deleted)
- * matches NOTHING — never everything, which could blast a campaign at every lead.
+ * matches NOTHING - never everything, which could blast a campaign at every lead.
  */
 export function groupFilter(group: Pick<ILeadGroup, "_id" | "kind" | "match" | "rules">, defs: LeadFieldDef[]): Filter {
   if (group.kind === "manual") return { groupIds: new Types.ObjectId(String(group._id)) };

@@ -20,7 +20,7 @@ export function cleanGroupInput(
 
   const kind = (existing?.kind ?? body.kind) === "smart" ? "smart" : "manual";
   if (existing && body.kind !== undefined && body.kind !== existing.kind) {
-    return { ok: false, error: "A group can't switch between manual and smart — create a new group instead." };
+    return { ok: false, error: "A group can't switch between manual and smart - create a new group instead." };
   }
 
   const color = typeof body.color === "string" && COLOR_RE.test(body.color) ? body.color : existing?.color ?? "#6366f1";

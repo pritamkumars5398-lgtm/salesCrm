@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 /**
  * POST /api/crons/execute
  * Called by an external scheduler (Vercel Cron, GitHub Actions, cURL) every minute.
@@ -22,7 +22,7 @@ declare global {
 
 function isAuthorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // not configured (dev) — allow
+  if (!secret) return true; // not configured (dev) - allow
   const auth = req.headers.get("authorization") || "";
   const headerSecret = req.headers.get("x-cron-secret") || "";
   return auth === `Bearer ${secret}` || headerSecret === secret;

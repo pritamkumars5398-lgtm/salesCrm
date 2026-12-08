@@ -1,5 +1,5 @@
 /**
- * Client-side API layer. Components must not call fetch("/api/…") directly —
+ * Client-side API layer. Components must not call fetch("/api/…") directly -
  * they go through these helpers so error handling, parsing, and response
  * shapes live in one place.
  */
@@ -24,7 +24,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...init,
     });
   } catch {
-    throw new ApiError(0, "Network error — check your connection.");
+    throw new ApiError(0, "Network error - check your connection.");
   }
 
   let data: unknown = null;

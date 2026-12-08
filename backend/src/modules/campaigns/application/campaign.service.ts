@@ -45,24 +45,24 @@ export async function preflightCheck(agentId: string): Promise<PreflightResult> 
   ]);
   const callReady = !voiceError;
 
-  if (!llm) issues.push("AI (LLM) API key is not configured — set it in Settings → AI.");
+  if (!llm) issues.push("AI (LLM) API key is not configured - set it in Settings → AI.");
   if (!hasOffer(playbook)) {
-    issues.push("Tell the AI what this workspace sells — fill in \"What we offer\" in Settings → AI Sales Playbook. Without it the AI can only pitch something generic.");
+    issues.push("Tell the AI what this workspace sells - fill in \"What we offer\" in Settings → AI Sales Playbook. Without it the AI can only pitch something generic.");
   }
   if (!emailCfg && !waCfg && !callReady) {
-    issues.push("No outreach channel configured — set up Email (SMTP/API), WhatsApp or Voice Calls in Settings.");
+    issues.push("No outreach channel configured - set up Email (SMTP/API), WhatsApp or Voice Calls in Settings.");
   } else {
-    if (!emailCfg) warnings.push("Email is not configured — leads with only an email address cannot be contacted.");
-    if (!waCfg) warnings.push("WhatsApp is not configured — leads without an email cannot be contacted.");
-    if (!callReady) warnings.push(`Voice calls are not ready — sequence call steps will fail. ${voiceError}`);
+    if (!emailCfg) warnings.push("Email is not configured - leads with only an email address cannot be contacted.");
+    if (!waCfg) warnings.push("WhatsApp is not configured - leads without an email cannot be contacted.");
+    if (!callReady) warnings.push(`Voice calls are not ready - sequence call steps will fail. ${voiceError}`);
   }
-  if (!playbook.callGoal) warnings.push("No conversation goal set (Settings → AI Sales Playbook) — the AI will default to offering a short call.");
+  if (!playbook.callGoal) warnings.push("No conversation goal set (Settings → AI Sales Playbook) - the AI will default to offering a short call.");
 
   warnings.push(...(await limitWarnings(agentId)));
   warnings.push(...(await sharedChannelWarnings(agentId)));
 
   const eligibleLeads = await countEligibleLeads(agentId);
-  if (eligibleLeads === 0) warnings.push("No new leads to contact right now — outreach will start when leads are added.");
+  if (eligibleLeads === 0) warnings.push("No new leads to contact right now - outreach will start when leads are added.");
 
   return {
     ok: issues.length === 0,
@@ -86,7 +86,7 @@ async function limitWarnings(agentId: string): Promise<string[]> {
   ];
   return checks
     .filter(([used, max]) => max !== -1 && used >= max)
-    .map(([, max, what]) => `This month's ${what} limit (${max}, shared by all your workspaces) is used up — those sends will be skipped until next month or a plan upgrade.`);
+    .map(([, max, what]) => `This month's ${what} limit (${max}, shared by all your workspaces) is used up - those sends will be skipped until next month or a plan upgrade.`);
 }
 
 /**
@@ -127,7 +127,7 @@ async function sharedChannelWarnings(agentId: string): Promise<string[]> {
   }
 
   return [...shared.entries()].map(([key, names]) =>
-    `The ${label[key]} is also used by ${names.join(", ")}. Replies are matched to the workspace that has that lead, but if the same person is a lead in both, it goes to the one that contacted them last — use a separate ${label[key]} per business if you can.`);
+    `The ${label[key]} is also used by ${names.join(", ")}. Replies are matched to the workspace that has that lead, but if the same person is a lead in both, it goes to the one that contacted them last - use a separate ${label[key]} per business if you can.`);
 }
 
 function eligibleLeadFilter(agentId: string) {
@@ -167,7 +167,7 @@ export async function createCampaign(
   trigger: ICampaign["trigger"],
   opts: { leadIds?: string[]; limit?: number; groupId?: string | null } = {}
 ): Promise<ICampaign | null> {
-  // One active campaign per agent — don't stack duplicates.
+  // One active campaign per agent - don't stack duplicates.
   const active = await Campaign.findOne({ agentId, status: { $in: ["pending", "running"] } });
   if (active) return active;
 
@@ -259,7 +259,7 @@ export async function processCampaignSlice(
         status: "failed",
         finishedAt: new Date(),
         lastProgressAt: new Date(),
-        $push: { failures: { $each: [{ leadName: "—", reason: blocker }], $slice: -MAX_FAILURES_KEPT } },
+        $push: { failures: { $each: [{ leadName: "-", reason: blocker }], $slice: -MAX_FAILURES_KEPT } },
       });
       return { remaining: 0, campaign: await Campaign.findById(campaignId) };
     }
@@ -319,7 +319,7 @@ export async function processCampaignSlice(
 
   // Nothing moved and the leads errored rather than being skipped: whatever is
   // blocking them won't clear by itself, so stop rather than loop on it forever.
-  // (An all-skipped slice is the 24h re-contact cooldown — that does clear.)
+  // (An all-skipped slice is the 24h re-contact cooldown - that does clear.)
   if (failedInSlice > 0 && sentInSlice === 0 && remaining >= pendingBefore) {
     const stuck = await Campaign.findById(campaignId).lean();
     const reason = stuck?.failures?.[stuck.failures.length - 1]?.reason ?? "Outreach made no progress.";
@@ -328,7 +328,7 @@ export async function processCampaignSlice(
       finishedAt: new Date(),
       lastProgressAt: new Date(),
     });
-    console.error(`[Campaign ${campaignId}] stopped — no lead could be processed: ${reason}`);
+    console.error(`[Campaign ${campaignId}] stopped - no lead could be processed: ${reason}`);
     return { remaining: 0, campaign: await Campaign.findById(campaignId) };
   }
 

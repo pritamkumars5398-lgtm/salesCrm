@@ -15,7 +15,7 @@ interface Props {
 
 /**
  * Builds the page buttons with `…` gaps, always keeping the first page, the
- * last page and a window around the current one — e.g. `1 … 4 5 6 … 20`.
+ * last page and a window around the current one - e.g. `1 … 4 5 6 … 20`.
  */
 function pageItems(page: number, totalPages: number): (number | "gap")[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -77,7 +77,7 @@ export default function Pagination({
       style={{ padding: "12px 16px", borderTop: "1px solid var(--color-bg4)" }}
     >
       <span style={{ fontSize: 12.5, color: "var(--color-text3)" }}>
-        Showing <b style={{ color: "var(--color-text2)" }}>{from.toLocaleString()}–{to.toLocaleString()}</b> of{" "}
+        Showing <b style={{ color: "var(--color-text2)" }}>{from.toLocaleString()}-{to.toLocaleString()}</b> of{" "}
         <b style={{ color: "var(--color-text2)" }}>{total.toLocaleString()}</b> {label}
       </span>
 

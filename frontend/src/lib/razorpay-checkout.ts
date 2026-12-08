@@ -51,7 +51,7 @@ export interface CheckoutOrder {
 /**
  * Resolves with Razorpay's ids + signature when the payment succeeds, or null
  * if the buyer closed the window. A failed attempt is reported through
- * `onAttemptFailed` — the buyer can retry in the same window, so it doesn't end the checkout.
+ * `onAttemptFailed` - the buyer can retry in the same window, so it doesn't end the checkout.
  */
 export async function openRazorpayCheckout(
   order: CheckoutOrder,

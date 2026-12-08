@@ -98,14 +98,14 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       setSpeaking(false);
       return;
     }
-    // A library voice can only be spoken after it's added to the account — play its sample instead.
+    // A library voice can only be spoken after it's added to the account - play its sample instead.
     if (voice?.source === "library") {
       if (!voice.previewUrl) return;
       player.current = new Audio(voice.previewUrl);
       player.current.onended = () => setSpeaking(false);
       setSpeaking(true);
       player.current.play().catch(() => setSpeaking(false));
-      showToast("Playing this voice's sample — save it to hear your own greeting in it.");
+      showToast("Playing this voice's sample - save it to hear your own greeting in it.");
       return;
     }
     setSpeaking(true);
@@ -128,7 +128,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
 
   async function save() {
     if (sharedWith.length && !(await askConfirm({
-      title: "Save — this agent is shared?",
+      title: "Save - this agent is shared?",
       message: `This ElevenLabs agent is also used by: ${sharedWith.join(", ")}.\nThe new voice and brain apply to their calls too.`,
       confirmLabel: "Save anyway",
     }))) return;
@@ -148,7 +148,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       setSetup(data.setup);
       setDraft(data.setup);
       setVoice(null);
-      showToast("Saved on the ElevenLabs agent — the next call uses it.", "success");
+      showToast("Saved on the ElevenLabs agent - the next call uses it.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't save", "error");
     } finally {
@@ -221,7 +221,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
 
       <div className="flex flex-col gap-2">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-text2">
-          <IconVolume size={14} /> Voice — now: <span className="text-text font-bold">{voiceName}</span>
+          <IconVolume size={14} /> Voice - now: <span className="text-text font-bold">{voiceName}</span>
           {saving && <span className="text-emerald-500 animate-pulse text-[11px]">(applying...)</span>}
         </span>
         <VoicePicker agentId={agentId} accountVoices={accountVoices} selectedId={voiceId} onSelect={handleSelectVoice} />
@@ -236,7 +236,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       </label>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Slider label="Speed" hint="0.7 slow — 1.2 fast" value={draft.speed} min={0.7} max={1.2} step={0.05} onChange={(v) => setDraft({ ...draft, speed: v })} />
+        <Slider label="Speed" hint="0.7 slow - 1.2 fast" value={draft.speed} min={0.7} max={1.2} step={0.05} onChange={(v) => setDraft({ ...draft, speed: v })} />
         <Slider label="Stability" hint="Low = expressive, high = steady" value={draft.stability} min={0} max={1} step={0.05} onChange={(v) => setDraft({ ...draft, stability: v })} />
         <Slider label="Clarity" hint="How closely it matches the voice" value={draft.similarity} min={0} max={1} step={0.05} onChange={(v) => setDraft({ ...draft, similarity: v })} />
       </div>

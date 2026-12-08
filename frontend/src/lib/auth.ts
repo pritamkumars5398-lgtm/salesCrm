@@ -91,7 +91,7 @@ export async function authLogout(): Promise<void> {
 
 /**
  * Whether the server still has a valid session. The cached profile in
- * localStorage alone is not enough — it outlives expired or pre-upgrade
+ * localStorage alone is not enough - it outlives expired or pre-upgrade
  * sessions, and trusting it sends the user into a redirect loop.
  * Clears the cached profile when the session is gone.
  */

@@ -15,7 +15,7 @@ export default function Root() {
 
   useEffect(() => {
     if (!localStorage.getItem("sa_user")) {
-      setReady(true); // never logged in on this browser — show landing
+      setReady(true); // never logged in on this browser - show landing
       return;
     }
     // Only go to the dashboard if the server agrees the session is valid;
@@ -31,7 +31,7 @@ export default function Root() {
   }, []);
 
   // Show a loader while the localStorage check runs, and keep it up while the
-  // redirect to the dashboard is in flight — otherwise Landing flashes first.
+  // redirect to the dashboard is in flight - otherwise Landing flashes first.
   if (!ready || authed) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4 bg-bg">

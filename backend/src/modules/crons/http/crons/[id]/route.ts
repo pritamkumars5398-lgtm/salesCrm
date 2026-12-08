@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -23,7 +23,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (typeof body.action === "string") update.action = body.action;
   if (typeof body.enabled === "boolean") {
     update.enabled = body.enabled;
-    // An explicit user choice — Publish must not flip it back.
+    // An explicit user choice - Publish must not flip it back.
     update.pausedByUnpublish = false;
   }
   const expression = typeof body.cronExpression === "string" ? body.cronExpression : access.record.cronExpression;

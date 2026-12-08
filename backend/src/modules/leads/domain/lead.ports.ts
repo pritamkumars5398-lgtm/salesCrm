@@ -53,7 +53,7 @@ export interface LeadRepository {
   }): Promise<number>;
 }
 
-/** Lead fields, tags and manual groups — rules owned by the lead-fields/groups area. */
+/** Lead fields, tags and manual groups - rules owned by the lead-fields/groups area. */
 export interface LeadAttributesPort {
   fieldDefs(agentId: string): Promise<LeadFieldDef[]>;
   prepareNew(agentId: string, input: Record<string, unknown>, defs: LeadFieldDef[]): Promise<Result<Record<string, unknown>>>;

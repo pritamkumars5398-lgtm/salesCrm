@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Agent } from "@/infrastructure/db/models/Agent";
@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 /**
  * PUT { name } renames; PUT { status: "inactive" } unpublishes.
  * Going live is only possible through POST /publish, which runs the pre-flight
- * checks — a status of "active" here is rejected.
+ * checks - a status of "active" here is rejected.
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -28,7 +28,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const body = await req.json().catch(() => ({}));
 
     if (body.status === "active") {
-      return NextResponse.json({ error: "Use Publish to go live — it checks the setup first." }, { status: 400 });
+      return NextResponse.json({ error: "Use Publish to go live - it checks the setup first." }, { status: 400 });
     }
     if (body.name !== undefined) await renameWorkspace(access.agent, body.name);
     if (body.status === "inactive") await unpublishAgent(id);
@@ -41,7 +41,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
-/** DELETE ?confirm=<workspace name> — removes the workspace and all of its data. */
+/** DELETE ?confirm=<workspace name> - removes the workspace and all of its data. */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await connectDB();

@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 /**
- * Apify scraping service — single implementation used by the /api/apify routes
+ * Apify scraping service - single implementation used by the /api/apify routes
  * (interactive Sync panel) and the cron executor (scheduled "scrape → outreach").
  */
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -44,7 +44,7 @@ export interface StartedRun {
 // ─── config loading ───────────────────────────────────────────────────────────
 
 /**
- * One sync's own choices, made in the Sync window — each one replaces the
+ * One sync's own choices, made in the Sync window - each one replaces the
  * workspace's saved value for this sync only.
  */
 export interface SyncTarget {
@@ -143,7 +143,7 @@ export async function getAllConfigs(agentId: string, opts: { withoutToken?: bool
     });
   }
 
-  // LinkedIn — harvestapi/linkedin-profile-search, no cookie needed
+  // LinkedIn - harvestapi/linkedin-profile-search, no cookie needed
   if (m.linkedinEnabled !== "false") {
     const actorId  = m.liActorId || DEFAULT_LI_ACTOR;
     const fallbackKeyword = m.industry || "Carpenter";
@@ -435,7 +435,7 @@ export async function importDataset(
         const pos = Array.isArray(p.currentPosition) && p.currentPosition.length > 0
           ? (p.currentPosition[0] as Record<string, unknown>)
           : null;
-        company   = ((pos?.companyName ?? pos?.company ?? "") as string).trim() || "—";
+        company   = ((pos?.companyName ?? pos?.company ?? "") as string).trim() || "-";
         const emails = Array.isArray(p.emails) ? (p.emails as string[]) : [];
         email     = (emails[0] ?? "").toLowerCase().trim();
         phone     = normalizePhone(p.phone as string);
@@ -445,7 +445,7 @@ export async function importDataset(
         fullName  = ((p.title ?? p.name ?? "Unknown") as string).trim();
         const [first, ...rest] = fullName.split(" ");
         firstName = first ?? fullName;
-        lastName  = rest.join(" ") || "—";
+        lastName  = rest.join(" ") || "-";
         jobTitle  = ((p.categoryName ?? p.category ?? "Business Owner") as string);
         company   = fullName;
         phone     = normalizePhone(p.phone as string);
@@ -584,7 +584,7 @@ export async function runFullSync(
       if (status.status !== "READY" && status.status !== "RUNNING") break;
     }
     if (!status || status.status === "READY" || status.status === "RUNNING") {
-      notes.push(`${run.search}: still running after wait budget — leads will import on a later sync.`);
+      notes.push(`${run.search}: still running after wait budget - leads will import on a later sync.`);
       continue;
     }
     if (status.status !== "SUCCEEDED") {
@@ -597,7 +597,7 @@ export async function runFullSync(
       if (res.message) notes.push(`${run.search}: ${res.message}`);
       if (res.warning) notes.push(res.warning);
     } catch (err) {
-      notes.push(`${run.search}: import failed — ${err instanceof Error ? err.message : String(err)}`);
+      notes.push(`${run.search}: import failed - ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

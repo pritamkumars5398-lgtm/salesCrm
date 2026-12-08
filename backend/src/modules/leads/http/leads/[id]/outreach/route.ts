@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { sendOutreachToLead } from "@/modules/campaigns/application/outreach.service";
@@ -7,13 +7,13 @@ import { authorizeLead } from "@/shared/auth/access-next";
 
 /**
  * POST /api/leads/[id]/outreach
- * Starts outreach for one lead on its sequence's first-step channel(s) — email,
+ * Starts outreach for one lead on its sequence's first-step channel(s) - email,
  * WhatsApp, SMS, or an AI voice call (no sequence: email, then WhatsApp, then SMS).
  *
  * Responses:
- *  200 { sent: true,  channel, subject?, body }         — delivered
- *  200 { sent: false, skipped: true, reason }           — nothing attempted (dedup/cooldown)
- *  422 { sent: false, channel?, error, subject?, body? }— generation ok but delivery failed,
+ *  200 { sent: true,  channel, subject?, body }         - delivered
+ *  200 { sent: false, skipped: true, reason }           - nothing attempted (dedup/cooldown)
+ *  422 { sent: false, channel?, error, subject?, body? }- generation ok but delivery failed,
  *                                                          or lead/config not usable
  */
 export async function POST(
@@ -27,10 +27,12 @@ export async function POST(
 
   const body = await req.json().catch(() => ({}));
 
+  const channel = typeof body.channel === "string" ? body.channel : undefined;
   const result = await sendOutreachToLead(params.id, {
     senderName: body.senderName,
     force: body.force !== false, // manual API calls bypass the 24h cooldown by default
     baseUrl: getAppBaseUrl(req),
+    channel: channel === "email" || channel === "whatsapp" || channel === "sms" || channel === "call" ? channel : undefined,
   });
 
   if (result.sent) {

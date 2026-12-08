@@ -59,7 +59,7 @@ global._syncingLeads = syncingLeads;
 /**
  * Two workspaces of one organization may read the same inbox. When the same
  * person is a lead in both, only the workspace that emailed them most recently
- * imports their replies — otherwise both AIs would answer the same email.
+ * imports their replies - otherwise both AIs would answer the same email.
  */
 async function anotherWorkspaceOwnsThread(
   lead: { _id: unknown; agentId: unknown; email: string },

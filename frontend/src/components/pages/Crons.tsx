@@ -73,7 +73,7 @@ export default function Crons() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg)" }}>
+      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg2)" }}>
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin" />
           <div className="text-[13px] font-semibold tracking-wide text-text3">Loading schedules...</div>
@@ -109,7 +109,7 @@ export default function Crons() {
     });
     const job = await res.json().catch(() => null);
     if (!res.ok || !job || !job._id) {
-      showToast(job?.error ?? "Failed to save schedule — please try again.", "error");
+      showToast(job?.error ?? "Failed to save schedule - please try again.", "error");
       return;
     }
     addCronJob(job);
@@ -120,7 +120,7 @@ export default function Crons() {
     if (startsEnabled) {
       showToast("Schedule created");
     } else {
-      showToast("Schedule created (paused because agent is unpublished — it will arm on publish)", "error");
+      showToast("Schedule created (paused because agent is unpublished - it will arm on publish)", "error");
     }
   }
 
@@ -221,13 +221,10 @@ export default function Crons() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight">
-          Schedules{" "}
-          <span className="text-[13px] font-normal" style={{ color: "var(--color-text3)" }}>
-            Automate agent actions on a cron schedule
-          </span>
-        </h1>
+      <div className="flex items-center justify-between gap-4 mb-5">
+        <p className="m-0 text-[13px]" style={{ color: "var(--color-text3)" }}>
+          Automate agent actions on a cron schedule
+        </p>
         <button className="inline-flex items-center justify-center gap-1.5 px-4 py-[9px] rounded-xl text-[13px] font-semibold bg-gradient-to-br from-indigo-600 to-indigo-500 !border-none !text-white hover:brightness-105 transition-all duration-200 ease-out" onClick={() => setShowForm((v) => !v)}>
           <IconPlus size={15} /> New schedule
         </button>
@@ -287,7 +284,7 @@ export default function Crons() {
           <IconClock size={36} className="mx-auto mb-3" style={{ color: "var(--color-text3)" }} />
           <p className="text-[14px] font-medium mb-1">No schedules yet</p>
           <p className="text-[12px]" style={{ color: "var(--color-text3)" }}>
-            Create a schedule to automate your agent — e.g. start outreach every weekday at 9 AM.
+            Create a schedule to automate your agent - e.g. start outreach every weekday at 9 AM.
           </p>
         </div>
       )}
@@ -316,7 +313,7 @@ export default function Crons() {
                   <actionCfg.Icon size={18} />
                 </div>
 
-                {/* Info — click to see runs and their leads */}
+                {/* Info - click to see runs and their leads */}
                 <button
                   type="button"
                   onClick={() => setExpandedId(expandedId === job._id ? null : job._id)}
@@ -466,11 +463,12 @@ export default function Crons() {
       {/* Delete confirmation modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          data-open="overlay" className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ background: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}
           onClick={() => setDeleteTarget(null)}
         >
           <div
+            data-open="panel"
             className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4 shadow-2xl"
             style={{ background: "var(--color-bg2)", border: "1px solid var(--color-bg4)" }}
             onClick={(e) => e.stopPropagation()}

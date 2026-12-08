@@ -9,7 +9,7 @@ import { findPack } from "@/shared/lib/topups";
  * Prepaid plans through Razorpay: each payment buys 30 days of a plan. When
  * the period ends the organization is back on Free until it pays again.
  *
- * A payment is applied exactly once, whichever arrives first — the browser's
+ * A payment is applied exactly once, whichever arrives first - the browser's
  * checkout callback (/api/billing/verify) or Razorpay's webhook.
  */
 
@@ -106,7 +106,7 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
 
 export async function createPlanOrder(organizationId: string, userId: string, planId: PlanId) {
   if (planId === "free" || !PLANS[planId]) throw new BillingError(400, "Pick a paid plan.");
-  const amount = PLANS[planId].priceINR * 100; // paise — always from our price list, never the browser
+  const amount = PLANS[planId].priceINR * 100; // paise - always from our price list, never the browser
   const order = await razorpay<{ id: string; amount: number; currency: string }>("/orders", {
     method: "POST",
     body: {
@@ -201,14 +201,14 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
 
   const orgId = String(record.organizationId);
   if (record.kind === "topup") {
-    // Add the units to the organization's balance — they never expire.
+    // Add the units to the organization's balance - they never expire.
     if (!record.topUpField || !record.topUpUnits) throw new BillingError(400, "This top-up has no pack details.");
     await Organization.updateOne({ _id: orgId }, { $inc: { [`topUpCredits.${record.topUpField}`]: record.topUpUnits } });
     return claimed;
   }
   if (!record.planId) throw new BillingError(400, "This payment has no plan.");
   const planId = record.planId;
-  // Another payment for the same organization may land at the same moment —
+  // Another payment for the same organization may land at the same moment -
   // only write if the expiry is still what we based our maths on.
   for (let attempt = 0; attempt < 5; attempt++) {
     const current = await getOrganizationLimits(orgId);
@@ -237,7 +237,7 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
       ))!;
     }
   }
-  throw new BillingError(409, "Couldn't apply the payment because the plan changed at the same time — it was received; contact support if your plan didn't update.");
+  throw new BillingError(409, "Couldn't apply the payment because the plan changed at the same time - it was received; contact support if your plan didn't update.");
 }
 
 export async function markPaymentFailed(orderId: string, reason: string) {

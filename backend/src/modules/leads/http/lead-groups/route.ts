@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { LeadGroup, ILeadGroup } from "@/infrastructure/db/models/LeadGroup";
@@ -7,7 +7,7 @@ import { brokenRules, countGroupMembers, getFieldDefs } from "@/modules/leads/ap
 import { cleanGroupInput } from "@/modules/leads/application/group-input";
 import { MAX_GROUPS_PER_WORKSPACE } from "@/shared/lib/lead-fields";
 
-/** GET ?agentId — groups with live member counts and any rule problems. */
+/** GET ?agentId - groups with live member counts and any rule problems. */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));

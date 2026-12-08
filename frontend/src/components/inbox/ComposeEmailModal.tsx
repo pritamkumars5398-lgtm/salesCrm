@@ -61,8 +61,8 @@ export default function ComposeEmailModal({ leads, agentId, onClose, onSent }: P
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50" style={{ background: "rgba(0,0,0,0.4)" }} onClick={onClose}>
-      <div
+    <div data-open="overlay" className="fixed inset-0 flex items-center justify-center z-50" style={{ background: "rgba(0,0,0,0.4)" }} onClick={onClose}>
+      <div data-open="panel"
         className="flex flex-col rounded-2xl overflow-hidden shadow-2xl"
         style={{ width: 520, maxWidth: "92vw", maxHeight: "82vh", background: "var(--color-bg2)" }}
         onClick={(e) => e.stopPropagation()}

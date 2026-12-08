@@ -28,7 +28,7 @@ export default function GroupFilterSelect({ agentId, value, onChange, className 
     return () => { cancelled = true; };
   }, [agentId]);
 
-  // The picked group was deleted — fall back to all.
+  // The picked group was deleted - fall back to all.
   useEffect(() => {
     if (value && groups.length && !groups.some((g) => g._id === value)) onChange("");
   }, [groups, value, onChange]);

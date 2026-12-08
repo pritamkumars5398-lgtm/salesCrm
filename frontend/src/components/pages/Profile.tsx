@@ -66,7 +66,7 @@ export default function Profile() {
       showToast(data.error || "Could not change the password", "error");
       return;
     }
-    showToast("Password changed — other devices have been signed out.", "success");
+    showToast("Password changed - other devices have been signed out.", "success");
     setSaved("password");
     setCurrentPw("");
     setNewPw("");
@@ -94,7 +94,7 @@ export default function Profile() {
   };
 
   return (
-    <div className="flex h-full" style={{ background: "var(--color-bg)" }}>
+    <div className="flex h-full" style={{ background: "var(--color-bg2)" }}>
       <div className="flex-1 overflow-y-auto" style={{ padding: "20px 24px 32px" }}>
         <div style={{ maxWidth: 520 }}>
 

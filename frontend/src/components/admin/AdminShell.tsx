@@ -15,7 +15,7 @@ const MENU = [
   { href: "/admin/payments", label: "Payments", Icon: IconReceipt },
 ];
 
-/** The superadmin panel's own frame — separate from the customer app's sidebar and top bar. */
+/** The superadmin panel's own frame - separate from the customer app's sidebar and top bar. */
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();

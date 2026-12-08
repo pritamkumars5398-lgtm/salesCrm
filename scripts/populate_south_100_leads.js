@@ -176,7 +176,7 @@ mongoose.connect(process.env.MONGODB_URI).then(async () => {
       company: item.company,
       fullName: item.fullName,
       firstName: item.fullName.split(" ")[0] || item.company.split(" ")[0],
-      lastName: item.fullName.split(" ").slice(1).join(" ") || "—",
+      lastName: item.fullName.split(" ").slice(1).join(" ") || "-",
       jobTitle: item.category,
       email: "",
       phone: item.phone,

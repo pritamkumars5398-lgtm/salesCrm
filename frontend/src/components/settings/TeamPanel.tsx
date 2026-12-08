@@ -40,7 +40,7 @@ export default function TeamPanel() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setWorkspaceName(activeAgent?.name ?? ""); }, [activeAgent?._id, activeAgent?.name]);
 
-  if (!orgId) return <p className={hint}>This workspace hasn&apos;t been moved into an organization yet — log out and back in.</p>;
+  if (!orgId) return <p className={hint}>This workspace hasn&apos;t been moved into an organization yet - log out and back in.</p>;
   if (!org) return <p className={hint}>Loading…</p>;
 
   const isOwner = org.myRole === "owner";
@@ -88,7 +88,7 @@ export default function TeamPanel() {
     if (!inviteEmail.trim()) return;
     try {
       const res = await addMember(org!._id, inviteEmail.trim(), inviteAccess);
-      showToast(res.added ? "Added — they can open it now." : "Invite saved — it's used when they sign up or log in with that email.", "success");
+      showToast(res.added ? "Added - they can open it now." : "Invite saved - it's used when they sign up or log in with that email.", "success");
       setInviteEmail("");
       load();
     } catch (err) {
@@ -198,7 +198,7 @@ export default function TeamPanel() {
           <h3 className={title}>Add a team member</h3>
           <p className={hint}>
             If they already have an account they&apos;re added right away. Otherwise they join automatically when they sign up with
-            this email — share the sign-up link with them (no email is sent).
+            this email - share the sign-up link with them (no email is sent).
           </p>
           <input className="form-input" type="email" placeholder="name@company.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
           <MemberAccessEditor value={inviteAccess} workspaces={org.workspaces} canGrantAdmin={isOwner} onChange={setInviteAccess} />

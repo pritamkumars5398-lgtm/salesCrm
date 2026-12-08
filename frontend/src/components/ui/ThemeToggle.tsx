@@ -40,8 +40,9 @@ export default function ThemeToggle() {
 
       {open && (
         <div
+          data-open="dropdown"
           className="absolute right-0 top-[calc(100%+8px)] z-50 w-40 rounded-xl border border-bg4 bg-bg2 p-1.5"
-          style={{ boxShadow: "var(--shadow-xl)", animation: "slideDown 200ms ease both" }}
+          style={{ boxShadow: "var(--shadow-xl)", transformOrigin: "top right" }}
         >
           {OPTIONS.map(({ value, label, Icon }) => (
             <button

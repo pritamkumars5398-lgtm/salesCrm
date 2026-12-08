@@ -122,7 +122,7 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
-      // private mode / storage disabled — the theme still applies for this session
+      // private mode / storage disabled - the theme still applies for this session
     }
     set({ theme });
   },

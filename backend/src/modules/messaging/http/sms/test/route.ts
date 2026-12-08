@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
     const from       = m.smsFrom       || (provider === "Plivo" ? env("PLIVO_FROM_NUMBER") : "");
 
     if (!apiKey) {
-      return NextResponse.json({ error: "Auth Token / API key not configured — save settings first." }, { status: 400 });
+      return NextResponse.json({ error: "Auth Token / API key not configured - save settings first." }, { status: 400 });
     }
     if (!from) {
       return NextResponse.json({ error: "From Number / Sender ID not configured." }, { status: 400 });
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
     // ── Twilio ───────────────────────────────────────────────────────────────
     if (provider === "Twilio SMS") {
       if (!accountSid) {
-        return NextResponse.json({ error: "Twilio requires an Account SID — add it in the Account SID field." }, { status: 400 });
+        return NextResponse.json({ error: "Twilio requires an Account SID - add it in the Account SID field." }, { status: 400 });
       }
       const body = new URLSearchParams({ To: to, From: from, Body: testMessage });
       const res = await fetch(
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, provider: "Plivo", uuid: (data.message_uuid as string[])?.[0] });
       }
 
-      // Unexpected body even though 2xx — surface it
+      // Unexpected body even though 2xx - surface it
       return NextResponse.json({ error: `Plivo responded but couldn't confirm delivery: ${rawText}` }, { status: 502 });
     }
 

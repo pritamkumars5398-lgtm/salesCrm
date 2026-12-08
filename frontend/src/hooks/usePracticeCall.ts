@@ -271,7 +271,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
               rec.onerror = () => {};
               rec.start();
               speechRec.current = rec;
-              add({ role: "system", text: "Microphone active — speak to the agent, or type below." });
+              add({ role: "system", text: "Microphone active - speak to the agent, or type below." });
             } catch {
               add({ role: "system", text: "You can type your replies below." });
             }
@@ -302,7 +302,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
               try {
                 await startMic(socket, audio);
               } catch {
-                add({ role: "system", text: "Microphone blocked — you can still type your replies below." });
+                add({ role: "system", text: "Microphone blocked - you can still type your replies below." });
               }
             }
             break;
@@ -339,11 +339,11 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
             const tc = msg.client_tool_call || {};
             const isWhatsApp = tc.tool_name === "send_whatsapp_details";
             add({ role: "system", text: isWhatsApp
-              ? `On a real call the agent would now send WhatsApp details${tc.parameters?.topic ? ` about "${tc.parameters.topic}"` : ""}. (Not sent — practice mode.)`
+              ? `On a real call the agent would now send WhatsApp details${tc.parameters?.topic ? ` about "${tc.parameters.topic}"` : ""}. (Not sent - practice mode.)`
               : `Agent used tool "${tc.tool_name}".` });
             socket.send(JSON.stringify({
               type: "client_tool_result", tool_call_id: tc.tool_call_id, is_error: false,
-              result: isWhatsApp ? "Sent on WhatsApp — the lead now has our website, booking link and contact details." : "Done.",
+              result: isWhatsApp ? "Sent on WhatsApp - the lead now has our website, booking link and contact details." : "Done.",
             }));
             break;
           }
@@ -352,7 +352,7 @@ export function usePracticeCall(agentId: string | undefined, leadId: string | nu
       socket.onclose = (e) => {
         if (!spoke && e.reason) {
           setError(/override/i.test(e.reason)
-            ? `${e.reason} — open Settings → Voice Calls → Check & fix ElevenLabs and press Fix.`
+            ? `${e.reason} - open Settings → Voice Calls → Check & fix ElevenLabs and press Fix.`
             : `Session ended: ${e.reason}`);
         } else {
           add({ role: "system", text: e.reason && !/end_call|ended/i.test(e.reason) ? `Call ended (${e.reason}).` : "Call ended." });

@@ -26,7 +26,7 @@ import RubberField from "@/components/ui/RubberField";
 const BRAND = "#1f7a3a";
 const BRAND_DEEP = "#176530";
 const BRAND_SOFT = "#2f9b4a";
-const CREAM = "#efe3b8";
+const CREAM = "#e8efe9";
 const YELLOW = "#f5d547";
 const INK = "#122016";
 
@@ -111,11 +111,11 @@ const STATS = [
 ];
 
 const PIPELINE_BARS = [
-  { label: "Prospects", h: 72 },
-  { label: "Email", h: 108 },
-  { label: "WhatsApp", h: 144 },
-  { label: "Voice", h: 180 },
-  { label: "Meetings", h: 216 },
+  { label: "Prospects", short: "Leads", h: 72 },
+  { label: "Email", short: "Email", h: 108 },
+  { label: "WhatsApp", short: "WA", h: 144 },
+  { label: "Voice", short: "Voice", h: 180 },
+  { label: "Meetings", short: "Meet", h: 216 },
 ];
 
 const NAV_LINKS = ["Features", "Channels", "How it works"];
@@ -221,11 +221,12 @@ function PipelineBallPlayground({ children }: { children: ReactNode }) {
         mouseRef.current = null;
       }}
       data-rubber-skip=""
+      className="salesos-pipeline"
       style={{
         position: "relative",
         display: "flex",
         alignItems: "flex-end",
-        gap: "clamp(10px, 2vw, 18px)",
+        gap: "clamp(6px, 1.8vw, 18px)",
         width: "100%",
         maxWidth: 520,
         perspective: 900,
@@ -235,6 +236,7 @@ function PipelineBallPlayground({ children }: { children: ReactNode }) {
       <div
         ref={trackRef}
         aria-hidden
+        className="salesos-pipeline-ball-track"
         style={{
           position: "absolute",
           width: BALL_SIZE,
@@ -248,9 +250,10 @@ function PipelineBallPlayground({ children }: { children: ReactNode }) {
       >
         <div
           ref={orbRef}
+          className="salesos-pipeline-ball"
           style={{
-            width: BALL_SIZE,
-            height: BALL_SIZE,
+            width: "100%",
+            height: "100%",
             borderRadius: "50%",
             background:
               "radial-gradient(circle at 30% 28%, #f8c4c8, #7c3aed 55%, #4c1d95)",
@@ -306,6 +309,20 @@ export default function Landing({
     const t = setTimeout(() => setHeroVisible(true), 40);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -401,14 +418,15 @@ export default function Landing({
             style={{
               maxWidth: 1180,
               margin: "0 auto",
-              padding: "0 24px",
+              padding: "0 16px",
               height: "100%",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
             }}
+            className="salesos-nav-inner"
           >
-            <SalesOsLogo onDark height={30} />
+            <SalesOsLogo onDark height={28} />
 
             <div className="hidden md:flex" style={{ alignItems: "center", gap: 28 }}>
               {NAV_LINKS.map((l) => (
@@ -477,41 +495,105 @@ export default function Landing({
           </div>
         </nav>
 
-        {mobileOpen && (
-          <div
-            className="flex flex-col md:hidden"
+        {/* Mobile nav — slide-in sidebar (not a full-width dropdown) */}
+        <div
+          className="md:hidden"
+          aria-hidden={!mobileOpen}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 80,
+            pointerEvents: mobileOpen ? "auto" : "none",
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={closeMobile}
             style={{
-              maxWidth: 1180,
-              margin: "0 auto",
-              width: "100%",
-              padding: "8px 24px 22px",
-              gap: 14,
+              position: "absolute",
+              inset: 0,
+              border: "none",
+              background: mobileOpen ? "rgba(18,32,22,0.45)" : "transparent",
+              backdropFilter: mobileOpen ? "blur(2px)" : undefined,
+              transition: "background 220ms ease",
+              cursor: "pointer",
+            }}
+          />
+          <aside
+            data-open={mobileOpen ? "drawer-left" : undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              bottom: 0,
+              width: "min(300px, 86vw)",
               background: BRAND_DEEP,
+              borderRight: "1px solid rgba(255,255,255,0.1)",
+              boxShadow: mobileOpen ? "var(--shadow-xl)" : "none",
+              display: "flex",
+              flexDirection: "column",
+              transform: mobileOpen ? "translateX(0)" : "translateX(-105%)",
+              transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
+              padding: "14px 16px 20px",
             }}
           >
-            {NAV_LINKS.map((l) => (
-              <a
-                key={l}
-                href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 18,
+                paddingBottom: 12,
+                borderBottom: "1px solid rgba(255,255,255,0.12)",
+              }}
+            >
+              <SalesOsLogo onDark height={26} />
+              <Button
+                variant="ghost"
+                size="icon-md"
+                aria-label="Close menu"
                 onClick={closeMobile}
-                style={{
-                  fontSize: 15,
-                  fontWeight: 600,
-                  color: "#fff",
-                  textDecoration: "none",
-                }}
+                style={{ color: "#fff" }}
               >
-                {l}
-              </a>
-            ))}
-            <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+                <IconX size={18} />
+              </Button>
+            </div>
+
+            <nav style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+              {NAV_LINKS.map((l) => (
+                <a
+                  key={l}
+                  href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+                  onClick={closeMobile}
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: "#fff",
+                    textDecoration: "none",
+                    padding: "11px 12px",
+                    borderRadius: 12,
+                  }}
+                >
+                  {l}
+                </a>
+              ))}
+            </nav>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
               <button
-                onClick={openLogin}
+                onClick={() => {
+                  closeMobile();
+                  openLogin();
+                }}
                 style={{
-                  flex: 1,
+                  width: "100%",
                   background: "rgba(255,255,255,0.12)",
                   color: "#fff",
-                  border: "none",
+                  border: "1px solid rgba(255,255,255,0.16)",
                   borderRadius: 999,
                   padding: "12px 16px",
                   fontWeight: 700,
@@ -521,9 +603,12 @@ export default function Landing({
                 Log in
               </button>
               <button
-                onClick={openSignup}
+                onClick={() => {
+                  closeMobile();
+                  openSignup();
+                }}
                 style={{
-                  flex: 1,
+                  width: "100%",
                   background: YELLOW,
                   color: INK,
                   border: "none",
@@ -536,10 +621,11 @@ export default function Landing({
                 Get started
               </button>
             </div>
-          </div>
-        )}
+          </aside>
+        </div>
 
         <section
+          className="salesos-hero-section"
           style={{
             position: "relative",
             padding: "28px 24px 36px",
@@ -578,9 +664,89 @@ export default function Landing({
               82%      { left: 50%; bottom: 300px; }
               92%, 100%{ left: 10%; bottom: 72px; }
             }
+            @keyframes salesosBallJumpMobile {
+              0%, 6%   { left: 10%; bottom: 42px; }
+              10%      { left: 20%; bottom: 96px; }
+              16%, 22% { left: 30%; bottom: 62px; }
+              26%      { left: 40%; bottom: 118px; }
+              32%, 38% { left: 50%; bottom: 82px; }
+              42%      { left: 60%; bottom: 138px; }
+              48%, 54% { left: 70%; bottom: 102px; }
+              58%      { left: 80%; bottom: 156px; }
+              64%, 72% { left: 90%; bottom: 122px; }
+              82%      { left: 50%; bottom: 168px; }
+              92%, 100%{ left: 10%; bottom: 42px; }
+            }
             @keyframes salesosBallRipple {
               0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
               100% { transform: translate(-50%, -50%) scale(3.6); opacity: 0; }
+            }
+            .salesos-pipe-label-full { display: none; }
+            .salesos-pipe-label-short { display: inline; }
+            .salesos-pipe-col { flex-direction: column-reverse !important; gap: 8px !important; min-width: 0; }
+            .salesos-pipe-bar { height: calc(var(--bar-h) * 0.58) !important; border: none !important; }
+            .salesos-pipe-label {
+              font-size: 10px !important;
+              padding: 5px 6px !important;
+              max-width: 100%;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .salesos-pipeline-ball-track {
+              width: 36px !important;
+              height: 36px !important;
+              margin-left: -18px !important;
+              animation-name: salesosBallJumpMobile !important;
+            }
+            .salesos-hero-viz {
+              min-height: 220px !important;
+              padding: 12px 0 0 !important;
+              overflow: hidden !important;
+            }
+            .salesos-hero-copy h1 {
+              font-size: clamp(30px, 8.2vw, 40px) !important;
+              margin-bottom: 14px !important;
+            }
+            .salesos-hero-copy p.salesos-hero-lead {
+              font-size: 15px !important;
+              margin-bottom: 20px !important;
+            }
+            .salesos-hero-stats > div {
+              border: none !important;
+              padding: 14px 10px !important;
+            }
+            .salesos-hero-section {
+              padding: 20px 16px 28px !important;
+            }
+            .salesos-nav-inner {
+              padding: 0 16px !important;
+            }
+            @media (min-width: 640px) {
+              .salesos-hero-section {
+                padding: 28px 24px 36px !important;
+              }
+              .salesos-nav-inner {
+                padding: 0 24px !important;
+              }
+              .salesos-pipe-label-full { display: inline; }
+              .salesos-pipe-label-short { display: none; }
+              .salesos-pipe-col { flex-direction: column !important; gap: 12px !important; }
+              .salesos-pipe-bar { height: var(--bar-h) !important; }
+              .salesos-pipe-label {
+                font-size: 11px !important;
+                padding: 8px 10px !important;
+              }
+              .salesos-pipeline-ball-track {
+                width: ${BALL_SIZE}px !important;
+                height: ${BALL_SIZE}px !important;
+                margin-left: -${BALL_SIZE / 2}px !important;
+                animation-name: salesosBallJump !important;
+              }
+              .salesos-hero-viz {
+                min-height: 320px !important;
+                padding: 40px 8px 0 !important;
+                overflow: visible !important;
+              }
             }
           `}</style>
 
@@ -595,6 +761,7 @@ export default function Landing({
             }}
           >
             <div
+              className="salesos-hero-copy"
               style={{
                 maxWidth: 520,
                 paddingBottom: 0,
@@ -629,6 +796,7 @@ export default function Landing({
                 Smart steps toward closed pipeline
               </h1>
               <p
+                className="salesos-hero-lead"
                 style={{
                   fontSize: 17,
                   lineHeight: 1.65,
@@ -673,6 +841,7 @@ export default function Landing({
             </div>
 
             <div
+              className="salesos-hero-viz"
               style={{
                 position: "relative",
                 minHeight: 320,
@@ -687,18 +856,21 @@ export default function Landing({
                 {PIPELINE_BARS.map((bar, i) => (
                   <div
                     key={bar.label}
+                    className="salesos-pipe-col"
                     style={{
                       flex: 1,
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "center",
                       gap: 12,
+                      minWidth: 0,
                       animation: heroVisible
                         ? `salesosRise 0.7s cubic-bezier(0.16,1,0.3,1) ${120 + i * 90}ms both`
                         : undefined,
                     }}
                   >
                     <div
+                      className="salesos-pipe-label"
                       style={{
                         background: "rgba(20,20,20,0.55)",
                         color: "#fff",
@@ -711,10 +883,13 @@ export default function Landing({
                         boxShadow: "0 8px 20px rgba(0,0,0,0.18)",
                       }}
                     >
-                      {bar.label}
+                      <span className="salesos-pipe-label-full">{bar.label}</span>
+                      <span className="salesos-pipe-label-short">{bar.short}</span>
                     </div>
                     <div
+                      className="salesos-pipe-bar"
                       style={{
+                        ["--bar-h" as string]: `${bar.h}px`,
                         width: "100%",
                         height: bar.h,
                         borderRadius: "14px 14px 8px 8px",
@@ -735,7 +910,7 @@ export default function Landing({
 
           {/* Stats inside hero */}
           <div
-            className="grid grid-cols-2 lg:grid-cols-4"
+            className="salesos-hero-stats grid grid-cols-2 lg:grid-cols-4"
             style={{
               width: "100%",
               gap: 12,
@@ -751,7 +926,7 @@ export default function Landing({
                   padding: "18px 12px",
                   borderRadius: 16,
                   background: "rgba(255,255,255,0.12)",
-                  border: "1px solid rgba(255,255,255,0.22)",
+                  border: "none",
                   backdropFilter: "blur(8px)",
                 }}
               >
@@ -836,7 +1011,7 @@ export default function Landing({
                   padding: "24px 18px",
                   borderRadius: 18,
                   background: "#fff",
-                  border: "1px solid rgba(20,20,20,0.06)",
+                  border: "none",
                 }}
               >
                 <ch.Icon size={22} style={{ color: BRAND, marginBottom: 14 }} stroke={1.6} />
@@ -863,8 +1038,6 @@ export default function Landing({
         style={{
           padding: "80px 24px",
           background: "#fff",
-          borderTop: "1px solid rgba(20,20,20,0.06)",
-          borderBottom: "1px solid rgba(20,20,20,0.06)",
         }}
       >
         <div style={{ maxWidth: 960, margin: "0 auto" }}>
@@ -926,7 +1099,7 @@ export default function Landing({
                   padding: "26px 22px",
                   borderRadius: 18,
                   background: "#f4f7f2",
-                  border: "1px solid rgba(20,20,20,0.05)",
+                  border: "none",
                 }}
               >
                 <f.Icon
@@ -1003,7 +1176,7 @@ export default function Landing({
                   padding: 24,
                   borderRadius: 20,
                   background: "#fff",
-                  border: "1px solid rgba(20,20,20,0.06)",
+                  border: "none",
                 }}
               >
                 <p

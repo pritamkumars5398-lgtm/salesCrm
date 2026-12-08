@@ -110,7 +110,7 @@ function startScheduler() {
   };
   setTimeout(tick, 15_000);
   setInterval(tick, 60_000);
-  logger.info("Scheduler running — due schedules checked every minute");
+  logger.info("Scheduler running - due schedules checked every minute");
 }
 
 main().catch((err) => {

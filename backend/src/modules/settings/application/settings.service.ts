@@ -41,7 +41,7 @@ export interface VoiceConfig {
   callerPhone: string;
   elevenLabsAgentId: string;
   elevenLabsApiKey: string;
-  /** raw values — empty when not configured, so the ElevenLabs agent's own config applies */
+  /** raw values - empty when not configured, so the ElevenLabs agent's own config applies */
   callScript: string;
   callGreeting: string;
   maxDurationMin: number;
@@ -87,7 +87,7 @@ export async function getVoiceConfig(agentId: string): Promise<VoiceConfig> {
     geminiVoiceModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
     plivoAuthId: m.plivoAuthId || env("PLIVO_AUTH_ID"),
     // callApiKey held the Plivo token before plivoAuthToken existed. Only trust it when it
-    // looks like one — the same field also holds Vapi keys (UUIDs), which Plivo rejects.
+    // looks like one - the same field also holds Vapi keys (UUIDs), which Plivo rejects.
     plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && isPlivoToken(m.callApiKey) ? m.callApiKey : "") || env("PLIVO_AUTH_TOKEN"),
     callerPhone: m.callerPhone || env("PLIVO_FROM_NUMBER"),
     elevenLabsAgentId: (m.elevenLabsAgentId || env("ELEVENLABS_AGENT_ID")).trim(),

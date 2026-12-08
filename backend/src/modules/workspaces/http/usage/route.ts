@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Usage } from "@/infrastructure/db/models/Usage";
@@ -13,7 +13,7 @@ import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspace
 const USAGE_FIELDS = ["leadsScraped", "messagesSent", "callsMade", "emailsSent", "smsSent"] as const;
 
 /**
- * GET ?agentId — the plan and this month's usage. For workspaces in an
+ * GET ?agentId - the plan and this month's usage. For workspaces in an
  * organization both are organization-wide (all business lines share one quota).
  */
 export async function GET(req: Request) {
@@ -97,10 +97,10 @@ export async function POST(req: Request) {
 }
 
 /**
- * PATCH { agentId, planId } — change the organization's plan without paying
+ * PATCH { agentId, planId } - change the organization's plan without paying
  * (owner only: it's billing). Moving to Free is always allowed and ends any
  * paid period. Paid plans are bought through Razorpay (/api/billing/order);
- * only superadmins — or ALLOW_SELF_SERVE_PLAN_CHANGE=true while testing —
+ * only superadmins - or ALLOW_SELF_SERVE_PLAN_CHANGE=true while testing -
  * can switch to a paid plan here, and that plan then has no expiry.
  * Nothing is deleted on a downgrade: extra workspaces stay (no new ones can be
  * created) and sends stop for the month once the new limits are used up.

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
@@ -12,7 +12,7 @@ import { placeAiCall } from "@/modules/calls/application/call.service";
 type Channel = "email" | "sms" | "whatsapp" | "voice";
 
 /**
- * POST { agentId, channel, to? } — a customer checks a channel the admin set up,
+ * POST { agentId, channel, to? } - a customer checks a channel the admin set up,
  * without seeing any key: an email to their own login address, or an SMS /
  * WhatsApp / AI test call to a phone number they type. The provider's own error
  * text stays in the server log; the customer gets a plain message.
@@ -34,14 +34,14 @@ export async function POST(req: Request) {
   if (!channel || !["email", "sms", "whatsapp", "voice"].includes(channel)) return deny(400, "Pick a channel to test.").response;
 
   const wait = hitRateLimit(`channel-test:${user._id}:${channel}`);
-  if (wait) return NextResponse.json({ error: `Too many tests — try again in ${Math.ceil(wait / 60)} min.` }, { status: 429 });
+  if (wait) return NextResponse.json({ error: `Too many tests - try again in ${Math.ceil(wait / 60)} min.` }, { status: 429 });
 
   const to = channel === "email" ? user.email : String(body.to || "").trim();
   if (channel !== "email" && to.replace(/\D/g, "").length < 8) {
     return NextResponse.json({ error: "Enter your phone number with country code, e.g. +91 98765 43210." }, { status: 400 });
   }
 
-  const notReady = NextResponse.json({ error: "This channel isn't set up yet — your admin will set it up." }, { status: 400 });
+  const notReady = NextResponse.json({ error: "This channel isn't set up yet - your admin will set it up." }, { status: 400 });
   try {
     if (channel === "email") {
       const cfg = await getEmailConfig(agentId);
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
       console.error("[channels/test] voice:", result.error);
       return NextResponse.json({ error: result.status === 400 && /valid phone|same as your caller/i.test(result.error || "") ? result.error : "The test call couldn't be placed. Your admin can see the reason." }, { status: result.status === 400 ? 400 : 502 });
     }
-    return NextResponse.json({ ok: true, message: `Calling ${to} now — pick up to hear your AI agent.` });
+    return NextResponse.json({ ok: true, message: `Calling ${to} now - pick up to hear your AI agent.` });
   } catch (err) {
     console.error(`[channels/test] ${channel}:`, err);
     const msg = err instanceof Error ? err.message : "";

@@ -1,7 +1,7 @@
 import { Setting } from "@/infrastructure/db/models/Setting";
 
 /**
- * Calls the team bookmarked ("saved") in a workspace — good examples to listen to
+ * Calls the team bookmarked ("saved") in a workspace - good examples to listen to
  * again, or ones to follow up. Kept as a small list in the workspace's settings
  * (no schema change); newest first, capped so it stays small.
  */

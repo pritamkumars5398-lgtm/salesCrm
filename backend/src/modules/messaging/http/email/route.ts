@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import nodemailer from "nodemailer";
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
   if (!cfg) return NextResponse.json({ ok: false, error: "Email not configured" });
 
   if (cfg.provider !== "SMTP") {
-    return NextResponse.json({ ok: true, provider: cfg.provider, message: "API key present — send a test email to verify" });
+    return NextResponse.json({ ok: true, provider: cfg.provider, message: "API key present - send a test email to verify" });
   }
 
   try {

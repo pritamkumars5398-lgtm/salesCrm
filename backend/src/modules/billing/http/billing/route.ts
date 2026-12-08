@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Payment } from "@/infrastructure/db/models/Payment";
@@ -6,7 +6,7 @@ import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
 import { daysLeft, razorpayConfig, PLAN_PERIOD_DAYS } from "@/modules/billing/application/billing.service";
 
-/** GET ?agentId — the organization's plan period, days left and payment history. */
+/** GET ?agentId - the organization's plan period, days left and payment history. */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));

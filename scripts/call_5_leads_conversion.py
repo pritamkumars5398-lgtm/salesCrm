@@ -74,7 +74,7 @@ for i, lead in enumerate(leads, 1):
     req = urllib.request.Request(f"{base_url}/api/voice/call-test", data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     
-    print(f"\n[{i}/5] Calling {lead['name']} ({lead['phone']}) — [{lead['category']}]...")
+    print(f"\n[{i}/5] Calling {lead['name']} ({lead['phone']}) - [{lead['category']}]...")
     try:
         with opener.open(req) as resp:
             data = json.loads(resp.read().decode())

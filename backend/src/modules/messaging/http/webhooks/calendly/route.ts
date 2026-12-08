@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
@@ -17,7 +17,7 @@ import { Types } from "mongoose";
  * 1. Go to https://calendly.com/integrations/api_webhooks
  * 2. Create a webhook subscription pointing to:
  *    https://your-domain.com/api/webhooks/calendly?agentId=<workspace id>
- *    (one per workspace — bookings are then matched only to that organization's leads;
+ *    (one per workspace - bookings are then matched only to that organization's leads;
  *    the URL without agentId only reaches organizations on the platform's own credentials)
  *    (or use ngrok for local testing: https://xxxx.ngrok.io/api/webhooks/calendly)
  * 3. Subscribe to "invitee.created" and "invitee.canceled" events
@@ -30,7 +30,7 @@ async function verifySignature(req: Request, rawBody: string, workspaceSecret: s
   // The workspace's own signing secret, else the platform's; skip verification if neither is set (dev mode)
   const secret = workspaceSecret || process.env.CALENDLY_WEBHOOK_SECRET;
   if (!secret || secret === "your_calendly_webhook_signing_secret_here") {
-    console.warn("[Calendly Webhook] No signing secret set — skipping verification (dev mode)");
+    console.warn("[Calendly Webhook] No signing secret set - skipping verification (dev mode)");
     return true;
   }
 
@@ -52,7 +52,7 @@ async function verifySignature(req: Request, rawBody: string, workspaceSecret: s
 /**
  * Workspaces whose leads this webhook may touch: the agentId's organization,
  * or (legacy URL without agentId) only organizations on platform credentials.
- * Never every tenant — the same email can be a lead in two different companies.
+ * Never every tenant - the same email can be a lead in two different companies.
  */
 async function scopeAgentIds(agentIdParam: string | null): Promise<Types.ObjectId[] | null> {
   if (agentIdParam) {
@@ -157,7 +157,7 @@ export async function POST(req: Request) {
       leadName: lead.fullName || name,
       channel:  "system",
       event:    "Meeting Booked via Calendly",
-      detail:   `${meeting.title} — ${scheduledAt.toLocaleString()}`,
+      detail:   `${meeting.title} - ${scheduledAt.toLocaleString()}`,
     }).catch(() => {});
 
     console.log(`[Calendly Webhook] ✅ Meeting created for ${lead.fullName} at ${scheduledAt}`);
@@ -197,6 +197,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  // Unknown event — just acknowledge
+  // Unknown event - just acknowledge
   return NextResponse.json({ ok: true, note: `Unhandled event: ${event}` });
 }

@@ -22,7 +22,7 @@ export interface ChatMessage {
   content: string | null;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
-  /** the model's reasoning for this step — shown in the panel, never sent back to the model */
+  /** the model's reasoning for this step - shown in the panel, never sent back to the model */
   reasoning?: string;
 }
 
@@ -53,7 +53,7 @@ const MAX_HISTORY = 30;
 const LLM_TIMEOUT_MS = 45000;
 /** Older tool results are cut to this size before being sent back to the model (token budget). */
 const OLD_TOOL_RESULT_CHARS = 600;
-/** Groq gives each model its own rate limit — fall back to the smaller one when the big one is throttled. */
+/** Groq gives each model its own rate limit - fall back to the smaller one when the big one is throttled. */
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
 const MAX_RATE_LIMIT_WAIT_MS = 15000;
 
@@ -63,7 +63,7 @@ const TOOL_SPECS = ASSISTANT_TOOLS.map((t) => ({
 }));
 
 function systemPrompt(agentName: string, page: string, isPlatformAdmin: boolean) {
-  return `You are the built-in AI assistant of a sales CRM (like ClickUp Brain). You set things up and answer questions for the user's workspace "${agentName}" by calling tools — never guess at configuration; read it with tools.
+  return `You are the built-in AI assistant of a sales CRM (like ClickUp Brain). You set things up and answer questions for the user's workspace "${agentName}" by calling tools - never guess at configuration; read it with tools.
 
 What the CRM does: finds leads (Google Maps/LinkedIn scrapers), contacts them by email, WhatsApp, SMS or AI phone calls ${isPlatformAdmin ? "(Plivo telephony + ElevenLabs voice agent, often in Hindi)" : "(often in Hindi)"}, follows up with AI replies, books meetings via Calendly. The "sequence" decides the channel of the first outreach step. Schedules run outreach automatically while the agent is published.
 
@@ -74,10 +74,10 @@ Rules:
 ${isPlatformAdmin
   ? "- When a needed value is missing (an API key, phone number, link), ask the user for it in one short question."
   : "- The user's admin sets up every connection (AI, calls, voice engine, email, WhatsApp, SMS, Calendly, lead sources). Never ask the user for API keys or provider settings and never name the providers or models behind the CRM. If a channel isn't set up or needs attention, say their admin will take care of it. The user may change their business details, the call language, the call's opening line and pick one of the offered voices.\n- When a needed business value is missing (phone number, link), ask the user for it in one short question."}
-- Actions that contact leads, cost money or change automation (calls, campaigns, publishing, schedules) — call the tool directly; the app shows the user a Confirm button. Don't ask "shall I?" in text first.
+- Actions that contact leads, cost money or change automation (calls, campaigns, publishing, schedules) - call the tool directly; the app shows the user a Confirm button. Don't ask "shall I?" in text first.
 - Before acting on one specific lead, make sure it's the right one: use find_leads without guessing filters. If exactly one lead's name matches (ignoring case), use it; if several match, list the top few (name, city, phone) and ask which one.
 - If a tool returns an error, explain it plainly and say exactly how to fix it.
-- If the user declines an action, just say it was cancelled — don't imply you tried and failed.
+- If the user declines an action, just say it was cancelled - don't imply you tried and failed.
 - Never repeat API keys or secrets back; they're masked.
 - Be brief: short sentences or bullets, confirm what changed.
 - Always reply in the same language as the user's latest message (English → English; Hindi/Hinglish → Hindi/Hinglish), regardless of the call language setting.
@@ -106,7 +106,7 @@ function closeDanglingToolCalls(messages: ChatMessage[]): ChatMessage[] {
     let j = i + 1;
     const answered = new Set<string>();
     while (j < messages.length && messages[j].role === "tool") answered.add(messages[j++].tool_call_id!);
-    const isLatest = j >= messages.length; // nothing after its results — may still be pending
+    const isLatest = j >= messages.length; // nothing after its results - may still be pending
     for (; i + 1 < j; i++) out.push(messages[i + 1]);
     if (isLatest) continue;
     for (const call of m.tool_calls) {
@@ -148,7 +148,7 @@ function forModel(messages: ChatMessage[]): ChatMessage[] {
 
 async function callLLM(agentId: string, messages: ChatMessage[], system: string, onTokens?: (n: number) => void): Promise<ChatMessage> {
   const llm = await getLLMConfig(agentId);
-  if (!llm) throw new Error("No AI key configured — add one in Settings → AI Brain.");
+  if (!llm) throw new Error("No AI key configured - add one in Settings → AI Brain.");
   const isOpenAi = (llm.provider.includes("OpenAI") || llm.provider.includes("GPT")) && !llm.apiKey.startsWith("gsk_");
   const primary = isOpenAi ? (llm.model || "gpt-4o-mini") : resolveGroqModel(llm.model);
   const models = isOpenAi || primary === GROQ_FALLBACK_MODEL ? [primary] : [primary, GROQ_FALLBACK_MODEL];
@@ -285,7 +285,7 @@ export async function runAssistant(opts: {
   agentId: string;
   req: Request;
   canManage: boolean;
-  /** superadmin — may change keys, providers and the voice engine */
+  /** superadmin - may change keys, providers and the voice engine */
   isPlatformAdmin?: boolean;
   messages: unknown;
   page?: string;
@@ -314,7 +314,7 @@ export async function runAssistant(opts: {
     if (allowance.left <= 0) {
       throw new Error(allowance.limit === 0
         ? "The AI assistant is turned off for your account. Contact your admin."
-        : "Monthly AI assistant limit reached — top up assistant tokens or upgrade your plan on the Plans page.");
+        : "Monthly AI assistant limit reached - top up assistant tokens or upgrade your plan on the Plans page.");
     }
     let used = 0;
     const reply = await callLLM(opts.agentId, messages, system, (n) => { used = n; });

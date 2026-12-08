@@ -24,7 +24,7 @@ const ACTIVE = ACTIVE_CALL_STATUSES;
 
 export const CALL_STATUS_META: Record<CallStatus, { label: string; color: string; bg: string }> = {
   queued:      { label: "Dialing",     color: "#f5a623", bg: "rgba(245,166,35,0.12)" },
-  // Plivo's "ring" event means the phone network is trying the number — not
+  // Plivo's "ring" event means the phone network is trying the number - not
   // that the handset is actually ringing (blocked/DND/switched-off phones report it too).
   ringing:     { label: "Connecting",  color: "#f5a623", bg: "rgba(245,166,35,0.12)" },
   in_progress: { label: "Live",        color: "#22c97a", bg: "rgba(34,201,122,0.14)" },
@@ -37,14 +37,26 @@ export const CALL_STATUS_META: Record<CallStatus, { label: string; color: string
   logged:      { label: "Manual call", color: "#4dabf7", bg: "rgba(77,171,247,0.12)" },
 };
 
+/** AI/bridge errors must not display as Completed even if an old row still has that status. */
+export function displayCallStatus(c: { status: CallStatus; error?: string | null }): CallStatus {
+  if (
+    c.status === "completed" &&
+    c.error &&
+    /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field/i.test(c.error)
+  ) {
+    return "failed";
+  }
+  return c.status;
+}
+
 /** Plivo hangup causes in plain words, with what to do about them. */
 function explainHangup(cause: string): string {
   const c = cause.toLowerCase();
-  if (c.includes("reject")) return "The phone network rejected the call — the number may be switched off, out of coverage, on DND, or blocking unknown / business numbers (call-blocking apps like Truecaller do this too). The phone never rang.";
+  if (c.includes("reject")) return "The phone network rejected the call - the number may be switched off, out of coverage, on DND, or blocking unknown / business numbers (call-blocking apps like Truecaller do this too). The phone never rang.";
   if (c.includes("busy")) return "The line was busy.";
   if (c.includes("no answer") || c.includes("timeout")) return "It rang but nobody picked up.";
   if (c.includes("cancel")) return "Cancelled before it was answered.";
-  if (c.includes("unallocated") || c.includes("invalid") || c.includes("not exist")) return "This number doesn't exist — check it.";
+  if (c.includes("unallocated") || c.includes("invalid") || c.includes("not exist")) return "This number doesn't exist - check it.";
   if (c.includes("unreachable") || c.includes("network")) return "The number couldn't be reached by the phone network.";
   if (c.includes("machine")) return "An answering machine / voicemail picked up.";
   return cause;
@@ -57,7 +69,7 @@ function isSpokenTurn(t: { content: string }) {
   return !/^[\s.…,!?-]*$/.test(t.content);
 }
 
-/** ElevenLabs expressive models put delivery cues like "[smiling]" in the transcript — not spoken words. */
+/** ElevenLabs expressive models put delivery cues like "[smiling]" in the transcript - not spoken words. */
 function stripVoiceTags(text: string) {
   return text.replace(/\[[a-z][a-z\s-]{1,24}\]\s*/gi, "").trim() || text;
 }
@@ -87,7 +99,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
   const [practicing, setPracticing] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
-  // Which calls this workspace bookmarked — shared across leads, so loaded once per workspace.
+  // Which calls this workspace bookmarked - shared across leads, so loaded once per workspace.
   const workspaceId = String((lead as { agentId?: unknown }).agentId || activeAgent?._id || "");
   useEffect(() => {
     if (!workspaceId) return;
@@ -107,7 +119,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
         body: JSON.stringify({ agentId: workspaceId, callId, saved: save }),
       });
       if (!res.ok) throw new Error();
-      showToast(save ? "Call saved — find it under ★ Saved" : "Removed from saved");
+      showToast(save ? "Call saved - find it under ★ Saved" : "Removed from saved");
     } catch {
       setSavedIds((prev) => { const n = new Set(prev); if (save) n.delete(callId); else n.add(callId); return n; });
       showToast("Couldn't update saved calls", "error");
@@ -166,7 +178,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
     const ok = await askConfirm({
       title: ringing ? `Cancel the call to ${lead.fullName}?` : `Hang up the call with ${lead.fullName}?`,
       message: ringing
-        ? "They are still being dialed — they won't see a missed call from us."
+        ? "They are still being dialed - they won't see a missed call from us."
         : "The call ends right away and the transcript so far is kept.",
       confirmLabel: ringing ? "Cancel call" : "Hang up",
       cancelLabel: "Keep calling",
@@ -206,7 +218,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
             disabled={dialing || !!activeCall || !lead.phone}
             className="inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-semibold text-white flex-shrink-0 transition-all"
             style={{
-              background: dialing || activeCall || !lead.phone ? "var(--color-bg4)" : "linear-gradient(135deg,#22c97a,#10b981)",
+              background: dialing || activeCall || !lead.phone ? "var(--color-bg4)" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)",
               cursor: dialing ? "wait" : activeCall || !lead.phone ? "not-allowed" : "pointer",
             }}
             title={activeCall ? "A call is already in progress" : "Call with the AI voice agent"}
@@ -217,7 +229,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
           <button
             onClick={() => setPracticing(true)}
             className="inline-flex items-center gap-1.5 rounded-[8px] border border-bg4 px-3 py-1.5 text-[12px] font-semibold text-text2 flex-shrink-0 hover:bg-bg3"
-            title="Talk or type with the AI agent as this lead — nobody is dialed"
+            title="Talk or type with the AI agent as this lead - nobody is dialed"
           >
             <IconMicrophone size={14} /> Practice
           </button>
@@ -287,10 +299,11 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
       )}
 
       {calls?.map((c) => {
-        const meta = CALL_STATUS_META[c.status] ?? CALL_STATUS_META.failed;
+        const status = displayCallStatus(c);
+        const meta = CALL_STATUS_META[status] ?? CALL_STATUS_META.failed;
         const open = isOpen(c);
-        const live = ACTIVE.includes(c.status);
-        const duration = c.status === "in_progress" && c.answeredAt
+        const live = ACTIVE.includes(status);
+        const duration = status === "in_progress" && c.answeredAt
           ? (now - new Date(c.answeredAt).getTime()) / 1000
           : c.durationSec;
         return (
@@ -308,14 +321,14 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
               <span className="text-[11.5px] flex-1 truncate" style={{ color: "var(--color-text3)" }}>
                 {formatDateTime(c.createdAt)}{c.mode === "ai" ? " · AI agent" : ""}
               </span>
-              {(c.status === "completed" || c.status === "in_progress") && (
+              {(status === "completed" || status === "in_progress") && (
                 <span className="text-[12px] font-mono" style={{ color: "var(--color-text)" }}>{fmtDuration(duration)}</span>
               )}
             </button>
             <button
               type="button"
               onClick={() => toggleSaved(c._id)}
-              title={savedIds.has(c._id) ? "Saved — click to remove" : "Save this call"}
+              title={savedIds.has(c._id) ? "Saved - click to remove" : "Save this call"}
               aria-label={savedIds.has(c._id) ? "Remove from saved" : "Save this call"}
               className="shrink-0 mr-2 p-1.5 rounded-md cursor-pointer bg-transparent border-none"
               style={{ color: savedIds.has(c._id) ? "#f5a623" : "var(--color-text3)" }}
@@ -326,12 +339,12 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
 
             {open && (
               <div className="px-3 pb-3">
-                {(c.status === "completed" || c.sentiment || c.outcome) && (
+                {(status === "completed" || c.sentiment || c.outcome) && (
                   <div className="grid grid-cols-3 gap-2 mb-2.5">
                     {[
                       { val: fmtDuration(duration), label: "Duration" },
-                      { val: c.sentiment ? c.sentiment[0].toUpperCase() + c.sentiment.slice(1) : "—", label: "Sentiment", color: c.sentiment ? SENTIMENT_COLOR[c.sentiment] : undefined },
-                      { val: c.outcome ? c.outcome.replace(/_/g, " ") : "—", label: "Outcome" },
+                      { val: c.sentiment ? c.sentiment[0].toUpperCase() + c.sentiment.slice(1) : "-", label: "Sentiment", color: c.sentiment ? SENTIMENT_COLOR[c.sentiment] : undefined },
+                      { val: c.outcome ? c.outcome.replace(/_/g, " ") : "-", label: "Outcome" },
                     ].map(({ val, label, color }) => (
                       <div key={label} className="rounded-[10px] p-2 text-center" style={{ background: "var(--color-bg4)" }}>
                         <div className="text-[13px] font-semibold capitalize truncate" style={{ color: color ?? "var(--color-text)" }}>{val}</div>
@@ -359,7 +372,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
                   <p className="text-[11.5px] mb-2" style={{ color: "var(--color-text3)" }}>You ended this call from the CRM.</p>
                 )}
 
-                {!live && c.hangupCause && c.status !== "completed" && !c.endedByUser && (
+                {!live && c.hangupCause && status !== "completed" && !c.endedByUser && (
                   <p className="text-[11.5px] mb-2" style={{ color: "var(--color-text3)" }}>{explainHangup(c.hangupCause)}</p>
                 )}
 

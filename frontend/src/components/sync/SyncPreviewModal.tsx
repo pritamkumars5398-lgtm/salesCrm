@@ -60,7 +60,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
       .then((list: GroupOption[]) => {
         const manual = (Array.isArray(list) ? list : []).filter((g) => g.kind !== "smart");
         setGroups(manual);
-        // Picking a group fills the search with its name — usually what you want to find.
+        // Picking a group fills the search with its name - usually what you want to find.
         const g = manual.find((x) => x._id === initialGroupId);
         if (g) { const k = searchFromGroupName(g.name); setKeyword(k); setAppliedKeyword(k); }
       })
@@ -109,12 +109,12 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
   const runCount = (preview?.apify.scrapers.length ?? 0) + (preview?.llms.filter((l) => l.ready).length ?? 0);
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[90vh] w-[min(560px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
+    <div data-open="overlay" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div data-open="panel" onClick={(e) => e.stopPropagation()} className="flex max-h-[90vh] w-[min(560px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
         <div className="flex items-start gap-3 border-b border-bg4 px-5 py-4">
           <IconRefresh size={20} className="mt-0.5 text-text2" />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-text">Sync preview{workspaceName ? ` — ${workspaceName}` : ""}</p>
+            <p className="text-[15px] font-bold text-text">Sync preview{workspaceName ? ` - ${workspaceName}` : ""}</p>
             <p className="text-[12px] leading-relaxed text-text3">This is what will run when you start. Nothing has started yet.</p>
           </div>
           <button onClick={onClose} aria-label="Close" className="text-text3"><IconX size={17} /></button>
@@ -204,7 +204,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
               {groupId ? "New leads go straight into this group. " : ""}
               {appliedKeyword ? `Searching for "${appliedKeyword}".` : "Leave the search empty to use your usual business type."} Changes here apply to this sync only.
             </p>
-            {groups.length === 0 && <p className="text-[11.5px] text-text3">No groups yet — create one in Settings → Leads → Groups.</p>}
+            {groups.length === 0 && <p className="text-[11.5px] text-text3">No groups yet - create one in Settings → Leads → Groups.</p>}
           </section>
 
           {preview && (
@@ -224,7 +224,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
                   <p className="text-[12.5px] text-text3">Turned off for this workspace.</p>
                 ) : (
                   <>
-                    {!preview.apify.tokenSet && <p className="mb-1.5 text-[12px] text-amber-500">API token missing — these won&apos;t start until it&apos;s added.</p>}
+                    {!preview.apify.tokenSet && <p className="mb-1.5 text-[12px] text-amber-500">API token missing - these won&apos;t start until it&apos;s added.</p>}
                     {preview.apify.scrapers.length === 0 && <p className="text-[12.5px] text-text3">No scraper is set up.</p>}
                     <div className="flex flex-col gap-1.5">
                       {preview.apify.scrapers.map((s, i) => {
@@ -279,7 +279,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
 
               <section className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-lg bg-bg3 px-2 py-2">
-                  <p className="text-[16px] font-bold text-text">{preview.apify.scrapers.length ? `≤ ${preview.maxNewLeads}` : "—"}</p>
+                  <p className="text-[16px] font-bold text-text">{preview.apify.scrapers.length ? `≤ ${preview.maxNewLeads}` : "-"}</p>
                   <p className="text-[10.5px] text-text3">new leads from lead search</p>
                 </div>
                 <div className="rounded-lg bg-bg3 px-2 py-2">

@@ -24,7 +24,7 @@ interface ChannelStatus {
 }
 
 const ICONS: Record<ChannelStatus["key"], { Icon: React.ElementType; color: string }> = {
-  ai: { Icon: IconBrain, color: "#8b5cf6" },
+  ai: { Icon: IconBrain, color: "#1f7a3a" },
   calls: { Icon: IconPhone, color: "#f5a623" },
   voice: { Icon: IconMicrophone, color: "#ec4899" },
   whatsapp: { Icon: IconBrandWhatsapp, color: "#22c97a" },
@@ -39,12 +39,12 @@ const STATE_STYLE: Record<ChannelState, { label: string; color: string; bg: stri
   off: { label: "Configured · Off", color: "#6366f1", bg: "rgba(99,102,241,0.12)", Icon: IconPlayerPause },
   not_set_up: { label: "Not set up yet", color: "var(--color-text3)", bg: "var(--color-bg3)", Icon: IconCircleDashed },
   needs_attention: { label: "Needs attention", color: "#f59e0b", bg: "rgba(245,158,11,0.12)", Icon: IconAlertTriangle },
-  coming_soon: { label: "Coming soon", color: "#8b5cf6", bg: "rgba(139,92,246,0.12)", Icon: IconClock },
+  coming_soon: { label: "Coming soon", color: "#7a5b00", bg: "rgba(245,213,71,0.28)", Icon: IconClock },
 };
 
 /**
  * What a customer sees for every channel: whether the admin has set it up and
- * whether it is on — plus tests that need no keys. Never shows providers,
+ * whether it is on - plus tests that need no keys. Never shows providers,
  * models or keys (the server never sends them).
  */
 /** One short line per channel for the overview grid. */
@@ -257,7 +257,7 @@ function ChannelPage({ channel: c, agentId, persona, brandName, onToast }: {
           <IconExternalLink size={14} /> Open booking page
         </a>
       )}
-      {!ready && <p className="text-[12.5px] text-text3 m-0">Nothing to try yet — this opens up once your admin finishes setting it up.</p>}
+      {!ready && <p className="text-[12.5px] text-text3 m-0">Nothing to try yet - this opens up once your admin finishes setting it up.</p>}
     </div>
   );
 }
@@ -569,7 +569,7 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
               <>
                 <textarea className="form-input text-[13px]" rows={5} maxLength={1600} value={greetingDraft} placeholder={"नमस्ते जी! मैं Priya, Difmo से बोल रही हूँ। कैसे हैं आप?\nHello! {{company}} से बात हो रही है ना? आप कैसे हैं?"} onChange={(e) => setGreetingDraft(e.target.value)} />
                 <span className="text-[11.5px] text-text3">
-                  Write up to 5 openings, <strong>one per line</strong> — each call picks one, so calls don&rsquo;t all sound the same. Keep each to one or two short sentences, like a real caller (a greeting, who you are, and &ldquo;कैसे हैं आप?&rdquo; works well). Write <code>{"{{company}}"}</code> where the lead&rsquo;s business name should go.
+                  Write up to 5 openings, <strong>one per line</strong> - each call picks one, so calls don&rsquo;t all sound the same. Keep each to one or two short sentences, like a real caller (a greeting, who you are, and &ldquo;कैसे हैं आप?&rdquo; works well). Write <code>{"{{company}}"}</code> where the lead&rsquo;s business name should go.
                 </span>
                 <div className="flex gap-1.5 flex-wrap">
                   <button type="button" disabled={savingGreeting || !greetingDraft.trim()} onClick={() => saveGreeting(greetingDraft)} className="px-3 py-1.5 rounded-md text-[12px] font-bold text-white border-none cursor-pointer disabled:opacity-50" style={{ background: "#ec4899" }}>
@@ -590,9 +590,9 @@ function VoicePicker({ agentId, persona, brandName, onToast }: { agentId: string
                   Example for a lead called &ldquo;{greeting.sampleCompany}&rdquo;.{" "}
                   {greeting.custom
                     ? customLines.length > 1
-                      ? `You wrote ${customLines.length} openings — each call picks one of them.`
+                      ? `You wrote ${customLines.length} openings - each call picks one of them.`
                       : "Every call starts with these words. Add more lines (Edit) so each call opens differently."
-                    : "Each call greets for the time of day, often asks how they are, and varies the wording — then the agent confirms the owner, gives one reason made for their business and asks permission before pitching. Leads you spoke to before hear a follow-up opening."}
+                    : "Each call greets for the time of day, often asks how they are, and varies the wording - then the agent confirms the owner, gives one reason made for their business and asks permission before pitching. Leads you spoke to before hear a follow-up opening."}
                 </span>
               </>
             )}

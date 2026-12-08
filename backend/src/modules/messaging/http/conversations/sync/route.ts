@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { authorizeLead } from "@/shared/auth/access-next";
 import { syncLeadEmails } from "@/modules/messaging/application/email-sync.service";

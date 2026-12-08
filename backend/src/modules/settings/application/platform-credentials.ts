@@ -18,7 +18,7 @@ export async function canUsePlatformCredentials(agentId: string): Promise<boolea
   let allowed = false;
   const agent = await Agent.findById(agentId).select("organizationId").lean();
   if (agent && !agent.organizationId) {
-    allowed = true; // not migrated yet — behaves exactly as before
+    allowed = true; // not migrated yet - behaves exactly as before
   } else if (agent?.organizationId) {
     const org = await Organization.findById(agent.organizationId).select("usesPlatformCredentials").lean();
     allowed = !!org?.usesPlatformCredentials;

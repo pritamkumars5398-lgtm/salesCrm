@@ -3,8 +3,8 @@ import { defineModel } from "./define-model";
 import type { GroupRule } from "@/shared/lib/lead-fields";
 
 /**
- * manual — leads are added/removed by hand (Lead.groupIds)
- * smart  — membership is computed from `rules` every time, so it is never stale
+ * manual - leads are added/removed by hand (Lead.groupIds)
+ * smart  - membership is computed from `rules` every time, so it is never stale
  */
 export interface ILeadGroup extends Document {
   agentId: Types.ObjectId;

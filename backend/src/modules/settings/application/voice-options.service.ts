@@ -5,7 +5,7 @@ import { getAgentVoiceSetup, listAccountVoices } from "@/modules/calls/applicati
 /**
  * The voices a customer may pick for their AI agent. The platform admin chooses
  * them per workspace (setting `allowedVoices`, JSON [{ id, name }]); the customer
- * can preview each and switch between them — nothing else about the voice engine.
+ * can preview each and switch between them - nothing else about the voice engine.
  */
 export interface VoiceOption {
   id: string;
@@ -86,7 +86,7 @@ global._agentVoiceCache = agentVoiceCache;
  * The one voice this workspace really speaks with. Gemini workspaces speak the
  * chosen Gemini voice. Every other workspace runs calls through its ElevenLabs
  * agent: the chosen voice when it is an ElevenLabs voice, otherwise (e.g. a
- * leftover Deepgram voice id) the agent's own voice — exactly what a phone call uses.
+ * leftover Deepgram voice id) the agent's own voice - exactly what a phone call uses.
  */
 export async function getEffectiveVoice(agentId: string): Promise<EffectiveVoice> {
   const cfg = await getVoiceConfig(agentId);

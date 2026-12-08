@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { User } from "@/infrastructure/db/models/User";
@@ -10,7 +10,7 @@ import { TeamError, assertCanAssign, memberAccessPayload } from "@/modules/works
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * POST { email, role, allWorkspaces?, workspaceIds? } — add someone to the organization.
+ * POST { email, role, allWorkspaces?, workspaceIds? } - add someone to the organization.
  * Existing accounts are added straight away; anyone else gets an invite that is
  * used the moment they sign up (or log in) with that email.
  */

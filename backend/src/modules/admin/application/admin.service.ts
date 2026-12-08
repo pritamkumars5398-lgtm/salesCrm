@@ -32,7 +32,7 @@ export const FEATURE_LIMIT: Record<TopUpField, keyof PlanLimits> = {
   assistantTokens: "assistantTokensPerMonth",
 };
 
-/** Which channels a workspace has keys for (no network calls — just what's saved). */
+/** Which channels a workspace has keys for (no network calls - just what's saved). */
 const CHANNEL_KEYS: Record<string, string[]> = {
   ai: ["llmApiKey"],
   calls: ["plivoAuthToken", "callApiKey"],
@@ -252,7 +252,7 @@ export async function listPayments() {
   const orgs = await Organization.find({ _id: { $in: payments.map((p) => p.organizationId) } }).select("name").lean();
   const orgName = new Map(orgs.map((o) => [String(o._id), o.name]));
   return payments.map((p) => ({
-    id: String(p._id), clientId: String(p.organizationId), client: orgName.get(String(p.organizationId)) ?? "—",
+    id: String(p._id), clientId: String(p.organizationId), client: orgName.get(String(p.organizationId)) ?? "-",
     kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
     amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
     fake: String(p.razorpayOrderId).startsWith("fake_"), failureReason: p.failureReason,

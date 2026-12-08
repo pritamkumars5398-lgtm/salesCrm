@@ -78,7 +78,7 @@ export default function AdminClients() {
                 </td>
                 <td className="px-4 py-3"><PlanPill plan={c.purchasedPlan} /></td>
                 <td className="px-4 py-3"><StatusPill status={c.status} /></td>
-                <td className="px-4 py-3 text-text2 whitespace-nowrap">{c.purchasedPlan === "free" ? "—" : c.expiresAt ? fmtDate(c.expiresAt) : "No end"}</td>
+                <td className="px-4 py-3 text-text2 whitespace-nowrap">{c.purchasedPlan === "free" ? "-" : c.expiresAt ? fmtDate(c.expiresAt) : "No end"}</td>
                 <td className="px-4 py-3"><UsageBar used={c.usage.callsMade} limit={c.limits[LIMIT_KEY.callsMade]} extra={c.credits.callsMade} /></td>
                 <td className="px-4 py-3"><UsageBar used={c.usage.messagesSent} limit={c.limits[LIMIT_KEY.messagesSent]} extra={c.credits.messagesSent} /></td>
                 <td className="px-4 py-3"><UsageBar used={c.usage.leadsScraped} limit={c.limits[LIMIT_KEY.leadsScraped]} extra={c.credits.leadsScraped} /></td>

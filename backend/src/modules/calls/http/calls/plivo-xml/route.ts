@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { connectDB } from "@/infrastructure/db/connection";
 import { buildPlivoHangupXml, buildPlivoSpeakXml, buildPlivoStreamXml } from "@/infrastructure/providers/plivo.provider";
 import { getVoiceConfig } from "@/modules/settings/application/settings.service";

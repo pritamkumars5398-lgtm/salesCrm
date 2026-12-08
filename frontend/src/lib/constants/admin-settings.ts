@@ -68,11 +68,11 @@ const VOICE_FIELD_TEXT: Record<string, { label: string; hint: string }> = {
 /** The integration tabs the superadmin configures per workspace (used by the admin UI). */
 export const ADMIN_SETUP_SECTIONS: { key: string; title: string; fields: { label: string; key: string; type?: string; options?: string[]; hint?: string; placeholder?: string }[] }[] = [
   ...INTEGRATION_CARDS.flatMap((c) => {
-    // Keep webhook-url fields — Meta/Twilio inbound only works when this URL is
+    // Keep webhook-url fields - Meta/Twilio inbound only works when this URL is
     // pasted into the provider dashboard.
     const fields = c.fields;
     const toggle = c.togglable ? [{ label: "Turned on for the customer", key: `${c.key}Enabled`, options: ["true", "false"] }] : [];
-    if (c.key === "sms" && SMS_COMING_SOON) return [{ key: c.key, title: `${c.title} (coming soon — customers can't use it yet)`, fields: [...toggle, ...fields] }];
+    if (c.key === "sms" && SMS_COMING_SOON) return [{ key: c.key, title: `${c.title} (coming soon - customers can't use it yet)`, fields: [...toggle, ...fields] }];
     if (c.key !== "voice") return [{ key: c.key, title: c.title, fields: [...toggle, ...fields] }];
     // Voice Calls is two separate setups: the phone line, and the AI voice the agent speaks with.
     return [
@@ -90,7 +90,7 @@ export const ADMIN_SETUP_SECTIONS: { key: string; title: string; fields: { label
   }),
   {
     key: "apify",
-    title: "Lead sources — scrapers",
+    title: "Lead sources - scrapers",
     fields: [
       { label: "Apify API token", key: "apifyToken", type: "password" },
       { label: "Scrapers turned on", key: "apifyScraperEnabled", options: ["true", "false"] },
@@ -101,7 +101,7 @@ export const ADMIN_SETUP_SECTIONS: { key: string; title: string; fields: { label
   },
   {
     key: "llm-scraper",
-    title: "Lead sources — AI search",
+    title: "Lead sources - AI search",
     fields: [
       { label: "AI search turned on", key: "llmScraperEnabled", options: ["true", "false"] },
       { label: "Search prompt", key: "llmPrompt", type: "textarea" },

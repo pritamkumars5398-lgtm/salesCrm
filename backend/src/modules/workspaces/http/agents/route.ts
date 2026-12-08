@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Membership } from "@/infrastructure/db/models/Membership";
@@ -6,7 +6,7 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { authorizeOrganization, authorizeUser } from "@/shared/auth/access-next";
 import { createWorkspace, listWorkspacesForUser, WorkspaceError } from "@/modules/workspaces/application/workspace.service";
 
-/** GET /api/agents — the workspaces the signed-in user can open. */
+/** GET /api/agents - the workspaces the signed-in user can open. */
 export async function GET(req: Request) {
   await connectDB();
   const auth = await authorizeUser(req);
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 }
 
 /**
- * POST /api/agents — create a workspace (a business line).
+ * POST /api/agents - create a workspace (a business line).
  * Body: { name, templateId?, organizationId?, copyIntegrationsFrom?, settings? }
  * Defaults to the organization the caller owns, else the first one they administer.
  */
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     if (!org.ok) return org.response;
 
     // The app shell auto-creates a first workspace for brand-new accounts. Never
-    // do that when the user already has one somewhere (e.g. not migrated yet) —
+    // do that when the user already has one somewhere (e.g. not migrated yet) -
     // a reload loop would otherwise pile up empty duplicates.
     if (body.onlyIfNone) {
       const existing = await Agent.exists({

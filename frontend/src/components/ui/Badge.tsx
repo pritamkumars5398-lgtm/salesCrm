@@ -25,42 +25,42 @@ const VARIANT_STYLES: Record<BadgeVariant, React.CSSProperties> = {
   default: {
     background: "var(--color-bg3)",
     color: "var(--color-text2)",
-    border: "1px solid var(--color-bg4)",
+    border: "none",
   },
   primary: {
     background: "var(--color-primary-subtle)",
-    color: "var(--color-primary-light)",
-    border: "1px solid rgba(31,122,58,0.2)",
+    color: "var(--color-primary-dark)",
+    border: "none",
   },
   success: {
     background: "var(--color-green-bg)",
     color: "var(--color-green)",
-    border: "1px solid rgba(16,185,129,0.2)",
+    border: "none",
   },
   warning: {
     background: "var(--color-amber-bg)",
     color: "var(--color-amber)",
-    border: "1px solid rgba(245,158,11,0.2)",
+    border: "none",
   },
   danger: {
     background: "var(--color-red-bg)",
     color: "var(--color-red)",
-    border: "1px solid rgba(239,68,68,0.2)",
+    border: "none",
   },
   info: {
     background: "var(--color-blue-bg)",
     color: "var(--color-blue)",
-    border: "1px solid rgba(59,130,246,0.2)",
+    border: "none",
   },
   purple: {
     background: "var(--color-purple-bg)",
     color: "var(--color-purple)",
-    border: "1px solid rgba(139,92,246,0.2)",
+    border: "none",
   },
   outline: {
-    background: "transparent",
+    background: "var(--color-bg3)",
     color: "var(--color-text3)",
-    border: "1px solid var(--color-bg5)",
+    border: "none",
   },
 };
 
@@ -133,8 +133,8 @@ export default function Badge({
 /* ── Specialized status badges ──────────────────────────────── */
 const STATUS_MAP: Record<string, { variant: BadgeVariant; label: string }> = {
   new:            { variant: "default",  label: "New" },
-  in_outreach:    { variant: "primary",  label: "In Outreach" },
-  replied:        { variant: "info",     label: "Replied" },
+  in_outreach:    { variant: "warning",  label: "In Outreach" },
+  replied:        { variant: "primary",  label: "Replied" },
   meeting_booked: { variant: "success",  label: "Meeting Booked" },
   closed:         { variant: "success",  label: "Closed" },
   do_not_contact: { variant: "danger",   label: "Do Not Contact" },
@@ -174,7 +174,7 @@ export function ChannelBadge({ channel }: { channel: string }) {
         padding: "2px 7px",
         background: meta.bg,
         color: meta.color,
-        border: `1px solid ${meta.color}33`,
+        border: "none",
       }}
     >
       <span

@@ -32,7 +32,7 @@ export default function Calendar() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg)" }}>
+      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg2)" }}>
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin" />
           <div className="text-[13px] font-semibold tracking-wide text-text3">Loading calendar...</div>
@@ -49,14 +49,9 @@ export default function Calendar() {
 
   return (
     <div className="p-6">
-      <div className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight">
-          Calendar{" "}
-          <span className="text-[13px] font-normal" style={{ color: "var(--color-text3)" }}>
-            Meetings and scheduling
-          </span>
-        </h1>
-      </div>
+      <p className="mb-5 m-0 text-[13px]" style={{ color: "var(--color-text3)" }}>
+        Meetings and scheduling
+      </p>
 
       <div className="grid gap-5" style={{ gridTemplateColumns: "320px 1fr" }}>
         {/* Mini calendar + provider */}
@@ -96,20 +91,20 @@ export default function Calendar() {
                   >
                     {day}
                     {hasEvent && (
-                      <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full" style={{ background: "#6c63ff" }} />
+                      <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full" style={{ background: "#1f7a3a" }} />
                     )}
                   </div>
                 );
               })}
             </div>
 
-            {/* Meeting booking — set up by the admin; the customer only sees status and the link */}
+            {/* Meeting booking - set up by the admin; the customer only sees status and the link */}
             <div className="mt-4 pt-3.5 border-t" style={{ borderColor: "rgba(0,0,0,0.1)" }}>
               <div className="text-[11px] font-semibold tracking-widest uppercase mb-2.5" style={{ color: "var(--color-text3)" }}>Meeting booking</div>
               {booking === null ? (
                 <p className="text-[12.5px] m-0" style={{ color: "var(--color-text3)" }}>Checking…</p>
               ) : booking.state === "not_set_up" ? (
-                <p className="text-[12.5px] m-0" style={{ color: "var(--color-text3)" }}>Not set up yet — your admin will set this up.</p>
+                <p className="text-[12.5px] m-0" style={{ color: "var(--color-text3)" }}>Not set up yet - your admin will set this up.</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   <span className="text-[12.5px] font-semibold" style={{ color: booking.state === "active" ? "#10b981" : "#f59e0b" }}>{booking.message}</span>

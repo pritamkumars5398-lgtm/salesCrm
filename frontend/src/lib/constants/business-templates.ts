@@ -62,7 +62,7 @@ export const BUSINESS_TEMPLATES: BusinessTemplate[] = [
       TEMPERATURE,
       { key: "service_interest", label: "Service interested in", type: "multiselect", options: ["Website", "Mobile app", "Custom software", "Digital marketing", "Automation"], aiFill: true },
       { key: "budget", label: "Budget (₹)", type: "number", aiFill: true },
-      { key: "company_size", label: "Company size", type: "select", options: ["1–10", "11–50", "51–200", "200+"] },
+      { key: "company_size", label: "Company size", type: "select", options: ["1-10", "11-50", "51-200", "200+"] },
     ],
     groups: [
       HOT_LEADS,
@@ -73,10 +73,10 @@ export const BUSINESS_TEMPLATES: BusinessTemplate[] = [
   {
     id: "saas_product",
     label: "Software product (SaaS)",
-    description: "A software product sold to businesses — e.g. a hotel CRM or school ERP",
+    description: "A software product sold to businesses - e.g. a hotel CRM or school ERP",
     playbook: {
       offerType: "Software product",
-      offerSummary: "Our software helps businesses like theirs save time and grow — describe the product in one line here.",
+      offerSummary: "Our software helps businesses like theirs save time and grow - describe the product in one line here.",
       targetCustomer: "Owners and managers of the businesses the product is built for",
       callGoal: "Book a 20-minute product demo",
     },

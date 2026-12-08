@@ -13,7 +13,7 @@ export interface SmsResult {
 /**
  * Send one SMS with the agent's configured provider (Plivo / Twilio / MSG91).
  * Throws with a readable message on failure; counts usage on success.
- * Server-side callers (outreach, auto-replies) must use this directly — the
+ * Server-side callers (outreach, auto-replies) must use this directly - the
  * /api/sms/send route sits behind the session-cookie middleware.
  */
 export async function sendSms(agentId: string, to: string, text: string): Promise<SmsResult> {

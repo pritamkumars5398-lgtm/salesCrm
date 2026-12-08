@@ -1,7 +1,7 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
-import { IconPlus, IconDeviceFloppy, IconRoute, IconHandStop } from "@tabler/icons-react";
+import { IconPlus, IconDeviceFloppy, IconHandStop } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_SEQUENCE_STEPS, SEQUENCE_TEMPLATES, type SequenceStep } from "@/lib/constants/sequence";
@@ -92,18 +92,12 @@ export default function Sequence() {
   }
 
   return (
-    <div className="h-full overflow-y-auto" style={{ background: "var(--color-bg)" }}>
+    <div className="h-full overflow-y-auto" style={{ background: "var(--color-bg2)" }}>
       <div className="w-full max-w-[720px] mx-auto px-5 sm:px-8 py-7 pb-28 flex flex-col gap-5">
         {/* Header */}
-        <div className="flex items-start gap-3">
-          <span className="flex items-center justify-center shrink-0" style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(31,122,58,0.1)" }}>
-            <IconRoute size={20} style={{ color: "var(--color-primary)" }} />
-          </span>
-          <div>
-            <h2 className="text-[20px] font-bold text-text m-0">Follow-up plan</h2>
-            <p className="text-[13px] text-text3 m-0 mt-1">How and when your AI contacts each new lead. It stops by itself as soon as the lead replies.</p>
-          </div>
-        </div>
+        <p className="text-[13px] text-text3 m-0">
+          How and when your AI contacts each new lead. It stops by itself as soon as the lead replies.
+        </p>
 
         {/* Quick start */}
         <div className="flex flex-col gap-2">
@@ -113,7 +107,7 @@ export default function Sequence() {
               <button
                 key={t.name}
                 type="button"
-                onClick={() => { setSteps(t.steps); setSequenceName(t.name); showToast(`"${t.name}" loaded — press Save to use it`); }}
+                onClick={() => { setSteps(t.steps); setSequenceName(t.name); showToast(`"${t.name}" loaded - press Save to use it`); }}
                 className="flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border border-bg4 bg-bg2 cursor-pointer text-left hover:border-[var(--color-primary)]"
               >
                 <span className="text-[13px] font-semibold text-text">{t.name}</span>
@@ -168,7 +162,7 @@ export default function Sequence() {
         <div className="flex items-start gap-2.5 p-3 rounded-xl border border-bg4 bg-bg2 text-[12.5px] text-text2">
           <IconHandStop size={16} className="shrink-0 mt-0.5 text-text3" />
           <span>
-            The plan stops for a lead as soon as they reply on any channel — the rest of the steps are cancelled. If they never reply, it simply ends after the last step.
+            The plan stops for a lead as soon as they reply on any channel - the rest of the steps are cancelled. If they never reply, it simply ends after the last step.
           </span>
         </div>
       </div>

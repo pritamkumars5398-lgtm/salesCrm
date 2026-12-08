@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     if (!r.ok) return NextResponse.json({ error: `ElevenLabs: ${r.error}` }, { status: 502 });
     await save({ ...keyToSave, elevenLabsAgentId: elevenAgentId });
   } else if (action === "create") {
-    const r = await createElevenLabsAgent(apiKey, `${saved.agentName || "CRM"} — phone agent`, callLanguage);
+    const r = await createElevenLabsAgent(apiKey, `${saved.agentName || "CRM"} - phone agent`, callLanguage);
     if (!r.ok || !r.agentId) return NextResponse.json({ error: `ElevenLabs: ${r.error}` }, { status: 502 });
     elevenAgentId = r.agentId;
     await save({ ...keyToSave, elevenLabsAgentId: elevenAgentId });

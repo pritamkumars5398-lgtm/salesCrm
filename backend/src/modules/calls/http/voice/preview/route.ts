@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "That voice isn't available." }, { status: 400 });
     }
     // Without an explicit engine (admin tools pass one), speak with exactly the voice
-    // calls and practice calls use — the same voice the customer's AI voice card shows.
+    // calls and practice calls use - the same voice the customer's AI voice card shows.
     const explicit = isPlatformAdmin ? reqVoiceProvider || reqProvider : "";
     const effective = explicit ? null : await getEffectiveVoice(agentId);
     const provider = explicit || (effective?.engine === "gemini" ? "Google Gemini" : "ElevenLabs");
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     if (provider === "Google Gemini" || provider === "Gemini") {
       const geminiKey = m.geminiApiKey || process.env.GEMINI_API_KEY || "AIzaSyDNxEE27Hh8agf_bZuTktgHvNRMcNoPMyo";
       if (!geminiKey) {
-        return NextResponse.json({ error: "Gemini API key not configured — set GEMINI_API_KEY or save in Settings." }, { status: 400 });
+        return NextResponse.json({ error: "Gemini API key not configured - set GEMINI_API_KEY or save in Settings." }, { status: 400 });
       }
       const audioBuffer = await generateGeminiSpeech(text, {
         apiKey: geminiKey,
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
 
     const apiKey = m.voiceApiKey || env("ELEVENLABS_API_KEY");
     if (!apiKey) {
-      return NextResponse.json({ error: "Voice API key not configured — save your settings first." }, { status: 400 });
+      return NextResponse.json({ error: "Voice API key not configured - save your settings first." }, { status: 400 });
     }
 
     if (provider === "ElevenLabs") {
@@ -132,7 +132,7 @@ export async function POST(req: Request) {
     }
 
     if (provider === "PlayHT") {
-      return NextResponse.json({ error: "PlayHT preview not yet supported — switch to ElevenLabs for in-browser preview." }, { status: 400 });
+      return NextResponse.json({ error: "PlayHT preview not yet supported - switch to ElevenLabs for in-browser preview." }, { status: 400 });
     }
 
     if (provider === "Deepgram") {

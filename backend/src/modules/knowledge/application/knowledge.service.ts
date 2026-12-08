@@ -39,7 +39,7 @@ function chunk(title: string, content: string): Chunk[] {
 
 /**
  * The knowledge-base passages most relevant to `query`, within `maxChars`.
- * Keyword scoring (TF × IDF) — no embeddings service needed. With an empty
+ * Keyword scoring (TF × IDF) - no embeddings service needed. With an empty
  * query (start of a call) the first passages of each document are returned.
  */
 export async function findKnowledge(agentId: string, query: string, maxChars = 2500): Promise<string> {

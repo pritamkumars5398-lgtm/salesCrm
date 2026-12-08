@@ -76,7 +76,7 @@ export async function handleAgentReply(
       });
     }
 
-    // 5. Deliver first — only record the reply as sent once the provider accepted it.
+    // 5. Deliver first - only record the reply as sent once the provider accepted it.
     const savedContent = (channel === "email" && parsed.subject)
       ? `Subject: ${parsed.subject}\n\n${parsed.body}`
       : parsed.body;
@@ -232,7 +232,7 @@ export async function writeAgentReply(
     const fillHelp = aiFillInstructions(fieldDefs);
 
     // Everything with this lead on every channel (calls, WhatsApp, email, SMS, notes),
-    // not just this channel — the incoming message itself is quoted separately below.
+    // not just this channel - the incoming message itself is quoted separately below.
     // A practice run isn't saved, so its messages are added here instead.
     const practice = opts.practiceTurns ?? null;
     const history = await getLeadHistory(lead._id, { maxChars: 4000, skipLatestLeadMessage: !practice }).catch(() => null);
@@ -252,7 +252,7 @@ export async function writeAgentReply(
 
 WHO WE ARE:
 ${businessBrief(playbook)}
-${knowledge ? `\nREFERENCE (our product docs / FAQs — answer questions ONLY from this and the section above; if the answer isn't here, say our team will confirm):\n${knowledge}\n` : "\nIf they ask something not covered above (price, a feature, a guarantee), don't guess — say our team will confirm.\n"}
+${knowledge ? `\nREFERENCE (our product docs / FAQs - answer questions ONLY from this and the section above; if the answer isn't here, say our team will confirm):\n${knowledge}\n` : "\nIf they ask something not covered above (price, a feature, a guarantee), don't guess - say our team will confirm.\n"}
 Lead Details:
 - Name: ${lead.fullName}
 - Company: ${lead.company || "N/A"}

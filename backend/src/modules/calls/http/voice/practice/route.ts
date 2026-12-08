@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -11,7 +11,7 @@ import { getEffectiveVoice, isElevenLabsVoiceId } from "@/modules/settings/appli
 const SPEECH_LANG: Record<string, string> = { English: "en", Hindi: "hi", Hinglish: "hi" };
 
 /**
- * POST { agentId, leadId? } — start a practice conversation in the browser with
+ * POST { agentId, leadId? } - start a practice conversation in the browser with
  * the real ElevenLabs agent, briefed exactly as a phone call to this lead would
  * be (greeting, pitch, lead history). Nothing is dialed. Returns a one-time
  * signed URL so the ElevenLabs key never reaches the browser.
@@ -80,9 +80,9 @@ export async function POST(req: Request) {
   const lang = SPEECH_LANG[cfg.callLanguage];
   if (lang) agentOverride.language = lang;
 
-  const ttsOverride: Record<string, unknown> = {};
-  if (isElevenLabsVoiceId(voice.voiceId)) ttsOverride.voice_id = voice.voiceId;
-
+  // Do not send tts.voice_id in conversation_config_override - ElevenLabs rejects the
+  // session when the agent's platform_settings don't allow that field. Voice is applied
+  // on the agent above (PATCH) when it matches the workspace setting.
   return NextResponse.json({
     provider: "ElevenLabs",
     voiceId: voice.voiceId,
@@ -100,7 +100,6 @@ export async function POST(req: Request) {
       },
       conversation_config_override: {
         agent: agentOverride,
-        ...(Object.keys(ttsOverride).length ? { tts: ttsOverride } : {}),
       },
     },
     preview: { greeting: firstMessage, prompt, leadName: lead?.fullName || "Sample lead" },

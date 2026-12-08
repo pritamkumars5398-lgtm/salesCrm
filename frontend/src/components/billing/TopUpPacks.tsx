@@ -11,7 +11,7 @@ export const FEATURE_ICON: Record<TopUpField, { Icon: React.ElementType; color: 
   smsSent: { Icon: IconMessage, color: "#cc99ff" },
   emailsSent: { Icon: IconMail, color: "#4dabf7" },
   leadsScraped: { Icon: IconUsers, color: "var(--color-primary)" },
-  assistantTokens: { Icon: IconSparkles, color: "#8b5cf6" },
+  assistantTokens: { Icon: IconSparkles, color: "#1f7a3a" },
 };
 
 /** Packs to buy, grouped by feature. `only` limits it to one feature (used in the limit popup). */

@@ -15,7 +15,7 @@ type SharedProps = {
   className?: string;
   fieldClassName?: string;
   style?: React.CSSProperties;
-  /** Soft / compact height — default true. */
+  /** Soft / compact height - default true. */
   compact?: boolean;
 };
 
@@ -122,7 +122,7 @@ const FormField = forwardRef<
             "form-input",
             compact && "form-input--compact",
             "form-input--shell",
-            error && "form-input--error"
+            Boolean(error) && "form-input--error"
           )}
         >
           {prefix != null && <div className="form-input__prefix">{prefix}</div>}

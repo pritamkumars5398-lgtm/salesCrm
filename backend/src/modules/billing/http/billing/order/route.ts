@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { PLANS, type PlanId } from "@/shared/lib/plans";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { BillingError, createPlanOrder, isFakePayment, applyFakeSubscription } from "@/modules/billing/application/billing.service";
 
-/** POST { agentId, planId } — start a Razorpay checkout for 30 days of a plan (organization owner only). */
+/** POST { agentId, planId } - start a Razorpay checkout for 30 days of a plan (organization owner only). */
 export async function POST(req: Request) {
   try {
     await connectDB();
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ...order,
       name: "SalesAgent",
-      description: `${PLANS[planId].name} plan — 30 days`,
+      description: `${PLANS[planId].name} plan - 30 days`,
       prefill: { name: access.user.name, email: access.user.email },
     });
   } catch (err) {

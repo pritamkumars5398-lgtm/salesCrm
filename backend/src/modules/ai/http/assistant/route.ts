@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { runAssistant, type AssistantEvent } from "@/modules/ai/application/assistant/assistant.service";
@@ -8,7 +8,7 @@ import { authorizeWorkspace } from "@/shared/auth/access-next";
  * AI assistant panel.
  * POST { agentId, messages, page?, confirm?: { toolCallId, approved }, stream? }
  *  → { messages, pending?: { toolCallId, name, summary }, changes: string[] }
- * With stream: true the response is NDJSON — progress events ({type:"status"|
+ * With stream: true the response is NDJSON - progress events ({type:"status"|
  * "reasoning"|"tool_start"|"tool_end"}) as they happen, then {type:"done", ...result}
  * or {type:"error", error}.
  */

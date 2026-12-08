@@ -51,7 +51,7 @@ export default function LeadGroupsPanel({ readOnly }: Props) {
   async function remove(group: LeadGroup) {
     if (!(await askConfirm({
       title: `Delete the group "${group.name}"?`,
-      message: "The leads stay — they're only taken out of the group.",
+      message: "The leads stay - they're only taken out of the group.",
       confirmLabel: "Delete group",
       danger: true,
     }))) return;
@@ -93,7 +93,7 @@ export default function LeadGroupsPanel({ readOnly }: Props) {
             </p>
             {g.problems.length > 0 && (
               <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-red-500">
-                <IconAlertTriangle size={12} /> {g.problems[0]} — this group matches no leads until fixed.
+                <IconAlertTriangle size={12} /> {g.problems[0]} - this group matches no leads until fixed.
               </p>
             )}
           </button>

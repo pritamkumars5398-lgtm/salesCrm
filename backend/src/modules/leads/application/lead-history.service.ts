@@ -6,7 +6,7 @@ import { Meeting } from "@/infrastructure/db/models/Meeting";
 
 /**
  * Everything that has happened with a lead, across every channel, as one
- * timeline the AI can read before it writes, replies or calls — so a call
+ * timeline the AI can read before it writes, replies or calls - so a call
  * knows what was said on WhatsApp, and an email reply knows what was agreed
  * on the call.
  *
@@ -56,7 +56,7 @@ async function samePersonLeadIds(lead: { _id: unknown; agentId: unknown; email?:
 
 /**
  * @param maxChars   prompt budget for the timeline (newest entries are kept first)
- * @param skipLatestLeadMessage  drop the newest inbound message — the caller quotes it separately
+ * @param skipLatestLeadMessage  drop the newest inbound message - the caller quotes it separately
  */
 export async function getLeadHistory(
   leadId: Types.ObjectId | string,
@@ -97,7 +97,7 @@ export async function getLeadHistory(
     channels.add("call");
     const at = new Date(call.createdAt);
     if (call.status !== "completed") {
-      entries.push({ at, line: `[${when(at)} · Call] We called — ${call.status.replace(/_/g, " ")}${call.hangupCause ? ` (${call.hangupCause})` : ""}.` });
+      entries.push({ at, line: `[${when(at)} · Call] We called - ${call.status.replace(/_/g, " ")}${call.hangupCause ? ` (${call.hangupCause})` : ""}.` });
       return;
     }
     const mins = Math.round((call.durationSec || 0) / 60);
@@ -105,7 +105,7 @@ export async function getLeadHistory(
     // The most recent conversation in their own words: what was promised matters on the next touch.
     if (i === 0 && call.transcript?.length) {
       const turns = call.transcript.slice(-8).map((t) => `${t.role === "agent" ? "Us" : "Lead"}: ${clip(t.content, 160)}`).join(" / ");
-      line += ` Last part of that call — ${turns}`;
+      line += ` Last part of that call - ${turns}`;
     }
     entries.push({ at, line });
   });
@@ -114,7 +114,7 @@ export async function getLeadHistory(
     entries.push({ at: new Date(n.createdAt), line: `[${when(new Date(n.createdAt))} · Note by ${n.author}] ${clip(n.text, 300)}` });
   }
   for (const m of meetings) {
-    entries.push({ at: new Date(m.scheduledAt), line: `[${when(new Date(m.scheduledAt))} · Meeting] ${m.title} — ${m.status}` });
+    entries.push({ at: new Date(m.scheduledAt), line: `[${when(new Date(m.scheduledAt))} · Meeting] ${m.title} - ${m.status}` });
   }
 
   if (entries.length === 0) return EMPTY;
@@ -157,7 +157,7 @@ ${h.overview}
 ${h.timeline}
 
 How to use this history:
-- You already know this person — never introduce yourself or the company as if it were the first contact.
+- You already know this person - never introduce yourself or the company as if it were the first contact.
 - Refer back naturally to what was said or agreed (e.g. "as we discussed on the call…", "following up on your WhatsApp message…"). Never ask for something they already told us.
 - Keep promises we made (sending details, calling back at a time). Don't repeat an offer they already declined.
 - If they said they're not interested, be brief and respectful.

@@ -2,7 +2,7 @@
   "name": "salescrm",
   "version": "0.1.0",
   "private": true,
-  "description": "SalesCRM — Next.js frontend + Express backend",
+  "description": "SalesCRM - Next.js frontend + Express backend",
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "npm --prefix backend run dev",

@@ -8,7 +8,7 @@ import { IconHeadphones, IconHeadphonesOff, IconLoader2, IconVolume, IconVolumeO
  * agent (channel 1) arrive as mu-law 8kHz frames from /ws/listen. Each channel
  * is scheduled on its own timeline; agent audio arrives faster than real time,
  * so it queues just like Plivo's playback buffer, and "clear" drops it when the
- * lead interrupts — you hear what the lead hears.
+ * lead interrupts - you hear what the lead hears.
  */
 
 const JITTER_SEC = 0.12;
@@ -157,7 +157,7 @@ export default function LiveListenButton({ callId, live }: Props) {
         disabled={state === "connecting"}
         className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11.5px] font-semibold transition-all"
         style={{
-          background: state === "listening" ? "rgba(255,107,107,0.14)" : "rgba(108,99,255,0.16)",
+          background: state === "listening" ? "rgba(255,107,107,0.14)" : "rgba(47,155,74,0.12)",
           color: state === "listening" ? "#ff6b6b" : "#8b84ff",
           cursor: state === "connecting" ? "wait" : "pointer",
         }}

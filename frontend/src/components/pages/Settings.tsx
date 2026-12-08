@@ -309,7 +309,7 @@ export default function Settings() {
       const provider = data.provider as string;
       const msgId = (data.uuid || data.sid || data.msgId) as string | undefined;
 
-      // MSG91 has no delivery status API — mark sent immediately
+      // MSG91 has no delivery status API - mark sent immediately
       if (provider === "MSG91" || !msgId) {
         setTestSmsResult({ ok: true, msg: `via ${provider}` });
         return;
@@ -332,14 +332,14 @@ export default function Settings() {
             return;
           }
           if (state === "undelivered" || state === "rejected" || state === "failed") {
-            setTestSmsResult({ ok: false, msg: `Delivery failed (${state}) — check your Plivo/Twilio number registration and DLT setup.` });
+            setTestSmsResult({ ok: false, msg: `Delivery failed (${state}) - check your Plivo/Twilio number registration and DLT setup.` });
             return;
           }
           if (TERMINAL.has(state)) break;
         } catch { /* ignore poll error, keep retrying */ }
       }
 
-      // Timed out — message was accepted but delivery not confirmed
+      // Timed out - message was accepted but delivery not confirmed
       setTestSmsResult({ ok: false, msg: "Sent to carrier but delivery not confirmed after 60 s. Check your provider dashboard for status." });
     } catch (err: unknown) {
       setTestSmsResult({ ok: false, msg: err instanceof Error ? err.message : "Network error" });
@@ -497,7 +497,7 @@ export default function Settings() {
   const isChannelsActive = customerTab === "channels";
 
   return (
-    <div className="flex h-full" style={{ background: "var(--color-bg)" }}>
+    <div className="flex h-full" style={{ background: "var(--color-bg2)" }}>
       {/* Left nav */}
       <div className="flex flex-col gap-1 p-3 shrink-0 overflow-y-auto" style={{ width: 220, borderRight: "1px solid var(--color-bg4)", background: "var(--color-bg2)", paddingTop: 20 }}>
         <p className="text-[10.5px] font-semibold uppercase tracking-widest px-2 mb-1" style={{ color: "var(--color-text3)" }}>Setup</p>

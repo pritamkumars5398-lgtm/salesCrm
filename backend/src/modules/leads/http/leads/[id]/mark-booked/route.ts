@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
@@ -60,7 +60,7 @@ export async function POST(
       leadName: lead.fullName || `${lead.firstName} ${lead.lastName}`,
       channel: "system",
       event: "Meeting Booked",
-      detail: `${meeting.title} — ${scheduledAt.toLocaleString()}`,
+      detail: `${meeting.title} - ${scheduledAt.toLocaleString()}`,
     });
   } catch {
     // non-critical

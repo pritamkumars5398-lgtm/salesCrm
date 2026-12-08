@@ -42,7 +42,7 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
 
   if (job.action === "start_outreach") {
     const campaign = await createCampaign(agentId, "cron");
-    if (!campaign) return { ok: true, detail: "No eligible leads to contact — every lead with contact info was already contacted, or AI is off for them." };
+    if (!campaign) return { ok: true, detail: "No eligible leads to contact - every lead with contact info was already contacted, or AI is off for them." };
 
     const { remaining, campaign: fresh } = await processCampaignSlice(String(campaign._id), {
       baseUrl,
@@ -82,18 +82,18 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
   }
 
   if (job.action === "pause_agent") {
-    // Only flip the status — outreach crons already no-op while the agent is
+    // Only flip the status - outreach crons already no-op while the agent is
     // inactive, and disabling them here would also kill the resume_agent cron.
     await Agent.findByIdAndUpdate(agentId, { status: "inactive" });
     return { ok: true, detail: "Agent paused" };
   }
 
   if (job.action === "resume_agent") {
-    // Resuming goes live just like Publish, so it must pass the same checks —
+    // Resuming goes live just like Publish, so it must pass the same checks -
     // settings may have broken while the agent was paused.
     const preflight = await preflightCheck(agentId);
     if (!preflight.ok) {
-      return { ok: false, detail: `Not resumed — fix first: ${preflight.issues.join(" ")}` };
+      return { ok: false, detail: `Not resumed - fix first: ${preflight.issues.join(" ")}` };
     }
     await Agent.findByIdAndUpdate(agentId, { status: "active" });
     return { ok: true, detail: "Agent resumed" };
@@ -107,7 +107,7 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
  * schedule a fresh nextRunAt (a stale one would fire immediately).
  * Schedules the user switched off themselves stay off. Schedules disabled
  * before `pausedByUnpublish` existed were turned off by the old Unpublish,
- * which re-enabled everything on Publish — so those come back too.
+ * which re-enabled everything on Publish - so those come back too.
  * Returns how many schedules are armed.
  */
 export async function armSchedules(agentId: string): Promise<number> {

@@ -1,8 +1,8 @@
 /**
  * calls feature module.
  *
- * application/ — use cases & domain services for this area
- * http/        — Express/Web handlers (ported App Router routes under here)
+ * application/ - use cases & domain services for this area
+ * http/        - Express/Web handlers (ported App Router routes under here)
  *
  *
  * Application services: call-prompt, call.service, elevenlabs.service, gemini-voice.service, saved-calls.service

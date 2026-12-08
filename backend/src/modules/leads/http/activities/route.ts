@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Activity } from "@/infrastructure/db/models/Activity";
@@ -7,7 +7,7 @@ import { authorizeWorkspace } from "@/shared/auth/access-next";
 const MAX_PAGE_SIZE = 200;
 const DEFAULT_PAGE_SIZE = 25;
 
-/** GET /api/activities — returns `{ activities, total, page, limit, totalPages }`. */
+/** GET /api/activities - returns `{ activities, total, page, limit, totalPages }`. */
 export async function GET(req: Request) {
   await connectDB();
   const { searchParams } = new URL(req.url);

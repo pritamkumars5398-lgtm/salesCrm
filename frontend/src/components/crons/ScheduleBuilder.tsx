@@ -79,7 +79,7 @@ export function describeCron(expr: string): string {
 
 const FREQ_OPTIONS: { value: Frequency; label: string }[] = [
   { value: "daily", label: "Every day" },
-  { value: "weekdays", label: "Weekdays (Mon–Fri)" },
+  { value: "weekdays", label: "Weekdays (Mon-Fri)" },
   { value: "weekly", label: "Specific days" },
   { value: "monthly", label: "Monthly" },
   { value: "custom", label: "Custom (cron)" },

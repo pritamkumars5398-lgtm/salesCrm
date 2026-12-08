@@ -22,9 +22,9 @@ interface Props {
 }
 
 const PERMISSIONS: { key: keyof CheckResult["permissions"]; label: string; why: string }[] = [
-  { key: "convai_write", label: "ElevenAgents — Write", why: "required to start calls" },
-  { key: "convai_read", label: "ElevenAgents — Read", why: "required to find and check your agent (Write includes it)" },
-  { key: "voices_read", label: "Voices — Read", why: "only for the voice preview (also give Text to Speech: Access)" },
+  { key: "convai_write", label: "ElevenAgents - Write", why: "required to start calls" },
+  { key: "convai_read", label: "ElevenAgents - Read", why: "required to find and check your agent (Write includes it)" },
+  { key: "voices_read", label: "Voices - Read", why: "only for the voice preview (also give Text to Speech: Access)" },
 ];
 
 function Row({ ok, children }: { ok: boolean | null; children: React.ReactNode }) {
@@ -115,14 +115,14 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
             {/* Permissions */}
             {result.keyValid && PERMISSIONS.map((p) => (
               <Row key={p.key} ok={result.permissions[p.key]}>
-                {p.label} <span style={{ color: "var(--color-text3)" }}>— {p.why}</span>
+                {p.label} <span style={{ color: "var(--color-text3)" }}>- {p.why}</span>
               </Row>
             ))}
             {missing.length > 0 && (
               <div className="rounded-lg px-3 py-2.5 text-[11.5px] leading-[1.55]" style={{ background: "rgba(255,107,107,0.08)", color: "var(--color-text2)" }}>
                 <b>Fix the key in ElevenLabs:</b> go to <b>Developers → API Keys</b>, edit this key (or create a new one) and
                 set {missing.map((p) => <b key={p.key}>{p.label}</b>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ", ", el] : [el]), [])}
-                {" "}— or switch off <b>“Restrict key”</b>. Paste the key into <b>Voice API Key</b> above and press <b>Check again</b>.
+                {" "}- or switch off <b>“Restrict key”</b>. Paste the key into <b>Voice API Key</b> above and press <b>Check again</b>.
               </div>
             )}
 
@@ -164,7 +164,7 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
                   onClick={() => run("create")}
                   disabled={!!busy}
                   className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1.5 rounded-md text-white"
-                  style={{ background: "linear-gradient(135deg,#8b5cf6,#6c63ff)", cursor: busy ? "wait" : "pointer" }}
+                  style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)", cursor: busy ? "wait" : "pointer" }}
                 >
                   {busy === "create" ? <IconLoader2 size={13} className="animate-spin" /> : <IconSparkles size={13} />}
                   Create a phone-ready agent for me
@@ -184,7 +184,7 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
                       onClick={() => run("fix", result.agent!.id)}
                       disabled={!!busy}
                       className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1.5 rounded-md text-white"
-                      style={{ background: "linear-gradient(135deg,#22c97a,#10b981)", cursor: busy ? "wait" : "pointer" }}
+                      style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)", cursor: busy ? "wait" : "pointer" }}
                     >
                       {busy === "fix" ? <IconLoader2 size={13} className="animate-spin" /> : <IconTool size={13} />}
                       Fix agent settings

@@ -69,7 +69,7 @@ function outsideCallWindow(cfg: VoiceConfig): string | null {
   if (start === null || end === null || start === end) return null;
   const h = hourIn(CALL_TIMEZONE);
   const allowed = start < end ? h >= start && h < end : h >= start || h < end;
-  return allowed ? null : `Outside calling hours (${start}:00–${end}:00 ${CALL_TIMEZONE}). Change them in Settings → Voice Calls.`;
+  return allowed ? null : `Outside calling hours (${start}:00-${end}:00 ${CALL_TIMEZONE}). Change them in Settings → Voice Calls.`;
 }
 
 /** Release calls whose callbacks never arrived so they stop blocking new calls. */
@@ -93,7 +93,7 @@ function voiceConfigError(cfg: VoiceConfig): string | null {
     }
   } else {
     if (!cfg.elevenLabsAgentId || !cfg.elevenLabsApiKey) {
-      return "ElevenLabs Agent ID / API key are not configured (Settings → Voice Calls) — the call would connect to silence.";
+      return "ElevenLabs Agent ID / API key are not configured (Settings → Voice Calls) - the call would connect to silence.";
     }
   }
   return null;
@@ -109,7 +109,7 @@ export async function placeAiCall(opts: {
   toNumber?: string;
   isTest?: boolean;
   req?: Request;
-  /** outreach counts the attempt itself (markSent) — avoid counting it twice */
+  /** outreach counts the attempt itself (markSent) - avoid counting it twice */
   countAttempt?: boolean;
 }): Promise<PlaceCallResult> {
   const { agentId, lead, isTest = false, countAttempt = true } = opts;
@@ -144,7 +144,7 @@ export async function placeAiCall(opts: {
 
   if (lead) await expireStaleCalls({ leadId: lead._id }, cfg.maxDurationMin);
   await expireStaleCalls({ agentId, to }, cfg.maxDurationMin);
-  // Duplicate leads often share a number — never ring the same phone twice at once.
+  // Duplicate leads often share a number - never ring the same phone twice at once.
   if (await Call.exists({ agentId, to, active: true })) {
     return { ok: false, status: 409, error: `+${to} is already on a call (possibly a duplicate lead with the same number).` };
   }
@@ -218,7 +218,7 @@ export async function placeAiCall(opts: {
     await Lead.updateOne({ _id: lead._id }, {
       $set: set,
       ...(countAttempt ? { $inc: { outreachAttempts: 1 } } : {}),
-      $push: { history: { field: "call", from: "—", to: `AI call placed to +${to}`, by: "AI Voice Agent", at: new Date() } },
+      $push: { history: { field: "call", from: "-", to: `AI call placed to +${to}`, by: "AI Voice Agent", at: new Date() } },
     });
     await Activity.create({
       agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "call",
@@ -258,7 +258,7 @@ export async function waitForCallSlot(agentId: string): Promise<string | null> {
     await expireStaleCalls({ agentId }, cfg.maxDurationMin);
     const live = await Call.countDocuments({ agentId, active: true, isTest: { $ne: true } });
     if (live < cfg.maxConcurrentCalls) return null;
-    if (Date.now() > deadline) return `Call queue timed out — ${live} call(s) still live.`;
+    if (Date.now() > deadline) return `Call queue timed out - ${live} call(s) still live.`;
     await new Promise((r) => setTimeout(r, SLOT_POLL_MS));
   }
 }
@@ -280,7 +280,7 @@ export async function endCallByUser(callId: string): Promise<{ ok: boolean; stat
     : call.requestUuid
       ? await cancelPlivoRequest(cfg.plivoAuthId, cfg.plivoAuthToken, call.requestUuid)
       : false;
-  if (!ok) return { ok: false, status: 502, error: "Plivo didn't accept the hangup — try again." };
+  if (!ok) return { ok: false, status: 502, error: "Plivo didn't accept the hangup - try again." };
 
   // Never dispatched to Plivo (no UUIDs) or already gone there: close it locally.
   if (!call.callUuid && !call.requestUuid) {
@@ -294,7 +294,7 @@ export async function endCallByUser(callId: string): Promise<{ ok: boolean; stat
 const withScheme = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
 /**
- * Send the lead our details on WhatsApp because of a call — requested mid-call
+ * Send the lead our details on WhatsApp because of a call - requested mid-call
  * by the voice agent's send_whatsapp_details tool, or after the call when the
  * transcript shows they asked for it. Sends at most once per call.
  */
@@ -343,7 +343,7 @@ export async function sendCallWhatsAppDetails(
       history: history?.hasHistory ? history.timeline : undefined,
     });
   } catch {
-    body = `Hi ${leadName}, thank you for your time on the call today. As discussed, here are our details — happy to help you take your business online.`;
+    body = `Hi ${leadName}, thank you for your time on the call today. As discussed, here are our details - happy to help you take your business online.`;
   }
   // Links/contacts are added verbatim, never written by the AI.
   const details = [
@@ -352,7 +352,7 @@ export async function sendCallWhatsAppDetails(
     s.docLink && withScheme(s.docLink) !== withScheme(s.businessWebsite || "") && `📄 Details: ${withScheme(s.docLink)}`,
     s.businessPhone && `📞 Call us: ${s.businessPhone}`,
   ].filter(Boolean);
-  const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n– ${senderName}`;
+  const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n- ${senderName}`;
 
   try {
     await sendWhatsAppMessage(waCfg, target, message);
@@ -361,7 +361,7 @@ export async function sendCallWhatsAppDetails(
     const raw = err instanceof Error ? err.message : String(err);
     const outsideWindow = /131047|re-?engagement|24 ?hour|outside the allowed window/i.test(raw);
     return fail(outsideWindow
-      ? "Meta only allows free-form WhatsApp messages within 24h of the lead messaging you — an approved template is needed for this lead."
+      ? "Meta only allows free-form WhatsApp messages within 24h of the lead messaging you - an approved template is needed for this lead."
       : `WhatsApp send failed: ${raw.slice(0, 200)}`);
   }
 
@@ -387,7 +387,7 @@ export async function sendCallWhatsAppDetails(
  * A spoken address only counts once the agent has read it back and the lead
  * confirmed it, so the shape is all we can still check here. Deliberately
  * strict about the obvious dictation slips (spaces, a missing TLD, "at"/"dot"
- * left as words) rather than clever — a wrong address silently goes nowhere.
+ * left as words) rather than clever - a wrong address silently goes nowhere.
  */
 export function parseSpokenEmail(raw: string): { email?: string; error?: string } {
   let v = String(raw || "").trim().toLowerCase();
@@ -408,7 +408,7 @@ export function parseSpokenEmail(raw: string): { email?: string; error?: string 
 }
 
 /**
- * Email the lead our details — the fallback for when WhatsApp can't carry them.
+ * Email the lead our details - the fallback for when WhatsApp can't carry them.
  * `spokenEmail` is an address the lead gave on the call: it is validated, then
  * saved to the lead so the next channel has it too.
  */
@@ -437,7 +437,7 @@ export async function sendCallEmailDetails(
     if (parsed.error) return { ok: false, error: `${parsed.error} Please ask them to say it again.` };
     target = parsed.email;
   }
-  if (!target) return fail("We have no email address for this lead — ask them for one.");
+  if (!target) return fail("We have no email address for this lead - ask them for one.");
 
   const cfg = await getEmailConfig(agentId);
   if (!cfg) return fail("Email isn't configured (Settings → Email).");
@@ -471,8 +471,8 @@ export async function sendCallEmailDetails(
     s.docLink && withScheme(s.docLink) !== withScheme(s.businessWebsite || "") && `Details: ${withScheme(s.docLink)}`,
     s.businessPhone && `Call us: ${s.businessPhone}`,
   ].filter(Boolean);
-  const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n– ${senderName}`;
-  const subject = `As discussed on our call — ${senderName}`;
+  const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n- ${senderName}`;
+  const subject = `As discussed on our call - ${senderName}`;
 
   try {
     await sendEmail(cfg, target, subject, message);
@@ -485,7 +485,7 @@ export async function sendCallEmailDetails(
   if (target !== lead.email) {
     await Lead.updateOne({ _id: lead._id }, {
       $set: { email: target },
-      $push: { history: { field: "email", from: lead.email || "—", to: target, by: "AI Voice Agent", at: new Date(), note: "Given by the lead on a call" } },
+      $push: { history: { field: "email", from: lead.email || "-", to: target, by: "AI Voice Agent", at: new Date(), note: "Given by the lead on a call" } },
     });
   }
 
@@ -527,7 +527,7 @@ export async function logManualCall(lead: ILead): Promise<ICall> {
   await Lead.updateOne({ _id: lead._id }, {
     $set: set,
     $inc: { outreachAttempts: 1 },
-    $push: { history: { field: "call", from: "—", to: `Manual call to ${lead.phone}`, by: "User", at: new Date() } },
+    $push: { history: { field: "call", from: "-", to: `Manual call to ${lead.phone}`, by: "User", at: new Date() } },
   });
   await Activity.create({
     agentId: lead.agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "call",
@@ -578,6 +578,12 @@ export async function saveCallRecording(call: ICall, params: Record<string, stri
   }
 }
 
+/** True when the AI/bridge failed after (or before) the PSTN leg — not a successful answered call. */
+export function isInfraCallFailure(error?: string | null): boolean {
+  if (!error) return false;
+  return /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field/i.test(error);
+}
+
 function terminalStatusFromPlivo(params: Record<string, string>, answered: boolean): CallStatus {
   const status = (params.CallStatus || "").toLowerCase();
   const cause = `${params.HangupCauseName || ""} ${params.HangupCause || ""}`;
@@ -594,7 +600,8 @@ function terminalStatusFromPlivo(params: Record<string, string>, answered: boole
 /** Plivo hangup callback: the call is over (answered or not). */
 export async function markCallEnded(call: ICall, params: Record<string, string>) {
   const answered = !!call.answeredAt;
-  const status = terminalStatusFromPlivo(params, answered);
+  // Bridge may have already written an infra error (ElevenLabs down, etc.) — never label those completed.
+  const status = isInfraCallFailure(call.error) ? "failed" : terminalStatusFromPlivo(params, answered);
   const duration = Number(params.Duration);
   const bill = Number(params.BillDuration);
   await Call.updateOne({ _id: call._id }, {
@@ -635,8 +642,9 @@ export async function onBridgeEnded(call: ICall) {
       if (late?.active) {
         const end = late.bridgeEndedAt ?? new Date();
         const durationSec = late.answeredAt ? Math.round((end.getTime() - late.answeredAt.getTime()) / 1000) : 0;
+        const status = isInfraCallFailure(late.error) || !late.answeredAt ? "failed" : "completed";
         await Call.updateOne({ _id: call._id, active: true }, {
-          $set: { status: late.answeredAt ? "completed" : "failed", active: false, endedAt: end, durationSec },
+          $set: { status, active: false, endedAt: end, durationSec },
         });
       }
       await finalizeCall(String(call._id));
@@ -665,12 +673,28 @@ export function formatCallDuration(sec?: number): string {
  * the lead, activity feed and the call conversation thread.
  */
 export async function finalizeCall(callId: string) {
+  // Reclassify answered-but-broken AI sessions before we lock finalizedAt.
+  await Call.updateOne(
+    {
+      _id: callId,
+      status: "completed",
+      error: { $regex: /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field/i },
+    },
+    { $set: { status: "failed" } }
+  );
+
   const call = await Call.findOneAndUpdate(
     { _id: callId, finalizedAt: null, status: { $nin: ACTIVE_CALL_STATUSES } },
     { $set: { finalizedAt: new Date() } },
     { new: true }
   );
   if (!call) return;
+
+  // Bridge may write the error after Plivo already marked the call completed.
+  if (call.status === "completed" && isInfraCallFailure(call.error)) {
+    call.status = "failed";
+    await Call.updateOne({ _id: call._id }, { $set: { status: "failed" } });
+  }
 
   const agentId = String(call.agentId);
   const leadSpoke = call.transcript.some((t) => t.role === "lead" && t.content.trim().length > 0);
@@ -737,14 +761,14 @@ export async function finalizeCall(callId: string) {
     $push: {
       history: {
         field: "call", from: "in_call", to: call.status, by: "AI Voice Agent", at: new Date(),
-        note: (call.status === "completed" ? `${duration}${call.summary ? ` — ${call.summary}` : ""}` : call.hangupCause || "").slice(0, 500),
+        note: (call.status === "completed" ? `${duration}${call.summary ? ` - ${call.summary}` : ""}` : call.hangupCause || "").slice(0, 500),
       },
     },
   });
 
   const content = call.status === "completed"
     ? `📞 AI call · ${duration}${call.sentiment ? ` · ${call.sentiment}` : ""}${call.summary ? `\n${call.summary}` : ""}`
-    : `📞 AI call — ${eventName.toLowerCase()}${call.hangupCause ? ` (${call.hangupCause})` : ""}`;
+    : `📞 AI call - ${eventName.toLowerCase()}${call.hangupCause ? ` (${call.hangupCause})` : ""}`;
   await Conversation.findOneAndUpdate(
     { leadId: lead._id, channel: "call" },
     {
@@ -771,7 +795,7 @@ export function customerCallError(error: string | undefined): string {
   const msg = error || "The call couldn't be placed.";
   if (/plivo|elevenlabs|gemini|vapi|twilio|api key|agent id|settings →|PUBLIC_APP_URL|bridge|npm run|\.env|caller phone|callback/i.test(msg)) {
     console.error("[call] setup problem hidden from the customer:", msg);
-    return "Calls aren't ready right now — your admin needs to check the call setup.";
+    return "Calls aren't ready right now - your admin needs to check the call setup.";
   }
   return msg;
 }

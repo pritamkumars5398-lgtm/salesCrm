@@ -1,5 +1,5 @@
 /**
- * Custom lead fields and smart-group rules — shared by the API (validation,
+ * Custom lead fields and smart-group rules - shared by the API (validation,
  * Mongo filters) and the UI (editors), so both sides agree on what is valid.
  */
 
@@ -153,7 +153,7 @@ export function validateRule(rule: GroupRule, defs: LeadFieldDef[]): string | nu
   if (info.type === "date") {
     if (rule.op === "in_last_days" || rule.op === "older_than_days") {
       const n = Number(value);
-      if (!Number.isInteger(n) || n < 0 || n > 3650) return `${info.label} needs a number of days (0–3650).`;
+      if (!Number.isInteger(n) || n < 0 || n > 3650) return `${info.label} needs a number of days (0-3650).`;
     } else if (isNaN(new Date(String(value)).getTime())) {
       return `${info.label} needs a valid date.`;
     }

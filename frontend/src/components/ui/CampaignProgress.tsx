@@ -59,12 +59,12 @@ export default function CampaignProgress() {
         if ((fresh.status === "completed" || fresh.status === "failed") && doneToastShown.current !== id) {
           doneToastShown.current = id;
           if (fresh.failed > 0) {
-            showToast(`Outreach finished: ${fresh.sent} sent, ${fresh.failed} failed — click the campaign chip for details.`, "error");
+            showToast(`Outreach finished: ${fresh.sent} sent, ${fresh.failed} failed - click the campaign chip for details.`, "error");
           } else {
             showToast(`Outreach finished: all ${fresh.sent} messages sent!`, "success");
           }
         }
-      } catch { /* transient poll error — keep trying */ }
+      } catch { /* transient poll error - keep trying */ }
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [activeCampaign?._id, isActive, setActiveCampaign, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,7 +122,7 @@ export default function CampaignProgress() {
                   ? "#ef4444"
                   : "#22c97a",
           }}
-          title="Outreach campaign status — click for details"
+          title="Outreach campaign status - click for details"
         >
           {isActive && done < activeCampaign.total ? (
             <>

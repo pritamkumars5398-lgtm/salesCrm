@@ -200,11 +200,6 @@ export default function VoiceTest() {
     <div className="p-8 font-sans h-full overflow-y-auto">
       <div className="max-w-6xl mx-auto">
         <PracticeLauncher />
-        <div className="flex items-center gap-3 mb-8">
-          <IconMicrophone size={24} className="text-blue-500" />
-          <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>Real-Time Voice AI</h1>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left Column: Voice Call, Transcript, and Text Input */}
           <div className="flex flex-col gap-6">

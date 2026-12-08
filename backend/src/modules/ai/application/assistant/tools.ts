@@ -23,7 +23,7 @@ import { platformEnv } from "@/modules/settings/application/platform-credentials
 /**
  * Tools the AI assistant panel can use. Each wraps an existing service so the
  * assistant does exactly what the UI would do. Tools marked `confirm` contact
- * leads, spend money or change what runs automatically — the panel shows a
+ * leads, spend money or change what runs automatically - the panel shows a
  * Confirm card before they execute.
  */
 
@@ -38,7 +38,7 @@ const CUSTOMER_VOICE_KEYS = new Set(["callLanguage", "callGreeting", "voiceId"])
 export interface ToolContext {
   agentId: string;
   req: Request;
-  /** owner/admin — members can't change settings, schedules or publishing */
+  /** owner/admin - members can't change settings, schedules or publishing */
   canManage: boolean;
   /** the platform admin (superadmin): the only one who sets up keys, providers, models and channels */
   isPlatformAdmin: boolean;
@@ -54,9 +54,9 @@ export interface AssistantTool {
   summarize?: (args: any, ctx: ToolContext) => Promise<string> | string;
   /** areas of the app whose data this tool can change (UI refreshes them) */
   changes?: string[];
-  /** changes workspace configuration — owner/admin only */
+  /** changes workspace configuration - owner/admin only */
   adminOnly?: boolean;
-  /** technical setup (keys, providers, voice engine) — platform admin only */
+  /** technical setup (keys, providers, voice engine) - platform admin only */
   platformOnly?: boolean;
   run: (args: any, ctx: ToolContext) => Promise<unknown>;
 }
@@ -101,7 +101,7 @@ async function activeSequence(agentId: string) {
 function describeSteps(steps: { channel: string; dayOffset: number; sendTime: string }[]) {
   return [...steps]
     .sort((a, b) => a.dayOffset - b.dayOffset || a.sendTime.localeCompare(b.sendTime))
-    .map((s) => `Day ${s.dayOffset} ${s.sendTime} — ${s.channel === "call" ? "AI voice call" : s.channel}`);
+    .map((s) => `Day ${s.dayOffset} ${s.sendTime} - ${s.channel === "call" ? "AI voice call" : s.channel}`);
 }
 
 async function leadCounts(agentId: string) {
@@ -123,7 +123,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
     description: "Overview of how this CRM agent is set up: published status, which channels (AI, email, WhatsApp, SMS, voice calls, Calendly) are configured and working, the active sequence, schedules and lead counts. Call this first when the user asks what's set up, what's missing, or why something doesn't work.",
     parameters: { type: "object", properties: {} },
     run: async (_args, { agentId, isPlatformAdmin }) => {
-      // Customers see what their Channels page shows: set up or not, on or off — never providers, models or keys.
+      // Customers see what their Channels page shows: set up or not, on or off - never providers, models or keys.
       if (!isPlatformAdmin) {
         const [agent, channels, seq, schedules, counts] = await Promise.all([
           Agent.findById(agentId).lean(),
@@ -233,7 +233,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         // Same rule as the Settings page: keys, providers, models and channel switches belong to the
         // platform admin. Customers may still pick the call language, the opening line and an offered voice.
         if (!isPlatformAdmin && isAdminOnlyKey(key) && !CUSTOMER_VOICE_KEYS.has(key)) {
-          rejected[key] = "set up by the user's admin — tell them their admin will change this";
+          rejected[key] = "set up by the user's admin - tell them their admin will change this";
           continue;
         }
         if (!isPlatformAdmin && key === "voiceId" && !(await isVoiceAllowed(agentId, value))) {
@@ -297,7 +297,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
       let elevenAgentId = cfg.elevenLabsAgentId;
       if (args.action === "create_agent") {
         const agent = await Agent.findById(agentId).lean();
-        const r = await createElevenLabsAgent(cfg.elevenLabsApiKey, `${m.agentName || agent?.name || "CRM"} — phone agent`, cfg.callLanguage);
+        const r = await createElevenLabsAgent(cfg.elevenLabsApiKey, `${m.agentName || agent?.name || "CRM"} - phone agent`, cfg.callLanguage);
         if (!r.ok || !r.agentId) return { error: `ElevenLabs: ${r.error}` };
         elevenAgentId = r.agentId;
         await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true });
@@ -511,7 +511,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
     },
     confirm: true,
     changes: ["agent"],
-    summarize: (a) => (a.status === "active" ? "Publish the agent — schedules start running automated outreach" : "Unpublish the agent — automated outreach stops"),
+    summarize: (a) => (a.status === "active" ? "Publish the agent - schedules start running automated outreach" : "Unpublish the agent - automated outreach stops"),
     run: async (args: { status: "active" | "inactive" }, { agentId }) => {
       if (args.status === "inactive") {
         await unpublishAgent(agentId);
@@ -555,7 +555,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   },
   {
     name: "start_campaign",
-    description: "Start outreach now to new (never-contacted) leads using the active sequence's first step — sends messages and/or places AI calls. Optional limit = how many leads.",
+    description: "Start outreach now to new (never-contacted) leads using the active sequence's first step - sends messages and/or places AI calls. Optional limit = how many leads.",
     parameters: { type: "object", properties: { limit: { type: "integer", minimum: 1 } } },
     confirm: true,
     changes: ["leads", "calls"],
@@ -563,14 +563,14 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
       const [eligible, seq] = await Promise.all([countEligibleLeads(agentId), activeSequence(agentId)]);
       const n = a.limit ? Math.min(a.limit, eligible) : eligible;
       const first = seq?.steps?.length ? describeSteps(seq.steps)[0] : "email / WhatsApp / SMS";
-      return `Start outreach to ${n} new lead${n === 1 ? "" : "s"} — first step: ${first}`;
+      return `Start outreach to ${n} new lead${n === 1 ? "" : "s"} - first step: ${first}`;
     },
     run: async (args: { limit?: number }, { agentId, req }) => {
       const agent = await Agent.findById(agentId).lean();
       const eligible = await countEligibleLeads(agentId);
       if (eligible === 0) return { error: "No new leads left to contact." };
       const campaign = await createCampaign(agentId, "manual", { limit: args.limit });
-      if (!campaign) return { error: "Could not start — no eligible leads." };
+      if (!campaign) return { error: "Could not start - no eligible leads." };
       void processCampaign(String(campaign._id), { senderName: agent?.name, baseUrl: getAppBaseUrl(req), ignoreAgentStatus: true })
         .catch((err) => console.error(`[assistant] campaign ${campaign._id} error:`, err));
       return { started: true, leads: campaign.total, campaignId: String(campaign._id) };
@@ -578,7 +578,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   },
   {
     name: "add_lead",
-    description: "Add a new lead by hand. Needs a name and at least a phone or email. Phone numbers without a country code are treated as Indian (+91). Refuses duplicates (same phone or email already in this workspace) unless allowDuplicate is true — tell the user about the existing lead instead.",
+    description: "Add a new lead by hand. Needs a name and at least a phone or email. Phone numbers without a country code are treated as Indian (+91). Refuses duplicates (same phone or email already in this workspace) unless allowDuplicate is true - tell the user about the existing lead instead.",
     parameters: {
       type: "object",
       properties: {
@@ -627,7 +627,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         jobTitle: args.jobTitle?.trim() || "", location: args.location?.trim() || "", website: args.website?.trim() || "",
         source: "Manual", status: "new", pipelineStage: "new",
         notes: args.note ? [{ text: args.note, author: "AI Assistant", createdAt: new Date() }] : [],
-        history: [{ field: "created", from: "—", to: "lead added", by: "AI Assistant", at: new Date() }],
+        history: [{ field: "created", from: "-", to: "lead added", by: "AI Assistant", at: new Date() }],
       });
       // Single-word names have no surname; the schema requires one, so skip that check only.
       const err = lead.validateSync();
@@ -677,7 +677,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         if (key === "status" && !STAGE[String(raw)]) return { error: `Unknown status "${raw}"` };
         const before = (lead as unknown as Record<string, unknown>)[key];
         if (String(before ?? "") === String(value ?? "")) continue;
-        lead.history.push({ field: key, from: String(before ?? "—"), to: String(value), by: "AI Assistant", at: new Date() });
+        lead.history.push({ field: key, from: String(before ?? "-"), to: String(value), by: "AI Assistant", at: new Date() });
         (lead as unknown as Record<string, unknown>)[key] = value;
         applied[key] = value;
         if (key === "status") lead.pipelineStage = STAGE[String(value)] as typeof lead.pipelineStage;

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -7,7 +7,7 @@ import { CronRun } from "@/infrastructure/db/models/CronRun";
 import { Campaign } from "@/infrastructure/db/models/Campaign";
 import { authorizeRecord } from "@/shared/auth/access-next";
 
-/** GET — this schedule's recent runs, with the progress of any outreach they started. */
+/** GET - this schedule's recent runs, with the progress of any outreach they started. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await connectDB();
   const { id } = await params;

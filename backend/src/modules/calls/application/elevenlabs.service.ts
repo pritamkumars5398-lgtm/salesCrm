@@ -4,7 +4,7 @@
  */
 
 const API = "https://api.elevenlabs.io/v1";
-/** Priya / Surabhi voice — warm Indian tone approved for all production calls. */
+/** Priya / Surabhi voice - warm Indian tone approved for all production calls. */
 const DEFAULT_VOICE_ID = "ch9J8IB6HKlEHQaWQFdk";
 
 export type Permission = "convai_read" | "convai_write" | "voices_read";
@@ -86,23 +86,23 @@ function agentIssues(agent: any, language: string | null, callToolIds: Record<st
   }
   const ov = agent?.platform_settings?.overrides?.conversation_config_override?.agent ?? {};
   if (!ov.prompt?.prompt) {
-    issues.push("The prompt override is off — the CRM's per-lead script is ignored.");
+    issues.push("The prompt override is off - the CRM's per-lead script is ignored.");
   }
   if (!String(cfg.agent?.first_message ?? "").includes(GREETING_VARIABLE)) {
-    issues.push("The agent's first message isn't {{greeting}} — calls open with the agent's fixed greeting instead of the CRM's (press Fix).");
+    issues.push("The agent's first message isn't {{greeting}} - calls open with the agent's fixed greeting instead of the CRM's (press Fix).");
   }
-  if (language && !ov.language) issues.push("Language override is off — the CRM's Call Language is ignored.");
+  if (language && !ov.language) issues.push("Language override is off - the CRM's Call Language is ignored.");
   const tools = cfg.agent?.prompt?.built_in_tools ?? {};
-  if (!tools.end_call) issues.push("The agent can't hang up by itself (end_call tool is off) — calls stay open until the lead hangs up.");
+  if (!tools.end_call) issues.push("The agent can't hang up by itself (end_call tool is off) - calls stay open until the lead hangs up.");
   if (!tools.voicemail_detection) issues.push("Voicemail detection is off.");
-  if (!(cfg.turn?.silence_end_call_timeout > 0)) issues.push("No silence timeout — a silent line is never ended.");
+  if (!(cfg.turn?.silence_end_call_timeout > 0)) issues.push("No silence timeout - a silent line is never ended.");
   const toolIds: string[] = cfg.agent?.prompt?.tool_ids ?? [];
   const attached = (name: string) => !!callToolIds[name] && toolIds.includes(callToolIds[name]);
   if (!attached(WHATSAPP_TOOL_NAME)) {
-    issues.push("The agent can't send WhatsApp details during calls (send_whatsapp_details tool not attached) — they'll go out after the call instead.");
+    issues.push("The agent can't send WhatsApp details during calls (send_whatsapp_details tool not attached) - they'll go out after the call instead.");
   }
   if (!attached(EMAIL_TOOL_NAME)) {
-    issues.push("The agent can't fall back to email during calls (send_email_details tool not attached) — press Fix to attach it.");
+    issues.push("The agent can't fall back to email during calls (send_email_details tool not attached) - press Fix to attach it.");
   }
   return issues;
 }
@@ -221,7 +221,7 @@ export async function checkElevenLabs(apiKey: string, agentId: string, callLangu
 
 /**
  * Voice settings that make a phone agent sound like a person: speed 0.9, a calm pace (ElevenLabs allows
- * 0.7–1.2), lower stability for natural variation, and a quicker hand-over when the caller stops.
+ * 0.7-1.2), lower stability for natural variation, and a quicker hand-over when the caller stops.
  */
 export const NATURAL_SPEECH = {
   tts: { speed: 0.9, stability: 0.35, similarity_boost: 0.8 },
@@ -293,6 +293,9 @@ function phoneAgentConfig(callLanguage: string) {
       overrides: {
         conversation_config_override: {
           agent: { first_message: true, language: true, prompt: { prompt: true } },
+          // Allowed so Fix/Create agents can accept a per-call voice if we ever send one.
+          // Live/practice calls still set voice on the agent itself (safer for older agents).
+          tts: { voice_id: true },
         },
       },
     },
@@ -412,14 +415,14 @@ export interface VoiceOption {
 export const RECOMMENDED_LLMS = ["gemini-3.5-flash", "gpt-5.4-mini", "claude-haiku-5-5", "gpt-4o-mini"];
 /** Multilingual, low-latency voice models usable by conversational agents. */
 export const TTS_MODELS = [
-  { id: "eleven_flash_v2_5", label: "Flash v2.5 — fastest replies" },
-  { id: "eleven_turbo_v2_5", label: "Turbo v2.5 — a bit richer, still fast" },
+  { id: "eleven_flash_v2_5", label: "Flash v2.5 - fastest replies" },
+  { id: "eleven_turbo_v2_5", label: "Turbo v2.5 - a bit richer, still fast" },
 ];
 
 function elFail(r: ElevenResult, what: string): never {
   const e = errorInfo(r);
   const hint = e.status === "missing_permissions" || /permission/i.test(e.message)
-    ? " — give the key that permission in ElevenLabs → Developers → API Keys."
+    ? " - give the key that permission in ElevenLabs → Developers → API Keys."
     : "";
   throw new Error(`${what}: ${e.message}${hint}`);
 }

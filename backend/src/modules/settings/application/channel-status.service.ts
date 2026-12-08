@@ -5,7 +5,7 @@ import { SMS_COMING_SOON } from "@/shared/lib/constants/coming-soon";
 
 /**
  * What a customer sees about each channel: set up or not, on or off, working or not.
- * Never a provider name, model, account, host or key — the platform admin sets
+ * Never a provider name, model, account, host or key - the platform admin sets
  * those up per workspace and they stay on the server.
  */
 export type ChannelState = "active" | "off" | "not_set_up" | "needs_attention" | "coming_soon";
@@ -42,9 +42,9 @@ function fromHealth(h: IntegrationStatus | undefined): "ok" | "bad" | "missing" 
 const MESSAGES: Record<ChannelState, string> = {
   active: "Configured · Active",
   off: "Configured · Turned off by your admin",
-  not_set_up: "Not set up yet — your admin will set this up",
-  needs_attention: "Set up, but not working right now — your admin has been asked to check it",
-  coming_soon: "Coming soon — this channel isn't available yet.",
+  not_set_up: "Not set up yet - your admin will set this up",
+  needs_attention: "Set up, but not working right now - your admin has been asked to check it",
+  coming_soon: "Coming soon - this channel isn't available yet.",
 };
 
 function status(
@@ -98,7 +98,7 @@ export async function getChannelStatus(agentId: string, opts: { fresh?: boolean 
     status({ key: "whatsapp", title: "WhatsApp", purpose: "Sends and receives WhatsApp messages with your leads.", details: [], test: "whatsapp" }, fromHealth(h("whatsapp")), on("whatsappEnabled")),
     status({ key: "email", title: "Email", purpose: "Sends outreach and reply emails.", details: emailFrom ? [{ label: "Sends from", value: emailFrom }] : [], test: "email" }, fromHealth(email), on("emailEnabled")),
     SMS_COMING_SOON
-      ? { key: "sms", title: "SMS", purpose: "Text messages to your leads — coming soon.", details: [], state: "coming_soon", message: MESSAGES.coming_soon }
+      ? { key: "sms", title: "SMS", purpose: "Text messages to your leads - coming soon.", details: [], state: "coming_soon", message: MESSAGES.coming_soon }
       : status({ key: "sms", title: "SMS", purpose: "Sends text messages to your leads.", details: smsFrom ? [{ label: "Sends from", value: smsFrom }] : [], test: "sms" }, fromHealth(sms), on("smsEnabled")),
     status(
       { key: "calendly", title: "Meeting booking", purpose: "Leads book a meeting with you; booked leads are marked automatically.", details: m.calendlyLink ? [{ label: "Booking link", value: m.calendlyLink }] : [], test: m.calendlyLink ? "link" : undefined },

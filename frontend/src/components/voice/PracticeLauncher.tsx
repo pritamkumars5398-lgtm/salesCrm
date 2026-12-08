@@ -26,7 +26,7 @@ export default function PracticeLauncher() {
         <div className="flex-1">
           <h3 className="text-[15px] font-bold text-text">Practice a call with your AI agent</h3>
           <p className="text-[12.5px] leading-relaxed text-text3">
-            Play the lead and talk (or type) to the real agent — same greeting, pitch, knowledge base and lead history as a
+            Play the lead and talk (or type) to the real agent - same greeting, pitch, knowledge base and lead history as a
             real call from <b>{activeAgent?.name}</b>. Nobody is dialed.
           </p>
         </div>
@@ -34,9 +34,9 @@ export default function PracticeLauncher() {
       <div className="mt-4 flex flex-wrap gap-2">
         <select className="form-input min-w-[240px] flex-1" value={leadId} onChange={(e) => setLeadId(e.target.value)}>
           <option value="">No specific lead (generic first call)</option>
-          {leads.map((l) => <option key={l._id} value={l._id}>{l.fullName}{l.company && l.company !== l.fullName ? ` — ${l.company}` : ""}</option>)}
+          {leads.map((l) => <option key={l._id} value={l._id}>{l.fullName}{l.company && l.company !== l.fullName ? ` - ${l.company}` : ""}</option>)}
         </select>
-        <button onClick={() => setOpen(true)} disabled={!activeAgent} className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#10b981,#059669)" }}>
+        <button onClick={() => setOpen(true)} disabled={!activeAgent} className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}>
           Start practice call
         </button>
       </div>

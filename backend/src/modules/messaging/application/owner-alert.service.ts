@@ -51,7 +51,7 @@ export async function interestAlertRecipients(agentId: string): Promise<string[]
   return fallback ? [fallback] : [];
 }
 
-/** Never throws — an alert failing must not break a reply or a call. */
+/** Never throws - an alert failing must not break a reply or a call. */
 export async function notifyOwnerOfInterest(a: InterestAlert): Promise<void> {
   try {
     const leadId = new Types.ObjectId(String(a.lead._id));
@@ -75,7 +75,7 @@ export async function notifyOwnerOfInterest(a: InterestAlert): Promise<void> {
     const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
 
     const lines = [
-      `Good news — ${name}${a.lead.company ? ` (${a.lead.company})` : ""} looks interested, on ${CHANNEL_NAME[a.channel]}.`,
+      `Good news - ${name}${a.lead.company ? ` (${a.lead.company})` : ""} looks interested, on ${CHANNEL_NAME[a.channel]}.`,
       "",
       `Why: ${a.reason}`,
       a.said ? `\nWhat they said:\n"${a.said.slice(0, 600)}"` : "",
@@ -86,15 +86,15 @@ export async function notifyOwnerOfInterest(a: InterestAlert): Promise<void> {
       "Reach out soon while they're warm.",
       appUrl ? `\nOpen your leads: ${appUrl}/leads/${a.agentId}` : "",
       "",
-      `— Your AI sales assistant for ${business}`,
+      `- Your AI sales assistant for ${business}`,
     ].filter((l, i, arr) => !(l === "" && arr[i - 1] === ""));
 
-    const subject = `🔥 ${name} is interested — ${business}`;
+    const subject = `🔥 ${name} is interested - ${business}`;
     for (const addr of to) await sendEmail(cfg, addr, subject, lines.join("\n"));
 
     await Activity.create({
       agentId: a.agentId, leadId, leadName: name, channel: a.channel === "call" ? "call" : a.channel,
-      event: ALERT_EVENT, detail: `Emailed ${to.join(", ")} — ${a.reason}`.slice(0, 2000),
+      event: ALERT_EVENT, detail: `Emailed ${to.join(", ")} - ${a.reason}`.slice(0, 2000),
     });
   } catch (err) {
     console.error("[Owner alert] failed:", err instanceof Error ? err.message : err);

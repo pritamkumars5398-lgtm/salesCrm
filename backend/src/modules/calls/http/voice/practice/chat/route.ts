@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const systemPrompt = `${prompt || "You are a professional, polite AI sales representative speaking with a lead on the phone."}
 
 ## How to reply in this phone call:
-- Keep every reply to 1–2 short, natural conversational sentences.
+- Keep every reply to 1-2 short, natural conversational sentences.
 - Speak in the language the lead uses (Hindi, Hinglish, or English).
 - Do NOT use markdown, emojis, bullet points, asterisks, or quotes. Output ONLY plain spoken dialogue.
 - Be polite, listen, answer their question directly, and guide towards a short meeting or callback.`;

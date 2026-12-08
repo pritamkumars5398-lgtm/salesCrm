@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { KnowledgeItem } from "@/infrastructure/db/models/KnowledgeItem";
@@ -8,7 +8,7 @@ import { MAX_KNOWLEDGE_CHARS, MAX_KNOWLEDGE_ITEMS } from "@/modules/knowledge/ap
 const TEXT_FILE = /\.(txt|md|markdown|csv)$/i;
 const MAX_FILE_BYTES = 200 * 1024;
 
-/** GET ?agentId — knowledge-base documents (content included; they're small). */
+/** GET ?agentId - knowledge-base documents (content included; they're small). */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
 
 /**
  * POST JSON { agentId, title, content } or multipart { agentId, file } (.txt/.md/.csv).
- * PDFs and Word files aren't parsed — paste their text instead.
+ * PDFs and Word files aren't parsed - paste their text instead.
  */
 export async function POST(req: Request) {
   await connectDB();
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   if (!title) return NextResponse.json({ error: "Give the document a title." }, { status: 400 });
   if (!content) return NextResponse.json({ error: "The document is empty." }, { status: 400 });
   if (content.length > MAX_KNOWLEDGE_CHARS) {
-    return NextResponse.json({ error: `Keep each document under ${MAX_KNOWLEDGE_CHARS.toLocaleString()} characters — split it into a few documents.` }, { status: 400 });
+    return NextResponse.json({ error: `Keep each document under ${MAX_KNOWLEDGE_CHARS.toLocaleString()} characters - split it into a few documents.` }, { status: 400 });
   }
   if ((await KnowledgeItem.countDocuments({ agentId: access.agentId })) >= MAX_KNOWLEDGE_ITEMS) {
     return NextResponse.json({ error: `A workspace can have at most ${MAX_KNOWLEDGE_ITEMS} documents.` }, { status: 400 });

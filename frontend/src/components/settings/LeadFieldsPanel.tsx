@@ -125,7 +125,7 @@ export default function LeadFieldsPanel({ readOnly }: Props) {
         <div>
           <h3 className={sectionTitle}>Lead fields</h3>
           <p className={hint}>
-            The things that matter for this business — e.g. Rooms, Budget, Current software. Turn on
+            The things that matter for this business - e.g. Rooms, Budget, Current software. Turn on
             <IconSparkles size={12} className="mx-1 inline" />AI fill and the AI sets the value from what the lead says on calls and in replies (every change is logged on the lead).
           </p>
         </div>
@@ -164,7 +164,7 @@ export default function LeadFieldsPanel({ readOnly }: Props) {
               </select>
             </div>
             {(type === "select" || type === "multiselect") && (
-              <input className="form-input" placeholder="Options, separated by commas — e.g. Hot, Warm, Cold" value={options} onChange={(e) => setOptions(e.target.value)} />
+              <input className="form-input" placeholder="Options, separated by commas - e.g. Hot, Warm, Cold" value={options} onChange={(e) => setOptions(e.target.value)} />
             )}
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-[12px] text-text2">

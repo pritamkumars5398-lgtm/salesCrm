@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import fs from "fs";
 import path from "path";
 import { authorizeUser } from "@/shared/auth/access-next";
 
 const MAX_BYTES = 10 * 1024 * 1024;
-/** Media we can attach to WhatsApp/email. Never .html/.svg/.js — they'd be served from our own origin. */
+/** Media we can attach to WhatsApp/email. Never .html/.svg/.js - they'd be served from our own origin. */
 const ALLOWED_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".mp3", ".ogg", ".m4a", ".mp4", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt"]);
 
 export async function POST(req: Request) {

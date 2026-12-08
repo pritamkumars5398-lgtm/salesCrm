@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 /**
  * POST /api/crons/[id]/run
  * Manually trigger a cron job immediately (Run Now).

@@ -84,12 +84,12 @@ export default function PracticeChatModal({ leadId, leadName, channel, onClose }
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="flex h-[min(720px,90vh)] w-[min(620px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
+    <div data-open="overlay" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div data-open="panel" onClick={(e) => e.stopPropagation()} className="flex h-[min(720px,90vh)] w-[min(620px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
         <div className="flex items-start gap-3 border-b border-bg4 px-5 py-4">
           <meta.Icon size={20} style={{ color: meta.color, marginTop: 2 }} />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-text">Practice {meta.label} — {leadName}</p>
+            <p className="text-[15px] font-bold text-text">Practice {meta.label} - {leadName}</p>
             <p className="text-[12px] leading-relaxed text-text3">
               You play the lead; the AI of <b>{activeAgent?.name}</b> answers exactly as it would for real (same playbook, knowledge
               and this lead&apos;s history). Nothing is sent or saved.

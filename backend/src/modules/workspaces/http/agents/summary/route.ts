@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 /**
  * GET /api/agents/summary
  * Returns status counts (new, in_outreach, total) for every workspace the signed-in user can open.

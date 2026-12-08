@@ -38,7 +38,7 @@ function sessionSet(key: string) {
   try { sessionStorage.setItem(key, "1"); } catch { /* private mode */ }
 }
 
-/** First day of next month, e.g. "1 Dec" — when monthly limits reset. */
+/** First day of next month, e.g. "1 Dec" - when monthly limits reset. */
 function resetDay(month: string) {
   const [y, m] = month.split("-").map(Number);
   return new Date(y, m, 1).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -46,7 +46,7 @@ function resetDay(month: string) {
 
 /**
  * App-wide usage warnings: a slim banner when a monthly limit is 80% used, and a
- * popup (once per session) when it's used up — with top-up packs and an upgrade link.
+ * popup (once per session) when it's used up - with top-up packs and an upgrade link.
  */
 export default function UsageAlerts() {
   const { activeAgent, currentPage } = useAppStore();
@@ -144,8 +144,8 @@ export default function UsageAlerts() {
   );
 
   const modal = popup && createPortal(
-    <div onClick={() => setPopup(null)} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-2xl border border-bg4 bg-bg2 p-5 flex flex-col gap-4 shadow-2xl">
+    <div data-open="overlay" onClick={() => setPopup(null)} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div data-open="panel" onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-2xl border border-bg4 bg-bg2 p-5 flex flex-col gap-4 shadow-2xl">
         <div className="flex items-start gap-3">
           {(() => { const { Icon, color } = FEATURE_ICON[popup.field]; return (
             <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${color}1f`, color }}><Icon size={20} /></span>
@@ -156,7 +156,7 @@ export default function UsageAlerts() {
             </h3>
             <p className="text-[12.5px] text-text3 m-0 mt-1">
               {popup.used} of {popup.limit} used on the {data.plan.name} plan this month.{" "}
-              {popup.level === "out" ? `They stop until ${resetDay(data.month)} — top up to keep going now, or move to a bigger plan.` : "Top up now so nothing stops."}
+              {popup.level === "out" ? `They stop until ${resetDay(data.month)} - top up to keep going now, or move to a bigger plan.` : "Top up now so nothing stops."}
             </p>
           </div>
           <button type="button" aria-label="Close" onClick={() => setPopup(null)} className="p-1 bg-transparent border-none cursor-pointer text-text3"><IconX size={16} /></button>
@@ -165,7 +165,7 @@ export default function UsageAlerts() {
           <TopUpPacks only={popup.field} credits={data.credits} canBuy={!!data.canBuy} onBought={() => setPopup(null)} />
         )}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => { setPopup(null); goPlans(); }} className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-bold text-white border-none cursor-pointer" style={{ background: "linear-gradient(135deg,#8b5cf6,#6366f1)" }}>
+          <button type="button" onClick={() => { setPopup(null); goPlans(); }} className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-bold text-white border-none cursor-pointer" style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}>
             <IconCrown size={15} /> See bigger plans
           </button>
           <button type="button" onClick={() => setPopup(null)} className="px-4 py-2 rounded-lg text-[13px] font-semibold bg-bg3 border border-bg4 text-text2 cursor-pointer">Not now</button>

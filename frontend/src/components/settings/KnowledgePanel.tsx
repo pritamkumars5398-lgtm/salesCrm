@@ -46,7 +46,7 @@ export default function KnowledgePanel({ readOnly }: Props) {
       if (editingId === "new") await createKnowledge(agentId, title, content);
       else if (editingId) await updateKnowledge(editingId, { title, content });
       setEditingId(null);
-      showToast("Saved — the AI will use this from now on", "success");
+      showToast("Saved - the AI will use this from now on", "success");
       load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not save", "error");
@@ -90,7 +90,7 @@ export default function KnowledgePanel({ readOnly }: Props) {
         <h3 className="text-[14px] font-semibold text-text">Knowledge base</h3>
         <p className="text-[12px] leading-relaxed text-text3">
           Product details, pricing, FAQs and policies for this business. When a lead asks a question, the AI looks up the
-          matching passages here and answers from them — and says the team will confirm when the answer isn&apos;t here,
+          matching passages here and answers from them - and says the team will confirm when the answer isn&apos;t here,
           instead of guessing. Upload .txt/.md/.csv files, or paste text (for PDFs and Word files, copy their text in).
         </p>
       </div>
@@ -119,7 +119,7 @@ export default function KnowledgePanel({ readOnly }: Props) {
           <textarea
             className="form-input"
             rows={10}
-            placeholder={"Q: Does it work with Booking.com?\nA: Yes — rooms and rates sync both ways every 5 minutes.\n\nQ: How long does setup take?\nA: ..."}
+            placeholder={"Q: Does it work with Booking.com?\nA: Yes - rooms and rates sync both ways every 5 minutes.\n\nQ: How long does setup take?\nA: ..."}
             value={content}
             onChange={(e) => setContent(e.target.value)}
           />

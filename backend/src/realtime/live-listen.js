@@ -4,7 +4,7 @@
  *
  * Wire format (server → browser):
  *  - binary: 1 byte channel (0 = lead/callee, 1 = AI agent) + mu-law bytes
- *  - text JSON: { type: "clear" } (agent interrupted — drop queued agent audio),
+ *  - text JSON: { type: "clear" } (agent interrupted - drop queued agent audio),
  *               { type: "ended" } (call over)
  *
  * Tokens are minted by /api/voice/listen (behind the app's auth) and signed with

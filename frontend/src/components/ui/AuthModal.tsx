@@ -29,7 +29,7 @@ const fieldRadius = 14;
 const fieldInput: React.CSSProperties = {
   width: "100%",
   borderRadius: fieldRadius,
-  border: "1px solid rgba(18,32,22,0.1)",
+  border: "1px solid rgba(15,23,42,0.1)",
   backgroundColor: "#ffffff",
   background: "#ffffff",
   padding: "14px 16px",
@@ -38,7 +38,7 @@ const fieldInput: React.CSSProperties = {
   WebkitTextFillColor: INK,
   caretColor: INK,
   outline: "none",
-  boxShadow: "0 4px 14px rgba(18,32,22,0.04)",
+  boxShadow: "0 4px 14px rgba(15,23,42,0.04)",
   fontFamily: "var(--font-sans)",
   boxSizing: "border-box",
   colorScheme: "light",
@@ -197,6 +197,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
 
   return (
     <div
+      data-open="overlay"
       style={{
         position: "fixed",
         inset: 0,
@@ -211,14 +212,15 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
       }}
     >
       <div
-        className="animate-slide-up salesos-auth-shell"
+        data-open="panel"
+        className="salesos-auth-shell"
         style={{
           width: "100%",
           maxWidth: 1080,
           minHeight: "min(640px, calc(100vh - 48px))",
           background: "#fff",
           borderRadius: 36,
-          boxShadow: "0 24px 60px rgba(18,32,22,0.12)",
+          boxShadow: "0 24px 60px rgba(15,23,42,0.12)",
           display: "grid",
           gridTemplateColumns: "minmax(0, 1fr)",
           overflow: "hidden",
@@ -274,7 +276,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
           }
         `}</style>
 
-        {/* LEFT — form */}
+        {/* LEFT - form */}
         <div
           style={{
             background: "linear-gradient(180deg, #fbfaf6 0%, #f7f1df 100%)",
@@ -293,14 +295,14 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
                 alignItems: "center",
                 gap: 6,
                 background: "#fff",
-                border: "1px solid rgba(18,32,22,0.08)",
+                border: "1px solid rgba(15,23,42,0.08)",
                 borderRadius: 12,
                 padding: "8px 14px",
                 fontSize: 13,
                 fontWeight: 600,
                 color: INK,
                 cursor: loading ? "not-allowed" : "pointer",
-                boxShadow: "0 2px 8px rgba(18,32,22,0.04)",
+                boxShadow: "0 2px 8px rgba(15,23,42,0.04)",
               }}
             >
               <IconArrowLeft size={15} />
@@ -312,7 +314,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
                 alignItems: "center",
                 padding: "6px 12px",
                 borderRadius: 12,
-                border: "1px solid rgba(18,32,22,0.1)",
+                border: "1px solid rgba(15,23,42,0.1)",
                 background: "#fff",
               }}
             >
@@ -528,7 +530,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
                         style={{
                           flex: 1,
                           borderRadius: 14,
-                          border: "1px solid rgba(18,32,22,0.12)",
+                          border: "1px solid rgba(15,23,42,0.12)",
                           background: "#fff",
                           color: INK,
                           padding: "14px 18px",
@@ -622,7 +624,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
           </div>
         </div>
 
-        {/* RIGHT — visual panel */}
+        {/* RIGHT - visual panel */}
         <div
           className="salesos-auth-visual"
           style={{
@@ -787,7 +789,7 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
                     height: 30,
                     borderRadius: "50%",
                     background: i === 0 ? "rgba(31,122,58,0.12)" : "#fff",
-                    border: "1px solid rgba(18,32,22,0.1)",
+                    border: "1px solid rgba(15,23,42,0.1)",
                     display: "grid",
                     placeItems: "center",
                     marginLeft: i === 0 ? 0 : -8,

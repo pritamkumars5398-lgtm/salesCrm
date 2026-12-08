@@ -41,6 +41,8 @@ export interface OutreachOptions {
   /** allow sending while the agent is in Draft (manual "Run" from Leads page) */
   ignoreAgentStatus?: boolean;
   baseUrl?: string;
+  /** Prefer / force a single channel (e.g. bulk send from WhatsApp or Email inbox). */
+  channel?: OutreachChannel;
 }
 
 /** Minimum gap before the same lead can be contacted again by automation. */
@@ -59,7 +61,7 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
     } catch (err) {
       lastErr = err;
       const msg = err instanceof Error ? err.message : String(err);
-      // Permanent errors: bad credentials/config — retrying won't help.
+      // Permanent errors: bad credentials/config - retrying won't help.
       if (/auth|credential|not configured|invalid|unauthorized|forbidden/i.test(msg)) throw err;
       if (attempt < SEND_RETRIES - 1) {
         await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt] ?? 3000));
@@ -86,7 +88,7 @@ function leadInfo(lead: ILead, senderName?: string) {
 
 /** Everything the outreach writers need about a lead: facts, custom fields, group guidance, history. */
 async function outreachInfo(lead: ILead, agentId: string, senderName?: string) {
-  // Extra context only sharpens the message — never let it block a claimed send.
+  // Extra context only sharpens the message - never let it block a claimed send.
   const [extra, history] = await Promise.all([
     leadAiContext(agentId, lead).catch(() => ({ facts: "", groupGuidance: "" })),
     getLeadHistory(lead._id, { maxChars: 3000 }).catch(() => null),
@@ -99,10 +101,10 @@ async function outreachInfo(lead: ILead, agentId: string, senderName?: string) {
   };
 }
 
-/** Write (don't send) the first outreach message for a channel — exactly what a real send would use. */
+/** Write (don't send) the first outreach message for a channel - exactly what a real send would use. */
 export async function draftOutreachMessage(lead: ILead, channel: "email" | "whatsapp" | "sms"): Promise<{ subject?: string; body: string }> {
   const agentId = String(lead.agentId);
-  // Real runs sign with the workspace name (campaign senderName) — do the same here.
+  // Real runs sign with the workspace name (campaign senderName) - do the same here.
   const agent = await Agent.findById(agentId).select("name").lean();
   const info = await outreachInfo(lead, agentId, agent?.name);
   if (channel === "email") {
@@ -179,7 +181,7 @@ function buildResponseButtonsHtml(baseUrl: string, leadId: string): string {
 /**
  * Which channels to use for the first touch:
  * - If the lead is attached to a sequence (its own, or the agent's), use exactly
- *   the channels of the earliest step(s) — steps sharing the same
+ *   the channels of the earliest step(s) - steps sharing the same
  *   dayOffset+sendTime fire together. Never substitute a different channel: a
  *   call-only sequence must not send WhatsApp. If the lead lacks the contact
  *   detail a step needs, the result says so.
@@ -192,7 +194,7 @@ async function channelsForLead(lead: ILead): Promise<{ channels: OutreachChannel
   const usable = (c: OutreachChannel) =>
     c === "email" ? canEmail : c === "whatsapp" ? canWhatsApp : canPhone;
 
-  // Lead's own sequence, else the agent's active one — the most recently updated,
+  // Lead's own sequence, else the agent's active one - the most recently updated,
   // which is the one the Sequence page shows and edits.
   const seq = lead.sequenceId
     ? await Sequence.findById(lead.sequenceId).lean()
@@ -224,7 +226,7 @@ async function channelsForLead(lead: ILead): Promise<{ channels: OutreachChannel
 
 /**
  * Send one AI outreach message to a lead. Channel choice is sequence-aware
- * (see channelsForLead) — a sequence with email + WhatsApp at the same time
+ * (see channelsForLead) - a sequence with email + WhatsApp at the same time
  * sends on both channels.
  *
  * Guarantees:
@@ -246,7 +248,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
 
   // Recently-contacted guard (automation only; manual sends pass force=true).
   if (!opts.force && lead.lastContactedAt && Date.now() - lead.lastContactedAt.getTime() < RECONTACT_COOLDOWN_MS) {
-    return { sent: false, skipped: true, channel: null, error: "Contacted within the last 24h — skipped." };
+    return { sent: false, skipped: true, channel: null, error: "Contacted within the last 24h - skipped." };
   }
 
   // Atomic claim: refuse if another worker is currently sending this lead.
@@ -267,7 +269,23 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
   }
 
   const info = await outreachInfo(lead, agentId, opts.senderName);
-  const { channels, error: channelError } = await channelsForLead(lead);
+  let { channels, error: channelError } = await channelsForLead(lead);
+
+  // Inbox bulk send: stick to the channel the user is looking at (WhatsApp / Email / SMS).
+  if (opts.channel && opts.channel !== "call") {
+    const want = opts.channel;
+    const hasContact =
+      want === "email" ? !!lead.email :
+      want === "whatsapp" || want === "sms" ? !!(lead.phone || (lead as any).whatsappLid) :
+      false;
+    if (!hasContact) {
+      const need = want === "email" ? "email address" : "phone number";
+      await markFailed(leadId, `Lead has no ${need} for ${want}.`);
+      return { sent: false, skipped: false, channel: want, error: `Lead has no ${need} for ${want}.` };
+    }
+    channels = [want];
+    channelError = undefined;
+  }
 
   if (channels.length === 0) {
     const error = channelError ?? "Lead has no email or phone number.";
@@ -284,7 +302,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
       if (channel === "email") {
         const cfg = await getEmailConfig(agentId);
         if (!cfg) {
-          channelResults.push({ channel, sent: false, error: "Email not configured — add SMTP/API settings in Settings." });
+          channelResults.push({ channel, sent: false, error: "Email not configured - add SMTP/API settings in Settings." });
           continue;
         }
 
@@ -310,7 +328,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
       } else if (channel === "whatsapp") {
         const waCfg = await getWhatsAppConfig(agentId);
         if (!waCfg) {
-          channelResults.push({ channel, sent: false, error: "WhatsApp not configured — add API key and Session ID in Settings." });
+          channelResults.push({ channel, sent: false, error: "WhatsApp not configured - add API key and Session ID in Settings." });
           continue;
         }
 
@@ -328,7 +346,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
           await logOutreach(lead, agentId, "whatsapp", false, message, error);
         }
       } else if (channel === "call") {
-        // Respect "Max Simultaneous Calls" — a campaign dials in batches, not all at once.
+        // Respect "Max Simultaneous Calls" - a campaign dials in batches, not all at once.
         // A manual single-lead start (force) dials right away.
         const slotError = opts.force ? null : await waitForCallSlot(agentId);
         if (slotError) {
@@ -373,7 +391,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
   if (anySent) {
     await markSent(leadId);
     if (errorSummary) {
-      // partial success — record which channel failed without blocking the lead
+      // partial success - record which channel failed without blocking the lead
       await Lead.findByIdAndUpdate(leadId, { lastOutreachError: `Partial: ${errorSummary}`.slice(0, 500) });
     }
   } else {

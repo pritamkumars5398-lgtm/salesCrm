@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
@@ -152,7 +152,7 @@ export async function POST(req: Request) {
     let chat = "";
     let pushName = "";
     let sender = "";
-    // Provider message id — used to drop webhook retries so a message is never stored/answered twice.
+    // Provider message id - used to drop webhook retries so a message is never stored/answered twice.
     let providerMessageId = "";
 
     const isMeta = payload.object === "whatsapp_business_account";

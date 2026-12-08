@@ -18,7 +18,7 @@ interface Props {
   onRemove: () => void;
 }
 
-/** 8 AM … 8 PM, every half hour — friendlier than a raw time box. */
+/** 8 AM … 8 PM, every half hour - friendlier than a raw time box. */
 const TIMES = Array.from({ length: 25 }, (_, i) => {
   const mins = 8 * 60 + i * 30;
   const h = Math.floor(mins / 60), m = mins % 60;
@@ -109,11 +109,11 @@ export default function SequenceStepCard({ step, isLast, prevDay, notReady, canR
         )}
         {isComingSoonChannel(step.channel) ? (
           <p className="text-[12px] m-0 flex items-center gap-1.5" style={{ color: "#8b5cf6" }}>
-            <IconAlertTriangle size={13} /> SMS is coming soon — this step is skipped for now. Pick another channel above.
+            <IconAlertTriangle size={13} /> SMS is coming soon - this step is skipped for now. Pick another channel above.
           </p>
         ) : notReady && (
           <p className="text-[12px] m-0 flex items-center gap-1.5" style={{ color: "#f59e0b" }}>
-            <IconAlertTriangle size={13} /> {ch.label} isn&rsquo;t set up for you yet — this step will be skipped until your admin sets it up.
+            <IconAlertTriangle size={13} /> {ch.label} isn&rsquo;t set up for you yet - this step will be skipped until your admin sets it up.
           </p>
         )}
       </div>

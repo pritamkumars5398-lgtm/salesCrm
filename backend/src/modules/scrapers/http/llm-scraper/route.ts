@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       target.total ? `return about ${Math.min(target.total, 50)} leads` : "",
     ].filter(Boolean);
     const prompt = extra.length
-      ? `${m.llmPrompt || `Find real businesses that could buy from us${places ? ` in ${places}` : ""}.`}\n\nFor this search — ${extra.join("; ")}.`
+      ? `${m.llmPrompt || `Find real businesses that could buy from us${places ? ` in ${places}` : ""}.`}\n\nFor this search - ${extra.join("; ")}.`
       : m.llmPrompt;
 
     if (!apiKey) {

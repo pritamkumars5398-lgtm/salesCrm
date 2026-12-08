@@ -161,7 +161,7 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
                   if (!isFree) {
                     const ok = await askConfirm({
                       title: `Use "${v.name}" anyway?`,
-                      message: "This voice needs a paid ElevenLabs plan — on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie — or use Google Gemini.",
+                      message: "This voice needs a paid ElevenLabs plan - on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie - or use Google Gemini.",
                       confirmLabel: "Use this voice",
                     });
                     if (!ok) return;

@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * Talk (or type) to the real AI agent exactly as a phone call to this lead
- * would go — same greeting, pitch and lead history — without dialing anyone.
+ * would go - same greeting, pitch and lead history - without dialing anyone.
  */
 export default function PracticeCallModal({ leadId, leadName, onClose }: Props) {
   const activeAgent = useAppStore((s) => s.activeAgent);
@@ -48,8 +48,8 @@ export default function PracticeCallModal({ leadId, leadName, onClose }: Props) 
   }, [call.status]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={close}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[90vh] w-[min(620px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
+    <div data-open="overlay" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onClick={close}>
+      <div data-open="panel" onClick={(e) => e.stopPropagation()} className="flex max-h-[90vh] w-[min(620px,100%)] flex-col overflow-hidden rounded-2xl border border-bg4 bg-bg2 shadow-xl">
         {/* Hidden ringtone audio element */}
         <audio
           ref={ringtoneRef}
@@ -63,7 +63,7 @@ export default function PracticeCallModal({ leadId, leadName, onClose }: Props) 
         <div className="flex items-start gap-3 border-b border-bg4 px-5 py-4 bg-bg1">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <h2 className="text-[15px] font-bold text-text">Practice call — {leadName}</h2>
+              <h2 className="text-[15px] font-bold text-text">Practice call - {leadName}</h2>
               {call.voiceName && (
                 <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold bg-bg3 text-text2 border border-bg4">
                   Voice: <span className="text-text font-extrabold">{call.voiceName}</span>
@@ -101,7 +101,7 @@ export default function PracticeCallModal({ leadId, leadName, onClose }: Props) 
                   </button>
                 ))}
               </div>
-              <button onClick={() => call.start(mode)} className="rounded-lg px-4 py-2.5 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#10b981,#059669)" }}>
+              <button onClick={() => call.start(mode)} className="rounded-lg px-4 py-2.5 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}>
                 Start practice call
               </button>
             </div>
@@ -170,7 +170,7 @@ export default function PracticeCallModal({ leadId, leadName, onClose }: Props) 
                 </button>
               </>
             ) : (
-              <button onClick={() => call.start(mode)} className="ml-auto rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#10b981,#059669)" }}>
+              <button onClick={() => call.start(mode)} className="ml-auto rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}>
                 Practice again
               </button>
             )}

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { eventEmitter } from "@/shared/events/event-bus";
 import { authorizeLead } from "@/shared/auth/access-next";
 import { syncLeadEmails } from "@/modules/messaging/application/email-sync.service";
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
       eventEmitter.on("typing", onTyping);
       push({ type: "connected" });
 
-      // Call IMAP sync in-process — no self-HTTP fetch (that can hang under
+      // Call IMAP sync in-process - no self-HTTP fetch (that can hang under
       // an open SSE connection on the custom Node server).
       const runSync = async () => {
         if (closed || syncInFlight || !leadId) return;

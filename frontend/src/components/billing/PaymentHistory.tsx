@@ -17,7 +17,7 @@ export interface PaymentRow {
   createdAt: string;
 }
 
-const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-");
 
 export default function PaymentHistory({ payments }: { payments: PaymentRow[] }) {
   if (payments.length === 0) return null;
@@ -42,11 +42,11 @@ export default function PaymentHistory({ payments }: { payments: PaymentRow[] })
                 <td className="px-4 py-2.5">
                   {p.kind === "topup"
                     ? `Top-up · +${(p.topUpUnits ?? 0).toLocaleString("en-IN")} ${p.topUpField ? FEATURE_LABEL[p.topUpField].unit : ""}`
-                    : p.planId ? PLANS[p.planId]?.name ?? p.planId : "—"}
+                    : p.planId ? PLANS[p.planId]?.name ?? p.planId : "-"}
                 </td>
                 <td className="px-4 py-2.5">₹{p.amount.toLocaleString("en-IN")}</td>
                 <td className="px-4 py-2.5">
-                  {p.kind === "topup" ? (p.status === "paid" ? "Never expires" : "—") : p.status === "paid" ? `${fmt(p.periodStart)} → ${fmt(p.periodEnd)}` : "—"}
+                  {p.kind === "topup" ? (p.status === "paid" ? "Never expires" : "-") : p.status === "paid" ? `${fmt(p.periodStart)} → ${fmt(p.periodEnd)}` : "-"}
                   {p.creditedDays > 0 && <span className="ml-1 text-text3">(+{p.creditedDays} days carried over)</span>}
                 </td>
                 <td className="px-4 py-2.5">

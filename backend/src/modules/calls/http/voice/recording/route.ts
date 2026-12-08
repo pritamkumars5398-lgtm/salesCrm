@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -6,7 +6,7 @@ import { Call } from "@/infrastructure/db/models/Call";
 import { authorizeRecord } from "@/shared/auth/access-next";
 
 /**
- * GET ?callId — the call's recording, served from our own domain so the browser
+ * GET ?callId - the call's recording, served from our own domain so the browser
  * can read the sound (live waveform). The provider's media server doesn't allow that
  * cross-site. Only the URL stored on the call is fetched, and only over https.
  * Supports Range requests so seeking works.

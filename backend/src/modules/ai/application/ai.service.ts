@@ -72,7 +72,7 @@ function groupGuidanceBlock(lead: OutreachLeadInfo): string {
 function historyBlock(lead: OutreachLeadInfo): string {
   if (!lead.history) return "";
   return `\n${lead.history}
-IMPORTANT: we've already been in touch with this lead. Write a natural follow-up that continues from the last interaction — NOT a cold introduction. Where the opener rules below talk about introducing ourselves or how we found them, ignore them.
+IMPORTANT: we've already been in touch with this lead. Write a natural follow-up that continues from the last interaction - NOT a cold introduction. Where the opener rules below talk about introducing ourselves or how we found them, ignore them.
 `;
 }
 
@@ -139,9 +139,9 @@ export async function generateOutreachEmail(
   const sourcePhrase = sourcePhraseFor(lead.source);
   const facts = leadFactsBlock(lead, sourcePhrase);
 
-  const prompt = `You are writing a 1:1 cold outreach email from one real person to another. It must read like it was written by hand specifically for THIS business — never like a template blasted to many people.
+  const prompt = `You are writing a 1:1 cold outreach email from one real person to another. It must read like it was written by hand specifically for THIS business - never like a template blasted to many people.
 
-WHO WE ARE (use this to say what we help with — do not dump it verbatim):
+WHO WE ARE (use this to say what we help with - do not dump it verbatim):
 ${businessBrief(playbook)}
 Sender name: ${lead.senderName || "our team"}
 
@@ -153,7 +153,7 @@ PERSONALIZATION (most important):
 - Connect what we offer to what a business like theirs would actually care about.
 - Only use facts provided above. Never invent details, numbers, or compliments.
 
-HARD BANS (these make it look mass-sent — never use them):
+HARD BANS (these make it look mass-sent - never use them):
 - "I hope this email finds you well", "hope you're doing well", "I hope you are doing great"
 - "We came across your business", "I stumbled upon", "I wanted to reach out"
 - Generic praise like "impressive", "amazing work", "love what you do"
@@ -225,8 +225,8 @@ RULES FOR HUMAN-LIKE WRITING:
 - Then one soft CTA towards our goal (${playbook.callGoal || "a quick chat"}).
 - NEVER use: "hope you're doing well", "hope this message finds you".
 - Emojis only if natural (at most one).
-- End with a sign-off: "– ${lead.senderName || "our team"}"
-- Return ONLY the message text — no JSON, no quotes, no preamble.`;
+- End with a sign-off: "- ${lead.senderName || "our team"}"
+- Return ONLY the message text - no JSON, no quotes, no preamble.`;
 
   // Increased temperature slightly to 0.85 to encourage more varied and creative text structures
   return callGroq(agentId, prompt, { temperature: 0.85, maxTokens: 220 });
@@ -274,8 +274,8 @@ Judge ONLY from what the LEAD actually said. Do not infer interest the lead did 
   - "callback_requested" if the lead asked to be called later
   - "wrong_number" if the lead says they are not the person/business
   - "no_decision" if the lead barely spoke or nothing was decided
-- sentiment: the lead's overall tone — "positive", "neutral" or "negative"
-- summary: 1–2 plain sentences a salesperson can read at a glance (what was discussed, what's next). Always write the summary in English, even if the call was in Hindi or Hinglish.
+- sentiment: the lead's overall tone - "positive", "neutral" or "negative"
+- summary: 1-2 plain sentences a salesperson can read at a glance (what was discussed, what's next). Always write the summary in English, even if the call was in Hindi or Hinglish.
 - whatsapp_follow_up: true if the lead asked for details/information on WhatsApp, OR the agent said details would be sent on WhatsApp, OR a meeting/callback was agreed; otherwise false
 - follow_up_topic: if whatsapp_follow_up is true, a short English phrase of what the message should cover (their need and any agreed day/time), else ""
 ${fillHelp ? `- fields: ${fillHelp}\n` : ""}
@@ -300,7 +300,7 @@ Return ONLY valid JSON: {"summary":"...","sentiment":"...","outcome":"...","what
 
 /**
  * Short WhatsApp message to send a lead after (or during) a call. Links and
- * contact details are appended by the caller — this only writes the message.
+ * contact details are appended by the caller - this only writes the message.
  */
 export async function generateCallFollowUpWhatsApp(
   agentId: string,
@@ -314,12 +314,12 @@ export async function generateCallFollowUpWhatsApp(
 
 What it should cover: ${input.topic || "a thank-you and our details, as discussed on the call"}
 ${input.history ? `\nEarlier contact with them (don't repeat what they already know):\n${input.history}\n` : ""}
-We are ${playbook.brandName}. What we offer (pick only what fits the topic): ${[playbook.offerSummary, playbook.businessServices].filter(Boolean).join(" — ").replace(/\s*\n\s*/g, ", ").slice(0, 700)}
+We are ${playbook.brandName}. What we offer (pick only what fits the topic): ${[playbook.offerSummary, playbook.businessServices].filter(Boolean).join(" - ").replace(/\s*\n\s*/g, ", ").slice(0, 700)}
 
 Rules:
 - Write in ${lang}.
-- Start by referring to the call ("as discussed on the call" or similar), then 1–2 sentences on how we can help them specifically. If a day/time was agreed, confirm it.
-- No links, phone numbers or email addresses — they are added below the message automatically.
+- Start by referring to the call ("as discussed on the call" or similar), then 1-2 sentences on how we can help them specifically. If a day/time was agreed, confirm it.
+- No links, phone numbers or email addresses - they are added below the message automatically.
 - At most one emoji. No hashtags, no markdown, no sign-off line.
 - Return ONLY the message text.`;
   return (await callGroq(agentId, prompt, { temperature: 0.6, maxTokens: 220 })).trim().replace(/^"|"$/g, "");
@@ -348,7 +348,7 @@ CONVERSATION SO FAR (most recent last):
 ${input.history.slice(-6000)}
 
 Instructions:
-1. Write a brief, friendly follow-up email. Not pushy, not repetitive — 2-3 sentences, add one new angle instead of repeating the last message.
+1. Write a brief, friendly follow-up email. Not pushy, not repetitive - 2-3 sentences, add one new angle instead of repeating the last message.
 2. Move towards our goal: ${playbook.callGoal || "a short call with our team"}.${playbook.docLink ? ` If it fits and we haven't shared it yet, include ${playbook.docLink}.` : ""}
 3. Subject: a reply-style subject ("Re: …") or a short friendly one.
 4. Body under 100 words, sign-off "Best,\\n${playbook.brandName}".

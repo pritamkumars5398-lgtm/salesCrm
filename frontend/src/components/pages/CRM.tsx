@@ -51,7 +51,7 @@ export default function CRM() {
         confirmLabel: "Send anyway",
       });
       if (!again) {
-        showToast(`${lead.fullName} was already outreached ${when} — skipped.`, "error");
+        showToast(`${lead.fullName} was already outreached ${when} - skipped.`, "error");
         return;
       }
     }
@@ -71,7 +71,7 @@ export default function CRM() {
         });
         showToast(
           data.channel === "whatsapp"
-            ? `WhatsApp message sent to ${lead.fullName} (no email — used WhatsApp)`
+            ? `WhatsApp message sent to ${lead.fullName} (no email - used WhatsApp)`
             : `Email sent to ${lead.fullName}`,
           "success"
         );
@@ -195,7 +195,7 @@ export default function CRM() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg)" }}>
+      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg2)" }}>
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin" />
           <div className="text-[13px] font-semibold tracking-wide text-text3">Loading pipeline...</div>
@@ -393,14 +393,9 @@ export default function CRM() {
   return (
     <div className="p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold tracking-tight">
-            CRM Pipeline{" "}
-            <span className="text-[13px] font-normal" style={{ color: "var(--color-text3)" }}>
-              Track leads through sales stages
-            </span>
-          </h1>
-        </div>
+        <p className="m-0 text-[13px]" style={{ color: "var(--color-text3)" }}>
+          Track leads through sales stages
+        </p>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 8, background: "var(--color-bg2)", border: "1px solid var(--color-bg4)", width: 180, boxShadow: "var(--shadow-xs)" }}>
             <IconSearch size={13} style={{ color: "var(--color-text4)", flexShrink: 0 }} />

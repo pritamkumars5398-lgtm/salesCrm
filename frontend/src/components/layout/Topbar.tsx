@@ -88,7 +88,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
       crmFetch(`/api/crons?agentId=${activeAgent._id}`).then((r) => (r.ok ? r.json() : null)).then((jobs) => { if (jobs) setCronJobs(jobs); }).catch(() => {});
       setStatusMenuOpen(false);
       if (res.schedules && res.schedules > 0) {
-        showToast(`Agent published — ${res.schedules} schedule${res.schedules !== 1 ? "s" : ""} armed. Outreach runs at the scheduled times.`, "success");
+        showToast(`Agent published - ${res.schedules} schedule${res.schedules !== 1 ? "s" : ""} armed. Outreach runs at the scheduled times.`, "success");
       } else {
         showToast("Agent published successfully!", "success");
       }
@@ -131,7 +131,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
 
   return (
     <header
-      className="sticky top-0 z-20 flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-bg4 bg-bg2/95 px-3 backdrop-blur-md sm:px-5"
+      className="sticky top-0 z-20 flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-transparent bg-bg px-5"
     >
       {/* ── Left: Hamburger + Title ── */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
@@ -189,7 +189,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
 
       {/* ── Right: Actions ── */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {/* Campaign progress widget — too wide for phones */}
+        {/* Campaign progress widget - too wide for phones */}
         <div className="hidden md:flex">
           <CampaignProgress />
         </div>
@@ -205,7 +205,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
                 gap: 4,
                 padding: "3px 8px",
                 borderRadius: "var(--radius-full)",
-                border: `1px solid ${isPublished ? "rgba(16,185,129,0.25)" : "rgba(148,163,184,0.3)"}`,
+                border: "none",
                 background: isPublished ? "var(--color-green-bg)" : "var(--color-bg3)",
                 color: isPublished ? "var(--color-green)" : "var(--color-text3)",
                 fontSize: 10.5,
@@ -262,7 +262,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
                   width: "min(272px, calc(100vw - 24px))",
                   borderRadius: "var(--radius-xl)",
                   background: "var(--color-bg2)",
-                  border: "1px solid var(--color-bg4)",
+                  border: "none",
                   boxShadow: "var(--shadow-xl)",
                   padding: 8,
                   zIndex: 50,
@@ -277,9 +277,9 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
                   <p style={{ fontSize: 12.5, color: "var(--color-text2)", margin: 0, lineHeight: 1.5 }}>
                     {isPublished
                       ? (cronJobs.some((c) => c.enabled)
-                        ? "Published — your schedules run automatically and the AI replies to leads by itself."
-                        : "Published — the AI replies to leads by itself. No schedule is on, so it won't contact new leads on its own; add one in Schedules.")
-                      : "Draft — nothing runs automatically (no schedules, no AI auto-replies). Manual actions still work."}
+                        ? "Published - your schedules run automatically and the AI replies to leads by itself."
+                        : "Published - the AI replies to leads by itself. No schedule is on, so it won't contact new leads on its own; add one in Schedules.")
+                      : "Draft - nothing runs automatically (no schedules, no AI auto-replies). Manual actions still work."}
                   </p>
                 </div>
 
@@ -291,7 +291,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
                       padding: "10px 12px",
                       borderRadius: "var(--radius-lg)",
                       background: "var(--color-red-bg)",
-                      border: "1px solid rgba(239,68,68,0.2)",
+                      border: "none",
                     }}
                   >
                     <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-red)", margin: "0 0 5px", display: "flex", alignItems: "center", gap: 5 }}>
@@ -367,7 +367,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
                   <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-text4)", flexShrink: 0 }} />
                   <div style={{ flex: 1 }}>
                     <p style={{ fontSize: 12.5, fontWeight: 600, color: "var(--color-text)", margin: "0 0 1px" }}>Unpublish (Draft)</p>
-                    <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>Nothing runs by itself — you work manually</p>
+                    <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>Nothing runs by itself - you work manually</p>
                   </div>
                   {!isPublished && <span style={{ fontSize: 10, fontWeight: 700, color: "var(--color-text4)" }}>Draft</span>}
                 </button>
@@ -385,7 +385,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             style={{
               display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px",
               borderRadius: "var(--radius-full)", background: "rgba(245,158,11,0.12)",
-              border: "1px solid rgba(245,158,11,0.35)", color: "#f59e0b",
+              border: "none", color: "#f59e0b",
               fontSize: 11, fontWeight: 500, cursor: "pointer",
             }}
           >
@@ -395,18 +395,18 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
         )}
         <button
           onClick={() => setAssistantOpen(!assistantOpen)}
-          title="AI assistant — set up and run anything by chat (⌘J / Ctrl+J)"
+          title="AI assistant - set up and run anything by chat (⌘J / Ctrl+J)"
           style={{
             display: "inline-flex",
             alignItems: "center",
             gap: 4,
             padding: "3px 9px",
             borderRadius: "var(--radius-full)",
-            background: assistantOpen ? "rgba(139,92,246,0.22)" : "linear-gradient(135deg, rgba(139,92,246,0.16), rgba(108,99,255,0.16))",
-            border: "1px solid rgba(139,92,246,0.35)",
-            color: "#a78bfa",
+            background: assistantOpen ? "rgba(245,213,71,0.55)" : "rgba(245,213,71,0.28)",
+            border: "none",
+            color: "#122016",
             fontSize: 11,
-            fontWeight: 500,
+            fontWeight: 600,
             cursor: "pointer",
             transition: "all var(--transition-fast)",
           }}
@@ -424,8 +424,8 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             gap: 4,
             padding: "3px 9px",
             borderRadius: "var(--radius-full)",
-            background: "var(--color-bg2)",
-            border: "1px solid var(--color-bg4)",
+            background: "var(--color-bg3)",
+            border: "none",
             color: "var(--color-text2)",
             fontSize: 11,
             fontWeight: 500,
@@ -434,12 +434,10 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             boxShadow: "none",
           }}
           onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = "var(--color-bg3)";
-            (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--color-bg5)";
+            (e.currentTarget as HTMLButtonElement).style.background = "var(--color-bg4)";
           }}
           onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = "var(--color-bg2)";
-            (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--color-bg4)";
+            (e.currentTarget as HTMLButtonElement).style.background = "var(--color-bg3)";
           }}
         >
           <IconPlus size={12} stroke={1.75} />
@@ -483,7 +481,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
         {/* Profile avatar */}
         <button
           onClick={() => router.push(`/profile/${activeAgent?._id || "default"}`)}
-          title={`${userName} — View profile`}
+          title={`${userName} - View profile`}
           aria-label={`Profile: ${userName}`}
           style={{
             width: 24,

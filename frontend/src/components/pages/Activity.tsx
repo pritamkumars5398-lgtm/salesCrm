@@ -52,7 +52,7 @@ export default function Activity() {
   // Only the first load takes over the page; paging keeps the table in place.
   if (loading && activities.length === 0) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg)" }}>
+      <div className="flex h-screen items-center justify-center" style={{ background: "var(--color-bg2)" }}>
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin" />
           <div className="text-[13px] font-semibold tracking-wide text-text3">Loading activities...</div>
@@ -63,14 +63,9 @@ export default function Activity() {
 
   return (
     <div className="p-6">
-      <div className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight">
-          Activity log{" "}
-          <span className="text-[13px] font-normal" style={{ color: "var(--color-text3)" }}>
-            Everything the agent has done
-          </span>
-        </h1>
-      </div>
+      <p className="mb-5 m-0 text-[13px]" style={{ color: "var(--color-text3)" }}>
+        Everything the agent has done
+      </p>
 
       <div className="bg-bg2 backdrop-blur-md border border-bg4 rounded-[20px] mb-4 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-bg4 bg-bg2">

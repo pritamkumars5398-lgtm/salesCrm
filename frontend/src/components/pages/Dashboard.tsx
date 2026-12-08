@@ -23,7 +23,7 @@ const STAT_DEFS = [
     key: "totalLeads" as const,
     sub: (stats: any) => `+${Math.max(0, stats?.recentLeads ?? 0)} this week`,
     icon: IconUsers,
-    color: "var(--color-primary-light)",
+    color: "var(--color-primary)",
     bg: "var(--color-primary-subtle)",
   },
   {
@@ -31,24 +31,24 @@ const STAT_DEFS = [
     key: "inOutreach" as const,
     sub: (stats: any) => `${stats ? Math.round((stats.inOutreach / (stats.totalLeads || 1)) * 100) : 0}% of total`,
     icon: IconMailForward,
-    color: "var(--color-green)",
-    bg: "var(--color-green-bg)",
+    color: "var(--color-primary-light)",
+    bg: "var(--color-primary-subtle)",
   },
   {
     label: "Replied",
     key: "replied" as const,
     sub: (stats: any) => `${stats && stats.inOutreach ? Math.round((stats.replied / (stats.inOutreach || 1)) * 100) : 0}% reply rate`,
     icon: IconTrendingUp,
-    color: "var(--color-blue)",
-    bg: "var(--color-blue-bg)",
+    color: "#b45309",
+    bg: "rgba(245,213,71,0.28)",
   },
   {
     label: "Meetings booked",
     key: "meetingsThisWeek" as const,
     sub: () => "this week",
     icon: IconCalendarCheck,
-    color: "var(--color-amber)",
-    bg: "var(--color-amber-bg)",
+    color: "#176530",
+    bg: "rgba(245,213,71,0.35)",
   },
 ];
 
@@ -85,16 +85,13 @@ export default function Dashboard() {
   const stats = dashboardStats;
 
   return (
-    <div style={{ padding: "28px 28px 40px", minHeight: "100vh", background: "var(--color-bg)" }}>
-      {/* ── Page Header ── */}
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: "var(--color-text)", letterSpacing: "-0.02em", margin: 0 }}>
-          Dashboard
-        </h1>
-        <p style={{ fontSize: 13, color: "var(--color-text3)", margin: "4px 0 0", fontWeight: 400 }}>
+    <div style={{ padding: "24px 28px 36px", minHeight: "100%", background: "var(--color-bg)" }}>
+      {/* Subtitle only - page name already shown in the topbar */}
+      <div style={{ marginBottom: 16 }}>
+        <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: 0, fontWeight: 400 }}>
           Overview of all outreach activity
           {activeAgent && (
-            <span style={{ marginLeft: 8, fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--color-text4)" }}>
+            <span style={{ marginLeft: 6, fontFamily: "var(--font-mono)", fontSize: 11.5, color: "var(--color-text4)" }}>
               · {activeAgent.name}
             </span>
           )}
@@ -106,8 +103,8 @@ export default function Dashboard() {
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-          gap: 16,
-          marginBottom: 24,
+          gap: 12,
+          marginBottom: 16,
         }}
       >
         {loading
@@ -117,34 +114,29 @@ export default function Dashboard() {
                 key={label}
                 className="card animate-slide-up"
                 style={{
-                  padding: 20,
+                  padding: "14px 16px",
                   position: "relative",
                   overflow: "hidden",
                   transition: "transform var(--transition-base), box-shadow var(--transition-base)",
                   animationDelay: `${STAT_DEFS.findIndex(s => s.key === key) * 60}ms`,
                 }}
                 onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)";
-                  (e.currentTarget as HTMLDivElement).style.boxShadow = "var(--shadow-md)";
+                  (e.currentTarget as HTMLDivElement).style.transform = "translateY(-1px)";
                 }}
                 onMouseLeave={(e) => {
                   (e.currentTarget as HTMLDivElement).style.transform = "";
-                  (e.currentTarget as HTMLDivElement).style.boxShadow = "";
                 }}
               >
-                {/* Accent bar top */}
-                <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: `linear-gradient(90deg, ${color}, ${color}88)`, borderRadius: "var(--radius-xl) var(--radius-xl) 0 0" }} />
-
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12 }}>
-                  <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-text3)", margin: 0 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 8 }}>
+                  <p style={{ fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text3)", margin: 0 }}>
                     {label}
                   </p>
-                  <span style={{ width: 32, height: 32, borderRadius: "var(--radius-md)", background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <Icon size={16} style={{ color }} />
+                  <span style={{ width: 28, height: 28, borderRadius: "var(--radius-md)", background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Icon size={14} style={{ color }} />
                   </span>
                 </div>
 
-                <p style={{ fontSize: 36, fontWeight: 800, color: "var(--color-text)", margin: "0 0 4px", letterSpacing: "-0.03em", lineHeight: 1 }}>
+                <p style={{ fontSize: 28, fontWeight: 700, color: "var(--color-text)", margin: "0 0 2px", letterSpacing: "-0.03em", lineHeight: 1 }}>
                   {stats?.[key] ?? 0}
                 </p>
                 <p style={{ fontSize: 12, color: "var(--color-text3)", margin: 0, fontWeight: 500 }}>
@@ -155,7 +147,13 @@ export default function Dashboard() {
       </div>
 
       {/* ── Main Grid ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gap: 12,
+        }}
+      >
 
         {/* Recent leads */}
         <div className="card animate-slide-up" style={{ overflow: "hidden", animationDelay: "80ms" }}>
@@ -164,8 +162,7 @@ export default function Dashboard() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "16px 20px",
-              borderBottom: "1px solid var(--color-bg4)",
+              padding: "16px 20px 10px",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -221,7 +218,7 @@ export default function Dashboard() {
               compact
             />
           ) : (
-            dashboardRecentLeads.map((lead, i) => (
+            dashboardRecentLeads.map((lead) => (
               <div
                 key={lead._id}
                 onClick={() => openDrawer(lead, "whatsapp")}
@@ -229,8 +226,7 @@ export default function Dashboard() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  padding: "12px 20px",
-                  borderBottom: i < dashboardRecentLeads.length - 1 ? "1px solid var(--color-bg4)" : "none",
+                  padding: "10px 20px",
                   cursor: "pointer",
                   transition: "background var(--transition-fast)",
                 }}
@@ -261,8 +257,7 @@ export default function Dashboard() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "16px 20px",
-              borderBottom: "1px solid var(--color-bg4)",
+              padding: "16px 20px 10px",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

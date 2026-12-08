@@ -4,7 +4,7 @@ export type LeadStatus = "new" | "in_outreach" | "replied" | "meeting_booked" | 
 
 export type MemberRole = "owner" | "admin" | "member";
 
-/** A workspace — one business line of an organization. */
+/** A workspace - one business line of an organization. */
 export interface Agent {
   _id: string;
   name: string;

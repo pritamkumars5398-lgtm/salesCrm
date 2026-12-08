@@ -6,29 +6,134 @@
 
 @import "tailwindcss";
 
-/* ── Base Theme (Light Mode Default) ──────────────────────────── */
+/* ── Runtime tokens (swapped for dark). @theme references these so Tailwind
+   utilities and inline var(--color-*) stay in sync when data-theme changes. */
+:root {
+  /* Brand — forest green actions + yellow highlights */
+  --sos-primary:        #1f7a3a;
+  --sos-primary-light:  #2f9b4a;
+  --sos-primary-dark:   #176530;
+  --sos-primary-glow:   rgba(31,122,58,0.14);
+  --sos-primary-subtle: rgba(31,122,58,0.10);
+  --sos-accent:         #f5d547;
+  --sos-accent2:        #e8c83a;
+  --sos-warning:        #b45309;
+  --sos-warning-light:  #f59e0b;
+  --sos-warning-subtle: rgba(180,83,9,0.1);
+
+  /* Surfaces — white cards on a soft neutral canvas (grey only for chrome) */
+  --sos-bg:   #f5f6f5;
+  --sos-bg2:  #ffffff;
+  --sos-bg3:  #eef1ef;
+  --sos-bg4:  #e2e6e3;
+  --sos-bg5:  #cfd5d1;
+
+  --sos-text:  #111827;
+  --sos-text2: #374151;
+  --sos-text3: #6b7280;
+  --sos-text4: #9ca3af;
+
+  --sos-shadow-xs:  0 1px 2px 0 rgba(17,24,39,0.04);
+  --sos-shadow-sm:  0 1px 3px 0 rgba(17,24,39,0.05), 0 1px 2px -1px rgba(17,24,39,0.04);
+  --sos-shadow-md:  0 6px 12px -2px rgba(17,24,39,0.07), 0 2px 6px -2px rgba(17,24,39,0.04);
+  --sos-shadow-lg:  0 14px 28px -6px rgba(17,24,39,0.1), 0 6px 12px -6px rgba(17,24,39,0.06);
+  --sos-shadow-xl:  0 22px 40px -8px rgba(17,24,39,0.12), 0 10px 16px -8px rgba(17,24,39,0.06);
+  --sos-shadow-2xl: 0 28px 56px -12px rgba(17,24,39,0.16);
+  --sos-shadow-primary: 0 4px 16px rgba(31,122,58,0.26);
+  --sos-shadow-primary-lg: 0 10px 28px rgba(31,122,58,0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sos-primary:        #3db85a;
+    --sos-primary-light:  #5ed078;
+    --sos-primary-dark:   #1f7a3a;
+    --sos-primary-glow:   rgba(61,184,90,0.18);
+    --sos-primary-subtle: rgba(61,184,90,0.12);
+    --sos-accent:         #f5d547;
+    --sos-accent2:        #ffe566;
+    --sos-warning:        #f59e0b;
+    --sos-warning-light:  #fbbf24;
+    --sos-warning-subtle: rgba(245,158,11,0.15);
+
+    --sos-bg:   #0b120e;
+    --sos-bg2:  #121a14;
+    --sos-bg3:  #1c271f;
+    --sos-bg4:  rgba(255, 255, 255, 0.08);
+    --sos-bg5:  rgba(255, 255, 255, 0.12);
+
+    --sos-text:  #f2f7f3;
+    --sos-text2: #d5e0d8;
+    --sos-text3: #9aafa0;
+    --sos-text4: #6f8576;
+
+    --sos-shadow-xs:  0 1px 2px 0 rgba(0,0,0,0.4);
+    --sos-shadow-sm:  0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.4);
+    --sos-shadow-md:  0 4px 6px -1px rgba(0,0,0,0.5), 0 2px 4px -2px rgba(0,0,0,0.4);
+    --sos-shadow-lg:  0 10px 15px -3px rgba(0,0,0,0.6), 0 4px 6px -4px rgba(0,0,0,0.5);
+    --sos-shadow-xl:  0 20px 25px -5px rgba(0,0,0,0.7), 0 8px 10px -6px rgba(0,0,0,0.6);
+    --sos-shadow-2xl: 0 25px 50px -12px rgba(0,0,0,0.8);
+    --sos-shadow-primary: 0 4px 14px rgba(61,184,90,0.28);
+    --sos-shadow-primary-lg: 0 8px 24px rgba(61,184,90,0.35);
+  }
+}
+
+html[data-theme="dark"] {
+  --sos-primary:        #3db85a;
+  --sos-primary-light:  #5ed078;
+  --sos-primary-dark:   #1f7a3a;
+  --sos-primary-glow:   rgba(61,184,90,0.18);
+  --sos-primary-subtle: rgba(61,184,90,0.12);
+  --sos-accent:         #f5d547;
+  --sos-accent2:        #ffe566;
+  --sos-warning:        #f59e0b;
+  --sos-warning-light:  #fbbf24;
+  --sos-warning-subtle: rgba(245,158,11,0.15);
+
+  --sos-bg:   #0b120e;
+  --sos-bg2:  #121a14;
+  --sos-bg3:  #1c271f;
+  --sos-bg4:  rgba(255, 255, 255, 0.08);
+  --sos-bg5:  rgba(255, 255, 255, 0.12);
+
+  --sos-text:  #f2f7f3;
+  --sos-text2: #d5e0d8;
+  --sos-text3: #9aafa0;
+  --sos-text4: #6f8576;
+
+  --sos-shadow-xs:  0 1px 2px 0 rgba(0,0,0,0.4);
+  --sos-shadow-sm:  0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.4);
+  --sos-shadow-md:  0 4px 6px -1px rgba(0,0,0,0.5), 0 2px 4px -2px rgba(0,0,0,0.4);
+  --sos-shadow-lg:  0 10px 15px -3px rgba(0,0,0,0.6), 0 4px 6px -4px rgba(0,0,0,0.5);
+  --sos-shadow-xl:  0 20px 25px -5px rgba(0,0,0,0.7), 0 8px 10px -6px rgba(0,0,0,0.6);
+  --sos-shadow-2xl: 0 25px 50px -12px rgba(0,0,0,0.8);
+  --sos-shadow-primary: 0 4px 14px rgba(61,184,90,0.28);
+  --sos-shadow-primary-lg: 0 8px 24px rgba(61,184,90,0.35);
+}
+
+/* ── Base Theme (maps runtime tokens into Tailwind) ───────────── */
 @theme {
   /* Brand — SalesOS forest green + yellow accent */
-  --color-primary:        #1f7a3a;
-  --color-primary-light:  #2f9b4a;
-  --color-primary-dark:   #176530;
-  --color-primary-glow:   rgba(31,122,58,0.16);
-  --color-primary-subtle: rgba(31,122,58,0.09);
-  --color-accent:         #f5d547;
-  --color-accent2:        #e8c83a;
+  --color-primary:        var(--sos-primary);
+  --color-primary-light:  var(--sos-primary-light);
+  --color-primary-dark:   var(--sos-primary-dark);
+  --color-primary-glow:   var(--sos-primary-glow);
+  --color-primary-subtle: var(--sos-primary-subtle);
+  --color-accent:         var(--sos-accent);
+  --color-accent2:        var(--sos-accent2);
 
   /* Surfaces — soft green-tinted canvas */
-  --color-bg:   #f4f7f2;
-  --color-bg2:  #ffffff;
-  --color-bg3:  #e8efe9;
-  --color-bg4:  #d5e0d8;
-  --color-bg5:  #c2d0c6;
+  --color-bg:   var(--sos-bg);
+  --color-bg2:  var(--sos-bg2);
+  --color-bg3:  var(--sos-bg3);
+  --color-bg4:  var(--sos-bg4);
+  --color-bg5:  var(--sos-bg5);
 
   /* Text */
-  --color-text:  #122016;
-  --color-text2: #2a3b30;
-  --color-text3: #5f6f63;
-  --color-text4: #8a9a8e;
+  --color-text:  var(--sos-text);
+  --color-text2: var(--sos-text2);
+  --color-text3: var(--sos-text3);
+  --color-text4: var(--sos-text4);
 
   /* Status */
   --color-green:    #10b981;
@@ -41,11 +146,10 @@
   --color-red-bg:   rgba(239,68,68,0.1);
   --color-purple:   #8b5cf6;
   --color-purple-bg:rgba(139,92,246,0.1);
-  /* Warning — #a1470a/#b45309 chosen over --color-amber for text/button use:
-     white-on-amber (#f59e0b) is 3.2:1 and fails WCAG AA (4.5:1) for normal text. */
-  --color-warning:        #b45309;
-  --color-warning-light:  #f59e0b;
-  --color-warning-subtle: rgba(180,83,9,0.1);
+  /* Warning — chosen for WCAG AA contrast on light backgrounds. */
+  --color-warning:        var(--sos-warning);
+  --color-warning-light:  var(--sos-warning-light);
+  --color-warning-subtle: var(--sos-warning-subtle);
 
   /* Channel Colors */
   --color-email:     #4dabf7;
@@ -72,15 +176,15 @@
   --radius-2xl: 28px;
   --radius-full: 9999px;
 
-  /* Shadows (Light Mode) */
-  --shadow-xs:  0 1px 2px 0 rgba(18,32,22,0.04);
-  --shadow-sm:  0 1px 3px 0 rgba(18,32,22,0.05), 0 1px 2px -1px rgba(18,32,22,0.04);
-  --shadow-md:  0 6px 12px -2px rgba(18,32,22,0.07), 0 2px 6px -2px rgba(18,32,22,0.04);
-  --shadow-lg:  0 14px 28px -6px rgba(18,32,22,0.1), 0 6px 12px -6px rgba(18,32,22,0.06);
-  --shadow-xl:  0 22px 40px -8px rgba(18,32,22,0.12), 0 10px 16px -8px rgba(18,32,22,0.06);
-  --shadow-2xl: 0 28px 56px -12px rgba(18,32,22,0.16);
-  --shadow-primary: 0 4px 16px rgba(31,122,58,0.28);
-  --shadow-primary-lg: 0 10px 28px rgba(31,122,58,0.34);
+  /* Shadows */
+  --shadow-xs:  var(--sos-shadow-xs);
+  --shadow-sm:  var(--sos-shadow-sm);
+  --shadow-md:  var(--sos-shadow-md);
+  --shadow-lg:  var(--sos-shadow-lg);
+  --shadow-xl:  var(--sos-shadow-xl);
+  --shadow-2xl: var(--sos-shadow-2xl);
+  --shadow-primary: var(--sos-shadow-primary);
+  --shadow-primary-lg: var(--sos-shadow-primary-lg);
 
   /* Transitions */
   --transition-fast:    150ms ease;
@@ -97,79 +201,6 @@
   --z-toast:    999;
 }
 
-/* ── Dark Mode Overrides ──────────────────────────────────────── */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    /* Brand - brighter green for dark mode */
-    --color-primary:        #3db85a;
-    --color-primary-light:  #5ed078;
-    --color-primary-dark:   #1f7a3a;
-    --color-primary-glow:   rgba(61,184,90,0.18);
-    --color-primary-subtle: rgba(61,184,90,0.12);
-    --color-accent:         #f5d547;
-    --color-accent2:        #ffe566;
-    --color-warning:        #f59e0b;
-    --color-warning-light:  #fbbf24;
-    --color-warning-subtle: rgba(245,158,11,0.15);
-
-    /* Surfaces - deep green-black */
-    --color-bg:   #0b120e;
-    --color-bg2:  #121a14;
-    --color-bg3:  #1c271f;
-    --color-bg4:  rgba(255, 255, 255, 0.08);
-    --color-bg5:  rgba(255, 255, 255, 0.12);
-
-    /* Text */
-    --color-text:  #f4f7f2;
-    --color-text2: #d7e0d9;
-    --color-text3: #9aada0;
-    --color-text4: #6f8275;
-
-    /* Shadows */
-    --shadow-xs:  0 1px 2px 0 rgba(0,0,0,0.4);
-    --shadow-sm:  0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.4);
-    --shadow-md:  0 4px 6px -1px rgba(0,0,0,0.5), 0 2px 4px -2px rgba(0,0,0,0.4);
-    --shadow-lg:  0 10px 15px -3px rgba(0,0,0,0.6), 0 4px 6px -4px rgba(0,0,0,0.5);
-    --shadow-xl:  0 20px 25px -5px rgba(0,0,0,0.7), 0 8px 10px -6px rgba(0,0,0,0.6);
-    --shadow-2xl: 0 25px 50px -12px rgba(0,0,0,0.8);
-    --shadow-primary: 0 4px 14px rgba(61,184,90,0.28);
-    --shadow-primary-lg: 0 8px 24px rgba(61,184,90,0.36);
-  }
-}
-
-:root[data-theme="dark"] {
-    --color-primary:        #3db85a;
-    --color-primary-light:  #5ed078;
-    --color-primary-dark:   #1f7a3a;
-    --color-primary-glow:   rgba(61,184,90,0.18);
-    --color-primary-subtle: rgba(61,184,90,0.12);
-    --color-accent:         #f5d547;
-    --color-accent2:        #ffe566;
-    --color-warning:        #f59e0b;
-    --color-warning-light:  #fbbf24;
-    --color-warning-subtle: rgba(245,158,11,0.15);
-
-    --color-bg:   #0b120e;
-    --color-bg2:  #121a14;
-    --color-bg3:  #1c271f;
-    --color-bg4:  rgba(255, 255, 255, 0.08);
-    --color-bg5:  rgba(255, 255, 255, 0.12);
-
-    --color-text:  #f4f7f2;
-    --color-text2: #d7e0d9;
-    --color-text3: #9aada0;
-    --color-text4: #6f8275;
-
-    --shadow-xs:  0 1px 2px 0 rgba(0,0,0,0.4);
-    --shadow-sm:  0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.4);
-    --shadow-md:  0 4px 6px -1px rgba(0,0,0,0.5), 0 2px 4px -2px rgba(0,0,0,0.4);
-    --shadow-lg:  0 10px 15px -3px rgba(0,0,0,0.6), 0 4px 6px -4px rgba(0,0,0,0.5);
-    --shadow-xl:  0 20px 25px -5px rgba(0,0,0,0.7), 0 8px 10px -6px rgba(0,0,0,0.6);
-    --shadow-2xl: 0 25px 50px -12px rgba(0,0,0,0.8);
-    --shadow-primary: 0 4px 14px rgba(61,184,90,0.28);
-    --shadow-primary-lg: 0 8px 24px rgba(61,184,90,0.36);
-  }
-
 /* ── Base Reset ───────────────────────────────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -180,7 +211,17 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
 }
 
 body {
@@ -191,7 +232,7 @@ body {
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
-/* Same display face on every heading, app-wide — inline styles that set their
+/* Same display face on every heading, app-wide - inline styles that set their
    own font-size/weight still cascade this unless they also set font-family. */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
@@ -274,8 +315,8 @@ h1, h2, h3, h4, h5, h6 {
 /* ── Form Inputs ──────────────────────────────────────────────── */
 .form-input {
   width: 100%;
-  background-color: var(--color-bg2);
-  border: 1px solid var(--color-bg4);
+  background-color: var(--color-bg3);
+  border: 1px solid transparent;
   border-radius: 12px;
   padding: 9px 12px;
   color: var(--color-text);
@@ -461,23 +502,34 @@ textarea.form-input.form-input--compact {
   }
 
 
-/* ── Card Surfaces ────────────────────────────────────────────── */
+/* --- Card Surfaces --------------------------------------------- */
 .card {
   background: var(--color-bg2);
-  border: 1px solid var(--color-bg4);
-  border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid color-mix(in srgb, var(--color-bg4) 65%, transparent);
+  border-radius: var(--radius-xl);
+  box-shadow: none;
 }
 
-/* Opt-in lift for cards that are themselves clickable/interactive —
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card {
+    border-color: rgba(255, 255, 255, 0.06);
+    background: var(--color-bg3);
+  }
+}
+
+html[data-theme="dark"] .card {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: var(--color-bg3);
+}
+
+/* Opt-in lift for cards that are themselves clickable/interactive -
    plain informational cards should not look pressable. */
 .card-hover {
-  transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+  transition: transform var(--transition-base), background var(--transition-base);
 }
 .card-hover:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-lg);
-  border-color: var(--color-bg5);
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--color-bg2) 92%, var(--color-bg3));
 }
 
 /* ── Buttons ──────────────────────────────────────────────────── */
@@ -507,7 +559,7 @@ textarea.form-input.form-input--compact {
   transform: scale(0.97);
 }
 
-/* Sizes — soft rounded, not pill */
+/* Sizes - soft rounded, not pill */
 .btn-sm  { padding: 6px 14px;  font-size: 12px; border-radius: var(--radius-md); }
 .btn-md  { padding: 9px 18px;  font-size: 13px; border-radius: var(--radius-md); }
 .btn-lg  { padding: 12px 24px; font-size: 14px; border-radius: var(--radius-lg); }
@@ -538,10 +590,10 @@ textarea.form-input.form-input--compact {
 }
 
 .btn-secondary {
-  background: var(--color-bg2);
+  background: var(--color-bg3);
   color: var(--color-text2);
-  border: 1px solid var(--color-bg4);
-  box-shadow: var(--shadow-xs);
+  border: none;
+  box-shadow: none;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-secondary {
@@ -659,12 +711,12 @@ textarea.form-input.form-input--compact {
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid transparent;
+  border: none;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pill {
-    border: 1px solid rgba(255,255,255,0.1);
+    border: none;
     background: rgba(255,255,255,0.05);
   }
 }
@@ -672,7 +724,7 @@ textarea.form-input.form-input--compact {
 /* Manual Dark Mode Override */
 
 [data-theme="dark"] .pill{
-    border: 1px solid rgba(255,255,255,0.1);
+    border: none;
     background: rgba(255,255,255,0.05);
   }
 
@@ -691,7 +743,7 @@ textarea.form-input.form-input--compact {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text3);
-  border-bottom: 1px solid var(--color-bg4);
+  border-bottom: none;
   white-space: nowrap;
   background: var(--color-bg3);
 }
@@ -732,9 +784,9 @@ textarea.form-input.form-input--compact {
 
 
 .data-table tbody td {
-  padding: 12px 16px;
+  padding: 10px 14px;
   font-size: 13px;
-  border-bottom: 1px solid var(--color-bg4);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-bg4) 40%, transparent);
   vertical-align: middle;
 }
 
@@ -856,7 +908,7 @@ textarea.form-input.form-input--compact {
   to { transform: rotate(360deg); }
 }
 
-/* Cursor glow — hide on dark mode to avoid harsh blend */
+/* Cursor glow - hide on dark mode to avoid harsh blend */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .cursor-glow {
     opacity: 0.5;
@@ -868,12 +920,89 @@ textarea.form-input.form-input--compact {
   mix-blend-mode: screen;
 }
 
+/* ── Open / surface entrance (modals, drawers, menus, panels) ─── */
+@keyframes openOverlay {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes openPanel {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes openDrawer {
+  from { opacity: 0.6; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes openDrawerLeft {
+  from { opacity: 0.6; transform: translateX(-100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes openDropdown {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes openPop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+[data-open="overlay"] {
+  animation: openOverlay 0.22s ease both;
+}
+[data-open="panel"] {
+  animation: openPanel 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+[data-open="drawer"] {
+  animation: openDrawer 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+[data-open="drawer-left"] {
+  animation: openDrawerLeft 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+[data-open="dropdown"] {
+  animation: openDropdown 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+  transform-origin: top center;
+}
+[data-open="pop"] {
+  animation: openPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+[data-open="fade"] {
+  animation: fadeIn 0.24s ease both;
+}
+
+/* Smooth expand for width-based drawers (conversation panel, etc.) */
+.smooth-surface {
+  transition:
+    width 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    min-width 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.24s ease,
+    box-shadow 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-open],
+  .smooth-surface,
+  .animate-fade-in,
+  .animate-slide-up,
+  .animate-slide-down,
+  .animate-slide-right,
+  .animate-scale-in {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* ── Animation Utilities ──────────────────────────────────────── */
 .animate-fade-in { animation: fadeIn var(--transition-enter) both; }
-.animate-slide-up { animation: slideUp var(--transition-spring) both; }
-.animate-slide-down { animation: slideDown var(--transition-spring) both; }
-.animate-slide-right { animation: slideInRight var(--transition-spring) both; }
-.animate-scale-in { animation: scaleIn var(--transition-spring) both; }
+.animate-slide-up { animation: slideUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-down { animation: slideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-right { animation: slideInRight 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-scale-in { animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-shimmer { animation: shimmer 1.4s infinite; }
 .animate-spin { animation: spin 0.7s linear infinite; }
 .animate-float { animation: floatSlow 7s ease-in-out infinite; will-change: transform; }
@@ -999,32 +1128,34 @@ textarea.form-input.form-input--compact {
   }
 
 
-/* ── Nav Active Indicator ─────────────────────────────────────── */
+/* ── Nav items (premium sidebar) ──────────────────────────────── */
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: var(--radius-lg);
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 10px;
   font-size: 12.5px;
-  font-weight: 400;
-  color: #000;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--color-text2);
   cursor: pointer;
   border: none;
   background: transparent;
   width: 100%;
   text-align: left;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .nav-item:hover {
-  background: var(--color-bg3);
-  color: #000;
+  background: color-mix(in srgb, var(--color-bg3) 80%, transparent);
+  color: var(--color-text);
 }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .nav-item {
-    color: #fff;
+    color: var(--color-text2);
   }
   :root:not([data-theme="light"]) .nav-item:hover {
     background: rgba(255,255,255,0.05);
@@ -1032,61 +1163,39 @@ textarea.form-input.form-input--compact {
   }
 }
 
-/* Manual Dark Mode Override */
-
 [data-theme="dark"] .nav-item {
-    color: #fff;
-  }
+  color: var(--color-text2);
+}
 
-[data-theme="dark"] .nav-item:hover{
-    background: rgba(255,255,255,0.05);
-    color: #fff;
-  }
-
+[data-theme="dark"] .nav-item:hover {
+  background: rgba(255,255,255,0.05);
+  color: #fff;
+}
 
 .nav-item.active {
-  background: var(--color-primary-subtle);
-  color: var(--color-primary-light);
-  font-weight: 500;
+  background: var(--color-bg2);
+  color: var(--color-primary-dark);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 0 0 1px color-mix(in srgb, var(--color-bg4) 55%, transparent);
 }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .nav-item.active {
-    background: linear-gradient(90deg, var(--color-primary-subtle), transparent);
+    background: rgba(255,255,255,0.07);
     color: #fff;
-    box-shadow: inset 2px 0 0 var(--color-primary);
+    box-shadow: inset 2px 0 0 var(--color-primary), 0 0 0 1px rgba(255,255,255,0.04);
   }
 }
 
-/* Manual Dark Mode Override */
-
-[data-theme="dark"] .nav-item.active{
-    background: linear-gradient(90deg, var(--color-primary-subtle), transparent);
-    color: #fff;
-    box-shadow: inset 2px 0 0 var(--color-primary);
-  }
-
+[data-theme="dark"] .nav-item.active {
+  background: rgba(255,255,255,0.07);
+  color: #fff;
+  box-shadow: inset 2px 0 0 var(--color-primary), 0 0 0 1px rgba(255,255,255,0.04);
+}
 
 .nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 25%;
-  height: 50%;
-  width: 3px;
-  background: var(--color-primary-light);
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  display: none;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .nav-item.active::before {
-    display: none;
-  }
-}
-
-/* Manual Dark Mode Override */
-
-[data-theme="dark"] .nav-item.active::before{
-    display: none;
-  }
 
 
 /* ── Tooltip ──────────────────────────────────────────────────── */

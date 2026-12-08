@@ -10,7 +10,7 @@ process.env.WS_NO_BUFFER_UTIL = "true";
  */
 // Default to the local Express API. Set API_URL= to disable forwarding (not recommended).
 const API_URL = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "") || "";
-// WebSocket upgrades (/ws/plivo, /ws/listen) are NOT rewritten — point Plivo/ngrok at the backend.
+// WebSocket upgrades (/ws/plivo, /ws/listen) are NOT rewritten - point Plivo/ngrok at the backend.
 const MOVED_TO_BACKEND = [
   "/api/:path*",
 ];
@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
     "@google/genai",
   ],
   experimental: {
-    serverActions: { allowedOrigins: ["localhost:3000"] },
+    serverActions: { allowedOrigins: ["localhost:3000", "salesos.difmo.com"] },
   },
   webpack: (config, { isServer }) => {
     if (isServer) {

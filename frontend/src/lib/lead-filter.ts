@@ -2,7 +2,7 @@
  * "Ideal customer" filter applied to scraped places before they become leads.
  * Shared by the importer (server) and the settings card (client). Everything
  * here works on data every Google Maps result already has, so it costs no
- * extra Apify credits — unlike the actor's own paid filters.
+ * extra Apify credits - unlike the actor's own paid filters.
  */
 
 export interface LeadFilter {
@@ -51,7 +51,7 @@ export const LEAD_FILTER_PRESETS: LeadFilterPreset[] = [
   {
     id: "hotels",
     label: "Independent hotels",
-    description: "Budget to 4★ hotels, guest houses, lodges and resorts — no chains, no 5★, no restaurants named \"hotel\".",
+    description: "Budget to 4★ hotels, guest houses, lodges and resorts - no chains, no 5★, no restaurants named \"hotel\".",
     filter: {
       ...DEFAULT_LEAD_FILTER,
       excludeBrands: [
@@ -80,7 +80,7 @@ export const LEAD_FILTER_PRESETS: LeadFilterPreset[] = [
   {
     id: "schools",
     label: "Private schools",
-    description: "Private schools and pre-schools — no government schools or big national chains.",
+    description: "Private schools and pre-schools - no government schools or big national chains.",
     filter: {
       ...DEFAULT_LEAD_FILTER,
       excludeBrands: [
@@ -97,7 +97,7 @@ export const LEAD_FILTER_PRESETS: LeadFilterPreset[] = [
   {
     id: "clinics",
     label: "Independent clinics",
-    description: "Dentists and small clinics — no hospital chains, medical colleges or government hospitals.",
+    description: "Dentists and small clinics - no hospital chains, medical colleges or government hospitals.",
     filter: {
       ...DEFAULT_LEAD_FILTER,
       excludeBrands: [
@@ -239,12 +239,12 @@ export function rejectReason(place: Record<string, unknown>, f: LeadFilter): str
 
 /** One-line summary for the sync preview. */
 export function describeLeadFilter(f: LeadFilter): string {
-  if (!f.enabled) return "Off — every scraped place becomes a lead.";
+  if (!f.enabled) return "Off - every scraped place becomes a lead.";
   const parts: string[] = [];
   if (f.excludeBrands.length) parts.push(`skips ${f.excludeBrands.length} chain brands`);
   if (f.includeCategories.length) parts.push(`only ${f.includeCategories.slice(0, 3).join(" / ")}${f.includeCategories.length > 3 ? "…" : ""}`);
-  if (f.minReviews !== null || f.maxReviews !== null) parts.push(`${f.minReviews ?? 0}–${f.maxReviews ?? "∞"} reviews`);
-  if (f.minRating !== null || f.maxRating !== null) parts.push(`rating ${f.minRating ?? 0}–${f.maxRating ?? 5}`);
+  if (f.minReviews !== null || f.maxReviews !== null) parts.push(`${f.minReviews ?? 0}-${f.maxReviews ?? "∞"} reviews`);
+  if (f.minRating !== null || f.maxRating !== null) parts.push(`rating ${f.minRating ?? 0}-${f.maxRating ?? 5}`);
   if (f.maxHotelStars !== null) parts.push(`up to ${f.maxHotelStars}★`);
   if (f.website !== "any") parts.push(f.website === "with" ? "with a website" : "without a website");
   if (f.skipClosed) parts.push("skips closed places");

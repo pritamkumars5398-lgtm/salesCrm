@@ -25,7 +25,7 @@ function FieldInput({ def, value, onChange }: { def: LeadFieldDef; value: unknow
   if (def.type === "select") {
     return (
       <select className="form-input w-full" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option>
+        <option value="">-</option>
         {def.options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     );
@@ -50,7 +50,7 @@ function FieldInput({ def, value, onChange }: { def: LeadFieldDef; value: unknow
   if (def.type === "boolean") {
     return (
       <select className="form-input w-full" value={value === true ? "yes" : value === false ? "no" : ""} onChange={(e) => onChange(e.target.value === "" ? "" : e.target.value === "yes")}>
-        <option value="">—</option>
+        <option value="">-</option>
         <option value="yes">Yes</option>
         <option value="no">No</option>
       </select>
@@ -66,7 +66,7 @@ function FieldInput({ def, value, onChange }: { def: LeadFieldDef; value: unknow
   );
 }
 
-/** Custom fields, tags and groups of one lead — viewable by everyone, editable in place. */
+/** Custom fields, tags and groups of one lead - viewable by everyone, editable in place. */
 export default function LeadAttributesSection({ lead }: Props) {
   const { activeAgent, updateLead, showToast } = useAppStore();
   const queryClient = useQueryClient();
@@ -127,7 +127,7 @@ export default function LeadAttributesSection({ lead }: Props) {
             <button onClick={() => setEditing(true)} className="flex items-center gap-1 text-[11.5px] font-semibold text-text2"><IconPencil size={12} /> Edit</button>
           )}
         </div>
-        {fields.length === 0 && <p className="text-[12px] text-text3">No custom fields — add them in Settings → Lead fields.</p>}
+        {fields.length === 0 && <p className="text-[12px] text-text3">No custom fields - add them in Settings → Lead fields.</p>}
         {fields.map((def) => (
           <div key={def.key} className="flex flex-col gap-1">
             <span className="flex items-center gap-1 text-[11px] font-semibold text-text3">
@@ -136,7 +136,7 @@ export default function LeadAttributesSection({ lead }: Props) {
             </span>
             {editing
               ? <FieldInput def={def} value={values[def.key]} onChange={(v) => setValues((p) => ({ ...p, [def.key]: v }))} />
-              : <span className="text-[13px] text-text">{formatFieldValue(def, lead.customFields?.[def.key]) || <span className="text-text4">—</span>}</span>}
+              : <span className="text-[13px] text-text">{formatFieldValue(def, lead.customFields?.[def.key]) || <span className="text-text4">-</span>}</span>}
           </div>
         ))}
         {editing && (
@@ -159,7 +159,7 @@ export default function LeadAttributesSection({ lead }: Props) {
         <div className="flex flex-wrap gap-1.5">
           {matched.length === 0 && <span className="text-[12px] text-text3">Not in any group.</span>}
           {matched.map((g) => (
-            <span key={g._id} className="inline-flex items-center gap-1 rounded-full border border-bg4 px-2 py-0.5 text-[11.5px] text-text2" title={g.kind === "smart" ? "Smart group — joined automatically" : "Manual group"}>
+            <span key={g._id} className="inline-flex items-center gap-1 rounded-full border border-bg4 px-2 py-0.5 text-[11.5px] text-text2" title={g.kind === "smart" ? "Smart group - joined automatically" : "Manual group"}>
               <span style={{ width: 7, height: 7, borderRadius: "50%", background: g.color }} />
               {g.name}
               {g.kind === "manual" && (

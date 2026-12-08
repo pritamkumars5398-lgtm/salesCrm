@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getSyncPreview, syncPreviewForCustomer } from "@/modules/scrapers/application/sync-preview.service";
 import { parseSyncTarget } from "@/modules/scrapers/application/apify.service";
 
-// ─── GET — what "Sync Sources" would do; starts nothing ──────────────────────
+// ─── GET - what "Sync Sources" would do; starts nothing ──────────────────────
 export async function GET(req: Request) {
   await connectDB();
   const { searchParams } = new URL(req.url);

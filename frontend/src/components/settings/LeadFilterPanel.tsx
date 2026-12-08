@@ -456,7 +456,7 @@ export default function LeadFilterPanel({
               style={{
                 padding: "8px 18px",
                 borderRadius: 8,
-                background: saved ? "rgba(16,185,129,0.15)" : "linear-gradient(135deg,#10b981,#059669)",
+                background: saved ? "rgba(16,185,129,0.15)" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)",
                 border: saved ? "1px solid rgba(16,185,129,0.3)" : "none",
                 color: saved ? "#10b981" : "#fff",
                 fontSize: 12.5,

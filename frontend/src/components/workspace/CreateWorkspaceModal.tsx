@@ -53,7 +53,7 @@ export default function CreateWorkspaceModal({ onClose }: Props) {
       const workspace = data as Agent;
       addAgent(workspace);
       setActiveAgent(workspace);
-      showToast(`"${workspace.name}" created — tell the AI what it sells next.`, "success");
+      showToast(`"${workspace.name}" created - tell the AI what it sells next.`, "success");
       onClose();
       router.push(`/settings/${workspace._id}?tab=business`);
     } finally {
@@ -65,10 +65,12 @@ export default function CreateWorkspaceModal({ onClose }: Props) {
   // trap this "fixed" overlay inside the sidebar's 240px column.
   return createPortal(
     <div
+      data-open="overlay"
       onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
     >
       <div
+        data-open="panel"
         onClick={(e) => e.stopPropagation()}
         style={{ width: "min(560px, 100%)", maxHeight: "90vh", overflowY: "auto", background: "var(--color-bg2)", borderRadius: "var(--radius-xl)", border: "1px solid var(--color-bg4)", boxShadow: "var(--shadow-xl)", padding: 22 }}
       >
@@ -135,7 +137,7 @@ export default function CreateWorkspaceModal({ onClose }: Props) {
           <>
             <label style={fieldLabel}>Copy connections from</label>
             <select className="form-input" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} style={{ width: "100%", marginBottom: 6 }}>
-              <option value="">Don&apos;t copy — set up from scratch</option>
+              <option value="">Don&apos;t copy - set up from scratch</option>
               {copyChoices.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
             </select>
             <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: "0 0 16px", lineHeight: 1.5 }}>

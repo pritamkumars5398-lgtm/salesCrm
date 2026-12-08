@@ -20,7 +20,12 @@ interface Props {
   hasMore?: boolean;
   onLoadMore?: () => void;
   headerActions?: React.ReactNode;
+  footer?: React.ReactNode;
   accentColor: string;
+  /** Bulk-select (same idea as Voice inbox call picking). */
+  pickedIds?: Set<string>;
+  onTogglePick?: (leadId: string) => void;
+  onTogglePickAll?: () => void;
 }
 
 function previewText(msg: Message | null, channel: Channel): string {
@@ -46,8 +51,12 @@ export function formatTimestamp(iso?: string): string {
 }
 
 export default function InboxLeadList({
-  items, channel, selectedLeadId, onSelect, search, onSearchChange, loading, isFetchingMore, hasMore, onLoadMore, headerActions, accentColor,
+  items, channel, selectedLeadId, onSelect, search, onSearchChange, loading, isFetchingMore, hasMore, onLoadMore,
+  headerActions, footer, accentColor, pickedIds, onTogglePick, onTogglePickAll,
 }: Props) {
+  const canPick = !!onTogglePick && !!pickedIds;
+  const allPicked = canPick && items.length > 0 && items.every(({ lead }) => pickedIds!.has(lead._id));
+
   function handleScroll(e: React.UIEvent<HTMLDivElement>) {
     const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
     if (scrollHeight - scrollTop - clientHeight < 50) {
@@ -69,6 +78,16 @@ export default function InboxLeadList({
           />
         </div>
         {headerActions}
+        {canPick && items.length > 0 && (
+          <button
+            type="button"
+            onClick={onTogglePickAll}
+            className="self-start text-[11px] font-semibold px-2 py-1 rounded-md border-none cursor-pointer"
+            style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}
+          >
+            {allPicked ? "Clear selection" : "Select all"}
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto" onScroll={handleScroll}>
@@ -87,13 +106,30 @@ export default function InboxLeadList({
           <>
             {items.map(({ lead, lastMessage }) => {
               const isSelected = lead._id === selectedLeadId;
+              const isPicked = canPick && pickedIds!.has(lead._id);
               return (
-                <button
+                <div
                   key={lead._id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onSelect(lead)}
-                  className="flex items-start gap-2.5 w-full text-left px-3 py-2.5 border-none cursor-pointer transition-colors"
-                  style={{ background: isSelected ? "var(--color-bg3)" : "transparent", borderBottom: "1px solid var(--color-bg4)" }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onSelect(lead); }}
+                  className="flex items-start gap-2.5 w-full text-left px-4 py-3 border-none cursor-pointer transition-colors"
+                  style={{
+                    background: isSelected ? "var(--color-bg3)" : isPicked ? `${accentColor}12` : "transparent",
+                    borderBottom: "1px solid var(--color-bg4)",
+                  }}
                 >
+                  {canPick && (
+                    <input
+                      type="checkbox"
+                      checked={isPicked}
+                      onChange={() => onTogglePick!(lead._id)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-1.5 accent-[var(--color-primary)] cursor-pointer flex-shrink-0"
+                      title="Select for bulk send"
+                    />
+                  )}
                   <Avatar name={lead.fullName} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -108,7 +144,7 @@ export default function InboxLeadList({
                       {previewText(lastMessage, channel)}
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
             {isFetchingMore && (
@@ -119,6 +155,8 @@ export default function InboxLeadList({
           </>
         )}
       </div>
+
+      {footer}
     </div>
   );
 }

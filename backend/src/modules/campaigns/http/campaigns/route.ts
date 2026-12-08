@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Campaign } from "@/infrastructure/db/models/Campaign";
@@ -14,7 +14,7 @@ import { authorizeWorkspace } from "@/shared/auth/access-next";
 /**
  * GET /api/campaigns?agentId=...&active=1
  * Lists campaigns for an agent (most recent first). `active=1` returns only
- * pending/running ones — used by the UI to resume progress display on reload.
+ * pending/running ones - used by the UI to resume progress display on reload.
  */
 export async function GET(req: Request) {
   await connectDB();
@@ -33,8 +33,8 @@ export async function GET(req: Request) {
 }
 
 /**
- * POST /api/campaigns — manual "Run" from the Leads page.
- * Body: { agentId, limit?, groupId? } — outreach the first `limit` eligible
+ * POST /api/campaigns - manual "Run" from the Leads page.
+ * Body: { agentId, limit?, groupId? } - outreach the first `limit` eligible
  * leads (newest first), optionally only those in one group. Works even while
  * the agent is in Draft.
  */
@@ -57,15 +57,15 @@ export async function POST(req: Request) {
   if (eligible === 0) {
     return NextResponse.json(
       { error: groupId
-        ? "No leads in this group are ready to contact — they have no contact info, AI is off for them, or they were already outreached."
-        : "No leads left to contact — every lead with contact info has already been outreached." },
+        ? "No leads in this group are ready to contact - they have no contact info, AI is off for them, or they were already outreached."
+        : "No leads left to contact - every lead with contact info has already been outreached." },
       { status: 422 }
     );
   }
 
   const campaign = await createCampaign(access.agentId, "manual", { limit, groupId });
   if (!campaign) {
-    return NextResponse.json({ error: "Could not start a run — no eligible leads." }, { status: 422 });
+    return NextResponse.json({ error: "Could not start a run - no eligible leads." }, { status: 422 });
   }
 
   // If an existing active campaign was returned instead of a new one, tell the UI.

@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Invite } from "@/infrastructure/db/models/Invite";
 import { authorizeOrganization } from "@/shared/auth/access-next";
 
-/** DELETE — cancel a pending invite. */
+/** DELETE - cancel a pending invite. */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string; inviteId: string }> }) {
   await connectDB();
   const { id, inviteId } = await params;

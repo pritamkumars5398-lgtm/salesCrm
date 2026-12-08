@@ -30,7 +30,7 @@ export default function Inbox() {
   if (!activeAgent) return null;
 
   return (
-    <div className="flex flex-col h-full" style={{ background: "var(--color-bg)" }}>
+    <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
       <div className="flex items-center gap-1.5 px-4 border-b flex-shrink-0" style={{ borderColor: "var(--color-bg4)", height: 52 }}>
         {TABS.map(({ id, label, Icon, color }) => {
           const active = channel === id;

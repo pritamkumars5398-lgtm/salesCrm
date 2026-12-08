@@ -30,7 +30,7 @@ const SCRAPERS: ScraperDef[] = [
   {
     type: "google-maps",
     label: "Google Maps Scraper",
-    description: "Scrape local businesses — perfect for carpenters, plumbers, electricians and any service business by city.",
+    description: "Scrape local businesses - perfect for carpenters, plumbers, electricians and any service business by city.",
     Icon: IconMap,
     iconBg: "rgba(16,185,129,0.1)",
     iconColor: "#10b981",
@@ -40,7 +40,7 @@ const SCRAPERS: ScraperDef[] = [
       { label: "Search Keyword", key: "gmKeyword", placeholder: "e.g. Carpenter, Plumber, Electrician", hint: "Combined with location → search query", syncType: "keyword" },
       { label: "Extra Search Terms (optional)", key: "gmExtraKeywords", placeholder: "e.g. budget hotel, guest house, lodge, boutique hotel", hint: "Comma or newline separated. Searches extra terms to find real independent businesses" },
       { label: "Location", key: "gmLocation", placeholder: "e.g. Lucknow, Mumbai, Delhi NCR", syncType: "location" },
-      { label: "Max Results", key: "gmMaxResults", placeholder: "25", hint: "Max businesses to scrape per search term (1–100)" },
+      { label: "Max Results", key: "gmMaxResults", placeholder: "25", hint: "Max businesses to scrape per search term (1-100)" },
       { label: "Actor ID", key: "gmActorId", placeholder: "nwua9Gu5YrADL7ZDj", hint: "Leave blank to use default stable actor" },
     ],
   },
@@ -55,14 +55,14 @@ const SCRAPERS: ScraperDef[] = [
     actorLink: "https://apify.com/harvestapi/linkedin-profile-search",
     fields: [
       { label: "Actor ID", key: "liActorId", placeholder: "M2FMdjRVeF1HPGFcc", hint: "Default: harvestapi/linkedin-profile-search (no cookie needed)" },
-      { label: "Search Keywords", key: "liKeywords", placeholder: "e.g. interior designer Lucknow, CEO furniture manufacturer", hint: "People search query — role + location works best", syncType: "keyword+location" },
+      { label: "Search Keywords", key: "liKeywords", placeholder: "e.g. interior designer Lucknow, CEO furniture manufacturer", hint: "People search query - role + location works best", syncType: "keyword+location" },
       { label: "Max Results", key: "liMaxResults", placeholder: "20", hint: "Max profiles to return" },
     ],
   },
   {
     type: "justdial",
     label: "JustDial Scraper",
-    description: "Scrape JustDial India — excellent for local Indian businesses with phone numbers for WhatsApp outreach.",
+    description: "Scrape JustDial India - excellent for local Indian businesses with phone numbers for WhatsApp outreach.",
     Icon: IconSearch,
     iconBg: "rgba(245,130,32,0.1)",
     iconColor: "#f58220",
@@ -71,14 +71,14 @@ const SCRAPERS: ScraperDef[] = [
     fields: [
       { label: "Category / Keyword", key: "jdCategory", placeholder: "e.g. Carpenters, Furniture Shops, Interior Designers", hint: "Combined with city → sent as search query", syncType: "keyword" },
       { label: "City", key: "jdCity", placeholder: "e.g. Lucknow, Kanpur, Agra", syncType: "location" },
-      { label: "Max Results", key: "jdMaxResults", placeholder: "30", hint: "Min 10 — actor requirement" },
-      { label: "Actor ID", key: "jdActorId", placeholder: "Paste Apify JustDial actor ID", hint: "codingfrontend/justdial-business-lead-extractor works — needs RESIDENTIAL proxy plan" },
+      { label: "Max Results", key: "jdMaxResults", placeholder: "30", hint: "Min 10 - actor requirement" },
+      { label: "Actor ID", key: "jdActorId", placeholder: "Paste Apify JustDial actor ID", hint: "codingfrontend/justdial-business-lead-extractor works - needs RESIDENTIAL proxy plan" },
     ],
   },
   {
     type: "custom",
     label: "Custom Actor",
-    description: "Use any Apify actor with a custom JSON input. Full control — for power users and custom scrapers.",
+    description: "Use any Apify actor with a custom JSON input. Full control - for power users and custom scrapers.",
     Icon: IconCode,
     iconBg: "rgba(31,122,58,0.1)",
     iconColor: "var(--color-primary)",
@@ -644,7 +644,7 @@ export default function ApifySources({ agentId: propAgentId }: { agentId?: strin
               </span>
               <div>
                 <p style={{ fontSize: 13, fontWeight: 700, color: "var(--color-text)", margin: 0 }}>Apify API Token</p>
-                <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: 0 }}>Shared across all scrapers — get it from apify.com/account/integrations</p>
+                <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: 0 }}>Shared across all scrapers - get it from apify.com/account/integrations</p>
               </div>
             </div>
             <div style={{ display: "flex", gap: 10 }}>

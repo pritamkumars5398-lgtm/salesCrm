@@ -406,11 +406,13 @@ export default function AddLeadModal({ open, onClose }: Props) {
 
   return (
     <div
+      data-open="overlay"
       className="fixed inset-0 z-[100] flex items-center justify-center"
       style={{ background: "rgba(0,0,0,0.7)" }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
+        data-open="panel"
         className="rounded-[14px] overflow-hidden border flex flex-col max-h-[85vh] transition-all duration-300"
         style={{
           background: "var(--color-bg2)",
@@ -446,8 +448,8 @@ export default function AddLeadModal({ open, onClose }: Props) {
                 }}
                 className="pb-2 text-[12.5px] font-medium border-b-2 transition-all relative capitalize bg-transparent border-none cursor-pointer"
                 style={{
-                  borderColor: isActive ? "#6c63ff" : "transparent",
-                  color: isActive ? "#6c63ff" : "var(--color-text3)",
+                  borderColor: isActive ? "#1f7a3a" : "transparent",
+                  color: isActive ? "#1f7a3a" : "var(--color-text3)",
                 }}
               >
                 {labels[m]}

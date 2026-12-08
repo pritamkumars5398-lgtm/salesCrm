@@ -85,11 +85,13 @@ export default function WorkspaceSwitcher({ collapsed, onNavigate }: Props) {
       {open && createPortal(
         <div
           ref={menuRef}
+          data-open="dropdown"
           style={{
             position: "fixed", top: menuPos.top, left: menuPos.left, zIndex: 1000,
             width: 248, maxHeight: "60vh", overflowY: "auto",
             background: "var(--color-bg2)", border: "1px solid var(--color-bg4)", borderRadius: "var(--radius-xl)",
             boxShadow: "var(--shadow-xl)", padding: 6,
+            transformOrigin: "top left",
           }}
         >
           <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-text4)", margin: "6px 8px 4px" }}>

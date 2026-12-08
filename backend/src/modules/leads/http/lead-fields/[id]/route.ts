@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -15,7 +15,7 @@ async function load(req: Request, id: string) {
 
 /**
  * PUT { label?, options?, aiFill?, description?, order? }
- * The type and key can't change — existing values and group rules depend on them.
+ * The type and key can't change - existing values and group rules depend on them.
  * Removing a dropdown option clears it from leads that had it.
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,7 +27,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const body = await req.json().catch(() => ({}));
 
   if (body.type !== undefined && body.type !== field.type) {
-    return NextResponse.json({ error: "A field's type can't be changed — create a new field instead." }, { status: 400 });
+    return NextResponse.json({ error: "A field's type can't be changed - create a new field instead." }, { status: 400 });
   }
   if (body.label !== undefined) {
     const label = String(body.label).trim().slice(0, 60);
@@ -58,7 +58,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 /**
- * DELETE — removes the field and its values from every lead. Smart groups that
+ * DELETE - removes the field and its values from every lead. Smart groups that
  * used it are reported back: their broken rule makes them match nothing until fixed.
  */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {

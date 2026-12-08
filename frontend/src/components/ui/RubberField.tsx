@@ -6,7 +6,7 @@ import { useEffect } from "react";
  * Site-wide soft rubber effect.
  * - Cards / logos / buttons: gentle magnetic pull + stretch
  * - Headings / logo wordmarks: per-letter rubber (subtle, springy)
- * Body paragraphs are NOT letter-split — that made text illegible.
+ * Body paragraphs are NOT letter-split - that made text illegible.
  */
 
 const BOX_SELECTOR = [
@@ -24,7 +24,7 @@ const BOX_SELECTOR = [
   "textarea",
 ].join(",");
 
-/** Only short, display text — never body copy. */
+/** Only short, display text - never body copy. */
 const TEXT_SPLIT_SELECTOR = "h1, h2, h3, h4, [data-rubber-text]";
 
 const SKIP_SELECTOR = "[data-rubber-skip], script, style, canvas, iframe";
@@ -112,7 +112,7 @@ export default function RubberField() {
       if (el.closest(SKIP_SELECTOR)) return;
       if (!el.isConnected) return;
 
-      // Don't stretch both a button and every letter inside it — double motion = mess.
+      // Don't stretch both a button and every letter inside it - double motion = mess.
       if (kind === "box") {
         if (el.querySelector("[data-rubber-letter]")) return;
         if (el.tagName === "IMG" && el.closest("button, a, .card, [data-rubber]")) return;
@@ -160,7 +160,7 @@ export default function RubberField() {
     };
 
     const apply = (body: Body) => {
-      // Keep transforms tiny and readable — no wild rotation on letters.
+      // Keep transforms tiny and readable - no wild rotation on letters.
       body.el.style.transform =
         `translate3d(${body.x.toFixed(2)}px, ${body.y.toFixed(2)}px, 0) ` +
         `scale(${body.sx.toFixed(3)}, ${body.sy.toFixed(3)}) ` +
@@ -198,11 +198,11 @@ export default function RubberField() {
           const dist = Math.hypot(dx, dy) || 0.0001;
 
           if (kind === "letter") {
-            // Soft, short-range letter tug — stays readable.
+            // Soft, short-range letter tug - stays readable.
             const radius = 70;
             if (dist < radius) {
               const t = smoothstep(1 - dist / radius);
-              const max = 5.5; // px — was 18+, which caused overlaps
+              const max = 5.5; // px - was 18+, which caused overlaps
               tx = (dx / dist) * t * max;
               ty = (dy / dist) * t * max;
               const stretch = t * 0.06;
@@ -243,7 +243,7 @@ export default function RubberField() {
         body.sy += (sy - body.sy) * 0.14;
         body.rot += (rot - body.rot) * 0.14;
 
-        // Snap to rest when nearly still — avoids endless micro-jitter.
+        // Snap to rest when nearly still - avoids endless micro-jitter.
         if (
           Math.abs(body.x) < 0.02 &&
           Math.abs(body.y) < 0.02 &&

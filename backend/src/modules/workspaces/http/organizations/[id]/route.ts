@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Organization } from "@/infrastructure/db/models/Organization";
@@ -10,7 +10,7 @@ import { PLANS } from "@/shared/lib/plans";
 import { authorizeOrganization } from "@/shared/auth/access-next";
 import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
 
-/** GET — organization, plan & usage across workspaces, members and pending invites. */
+/** GET - organization, plan & usage across workspaces, members and pending invites. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await connectDB();
   const { id } = await params;
@@ -57,7 +57,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   });
 }
 
-/** PUT { name } — rename the organization (admins). */
+/** PUT { name } - rename the organization (admins). */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await connectDB();
   const { id } = await params;

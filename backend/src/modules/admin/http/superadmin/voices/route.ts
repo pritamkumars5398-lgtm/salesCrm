@@ -1,10 +1,10 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeSuperadmin } from "@/shared/auth/access-next";
 import { getAccountVoices } from "@/modules/settings/application/voice-options.service";
 
-/** GET ?agentId — every voice in that workspace's ElevenLabs account, for the admin's "voices the customer can pick". */
+/** GET ?agentId - every voice in that workspace's ElevenLabs account, for the admin's "voices the customer can pick". */
 export async function GET(req: Request) {
   await connectDB();
   const auth = await authorizeSuperadmin(req);

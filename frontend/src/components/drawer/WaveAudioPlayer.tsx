@@ -10,7 +10,7 @@ function fmt(sec: number) {
   return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 }
 
-/** Loudness of the recording in BARS slices (0..1) — the real shape of the call. */
+/** Loudness of the recording in BARS slices (0..1) - the real shape of the call. */
 async function realWaveform(url: string): Promise<number[]> {
   const buf = await fetch(url).then((r) => {
     if (!r.ok) throw new Error();

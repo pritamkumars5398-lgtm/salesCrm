@@ -218,7 +218,7 @@ export default function AdminClient({ id }: { id: string }) {
               <IconCheck size={14} /> {saving === "Subscription" ? "Saving…" : "Save"}
             </button>
           </div>
-          {c.status === "expired" && <p className="text-[12px] m-0" style={{ color: "#ef4444" }}>Their paid plan ended on {fmtDate(c.expiresAt)} — they are on Free limits until it's renewed.</p>}
+          {c.status === "expired" && <p className="text-[12px] m-0" style={{ color: "#ef4444" }}>Their paid plan ended on {fmtDate(c.expiresAt)} - they are on Free limits until it's renewed.</p>}
         </Card>
 
         {/* Platform keys */}
@@ -280,7 +280,7 @@ export default function AdminClient({ id }: { id: string }) {
                             onClick={() => patch({ grantCredits: { [field]: parseInt(grant[field], 10) } }, "Credits")}
                             className="p-1.5 rounded-md bg-bg3 border border-bg4 text-text2 cursor-pointer disabled:opacity-40"><IconPlus size={13} /></button>
                         </div>
-                      ) : <span className="text-text3">—</span>}
+                      ) : <span className="text-text3">-</span>}
                     </td>
                   </tr>
                 );
@@ -298,7 +298,7 @@ export default function AdminClient({ id }: { id: string }) {
         <>
           {c.workspaces.length === 0 ? <p className="text-[13px] text-text3">No workspaces yet.</p> : (
             <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 items-start">
-              {/* Pick a workspace — stays in place while the keys on the right scroll */}
+              {/* Pick a workspace - stays in place while the keys on the right scroll */}
               <div className="flex flex-col gap-2 lg:sticky lg:overflow-y-auto lg:pr-1 lg:top-[var(--ws-top)] lg:max-h-[var(--ws-max)]" style={{ "--ws-top": `${headH + 16}px`, "--ws-max": `calc(100vh - ${headH + 40}px)` } as React.CSSProperties}>
                 <span className="text-[12px] font-semibold text-text3 uppercase tracking-wide">Workspaces</span>
                 {c.workspaces.map((w) => {

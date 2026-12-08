@@ -48,7 +48,7 @@ export async function cleanGroupIds(agentId: string, raw: unknown): Promise<Resu
   const groups = await LeadGroup.find({ _id: { $in: ids }, agentId }).select("_id kind name").lean();
   if (groups.length !== ids.length) return { ok: false, error: "One of the groups doesn't exist in this workspace." };
   const smart = groups.find((g) => g.kind === "smart");
-  if (smart) return { ok: false, error: `"${smart.name}" is a smart group — leads join it automatically from its rules.` };
+  if (smart) return { ok: false, error: `"${smart.name}" is a smart group - leads join it automatically from its rules.` };
   return { ok: true, value: groups.map((g) => g._id) };
 }
 

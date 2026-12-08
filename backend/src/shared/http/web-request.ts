@@ -35,7 +35,7 @@ export function toWebRequest(req: ExpressRequestWithRaw): Request {
     } else if (Buffer.isBuffer(req.body)) {
       init.body = new Uint8Array(req.body);
     } else if (req.body && typeof req.body === "object") {
-      // express.json / urlencoded already parsed it — re-serialize.
+      // express.json / urlencoded already parsed it - re-serialize.
       if (contentType.includes("application/x-www-form-urlencoded")) {
         const params = new URLSearchParams();
         for (const [k, v] of Object.entries(req.body as Record<string, unknown>)) params.set(k, String(v ?? ""));

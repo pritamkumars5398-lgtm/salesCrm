@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -6,7 +6,7 @@ import { Call } from "@/infrastructure/db/models/Call";
 import { endCallByUser } from "@/modules/calls/application/call.service";
 import { authorizeRecord } from "@/shared/auth/access-next";
 
-/** POST ?callId= — hang up (or cancel, if still ringing) a live AI call. */
+/** POST ?callId= - hang up (or cancel, if still ringing) a live AI call. */
 export async function POST(req: Request) {
   const callId = new URL(req.url).searchParams.get("callId");
   if (!callId || !Types.ObjectId.isValid(callId)) {

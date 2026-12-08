@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { resolveGroqModel, groqModelParams } from "@/infrastructure/providers/llm.provider";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
 
     if (!apiKey) {
       return NextResponse.json(
-        { error: "The AI key is not configured — add it in Settings → AI Brain." },
+        { error: "The AI key is not configured - add it in Settings → AI Brain." },
         { status: 400 }
       );
     }

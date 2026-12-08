@@ -1,6 +1,6 @@
 /**
  * Lead use cases. Talks to storage and other areas only through the ports in
- * domain/lead.ports.ts — no Express, no Mongoose.
+ * domain/lead.ports.ts - no Express, no Mongoose.
  */
 import { formatFieldValue } from "@/shared/lib/lead-fields";
 import type { SessionUser } from "@/shared/auth/access";
@@ -194,7 +194,7 @@ export class LeadsService {
       for (const def of defs) {
         const from = formatFieldValue(def, before[def.key]);
         const to = formatFieldValue(def, merged[def.key]);
-        if (from !== to) changes.pushHistory.push(historyEntry(def.label, from || "—", to || "—", by, note));
+        if (from !== to) changes.pushHistory.push(historyEntry(def.label, from || "-", to || "-", by, note));
       }
       changes.set.customFields = merged;
     }
@@ -212,11 +212,11 @@ export class LeadsService {
   async addNote(user: SessionUser, leadId: string, rawText: unknown): Promise<LeadView> {
     if (typeof rawText !== "string" || !rawText.trim()) throw new BadRequestError("Text is required");
     const { lead } = await this.access.lead(user, leadId);
-    // The author is whoever is signed in — never a name sent by the browser.
+    // The author is whoever is signed in - never a name sent by the browser.
     const author = user.name;
     return this.leads.applyChanges(String(lead._id), {
       pushNote: { text: rawText.trim().slice(0, MAX_NOTE_LENGTH), author, createdAt: new Date() },
-      pushHistory: [historyEntry("note", "—", "Added new note/comment", author)],
+      pushHistory: [historyEntry("note", "-", "Added new note/comment", author)],
     });
   }
 

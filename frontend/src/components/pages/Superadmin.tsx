@@ -214,10 +214,9 @@ export default function Superadmin() {
     <div style={{ padding: "28px 28px 60px", fontFamily: "var(--font-sans)", color: "var(--color-text)", boxSizing: "border-box" }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
-        <div>
-          <h2 style={{ fontSize: 22, fontWeight: 800, color: "var(--color-text)", margin: "0 0 4px 0" }}>Platform Superadmin</h2>
-          <p style={{ fontSize: 13, color: "var(--color-text3)", margin: 0 }}>Review platform activity, control customer limits, and compute SaaS pricing margins.</p>
-        </div>
+        <p style={{ fontSize: 13, color: "var(--color-text3)", margin: 0 }}>
+          Review platform activity, control customer limits, and compute SaaS pricing margins.
+        </p>
         <button
           onClick={fetchData}
           style={{
@@ -240,12 +239,12 @@ export default function Superadmin() {
         </button>
       </div>
 
-      {/* Platform keys from .env — used by organizations allowed to run on platform credentials */}
+      {/* Platform keys from .env - used by organizations allowed to run on platform credentials */}
       <div style={{ marginBottom: 28, padding: 20, borderRadius: 16, background: "var(--color-bg2)", border: "1px solid var(--color-bg4)" }}>
         <IntegrationsPanel
           endpoint="/api/superadmin/integrations"
           title="Platform API keys"
-          subtitle="The keys in the server's .env (Groq, ElevenLabs, Plivo, SMTP, Calendly). Organizations marked 'uses platform credentials' run on these — watch their balances here."
+          subtitle="The keys in the server's .env (Groq, ElevenLabs, Plivo, SMTP, Calendly). Organizations marked 'uses platform credentials' run on these - watch their balances here."
         />
       </div>
 

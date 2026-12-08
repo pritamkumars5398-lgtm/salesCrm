@@ -52,7 +52,7 @@ export interface ILead extends Document {
   /** values of the workspace's custom fields, keyed by LeadField.key */
   customFields: Record<string, unknown>;
   tags: string[];
-  /** manual groups only — smart groups are computed from their rules */
+  /** manual groups only - smart groups are computed from their rules */
   groupIds: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;

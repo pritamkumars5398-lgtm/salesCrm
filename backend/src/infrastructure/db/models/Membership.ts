@@ -2,9 +2,9 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 import { defineModel } from "./define-model";
 
 /**
- * owner  — everything, incl. deleting the organization and managing admins
- * admin  — settings, workspaces, members (not the owner), publishing
- * member — works leads/inbox/calls in the workspaces they are given; never sees API keys
+ * owner  - everything, incl. deleting the organization and managing admins
+ * admin  - settings, workspaces, members (not the owner), publishing
+ * member - works leads/inbox/calls in the workspaces they are given; never sees API keys
  */
 export type MemberRole = "owner" | "admin" | "member";
 

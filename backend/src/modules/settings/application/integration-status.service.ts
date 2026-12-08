@@ -7,7 +7,7 @@ import { platformEnv } from "@/modules/settings/application/platform-credentials
 /**
  * Health + usage of every external service a workspace (or the platform's own
  * .env) is wired to. Each check asks the provider directly, with a short
- * timeout, and never returns a key — only its last 4 characters.
+ * timeout, and never returns a key - only its last 4 characters.
  */
 
 export interface UsageLine {
@@ -115,7 +115,7 @@ async function checkApify(get: Resolver): Promise<IntegrationStatus> {
     const limit = Number(r.body?.data?.limits?.maxMonthlyUsageUsd ?? 0);
     s.usage.push({ label: "Platform credit this month (USD)", used: Math.round(used * 100) / 100, limit: limit || undefined });
     s.status = limit && used >= limit ? "error" : limit && used >= limit * 0.8 ? "warning" : "ok";
-    s.detail = limit && used >= limit ? "Monthly Apify credit is used up — scrapers won't start." : "Token works.";
+    s.detail = limit && used >= limit ? "Monthly Apify credit is used up - scrapers won't start." : "Token works.";
   } catch (err) {
     s.status = "error";
     s.detail = failure(err);
@@ -142,7 +142,7 @@ async function checkElevenLabs(get: Resolver): Promise<IntegrationStatus> {
       if (sub.body?.next_character_count_reset_unix) {
         s.usage.push({ label: "Credits reset", text: new Date(sub.body.next_character_count_reset_unix * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) });
       }
-      if (limit && used >= limit) problems.push("Out of credits — calls will fail.");
+      if (limit && used >= limit) problems.push("Out of credits - calls will fail.");
       else if (limit && used >= limit * 0.9) problems.push("Almost out of credits.");
     } else if (sub.status === 401 && /permission/i.test(JSON.stringify(sub.body))) {
       problems.push("Key works but can't read credits (give it the user_read permission to see them here).");
@@ -151,7 +151,7 @@ async function checkElevenLabs(get: Resolver): Promise<IntegrationStatus> {
       s.detail = "The ElevenLabs key is invalid.";
       return s;
     }
-    if (!agent.value) problems.push("No voice agent selected — open Settings → Voice Calls → Check & fix ElevenLabs.");
+    if (!agent.value) problems.push("No voice agent selected - open Settings → Voice Calls → Check & fix ElevenLabs.");
     else if (agentRes && agentRes.status !== 200) problems.push(`The selected agent (${agent.value.slice(0, 14)}…) isn't in this ElevenLabs account.`);
     const fatal = problems.some((p) => /Out of credits|isn't in this|No voice agent/.test(p));
     s.status = fatal ? "error" : problems.length ? "warning" : "ok";
@@ -188,7 +188,7 @@ async function checkPlivo(get: Resolver): Promise<IntegrationStatus> {
     const caller = get("callerPhone", "PLIVO_FROM_NUMBER").value;
     if (caller) s.usage.push({ label: "Calling number", text: `+${caller.replace(/\D/g, "")}` });
     s.status = Number.isFinite(credits) && credits <= 1 ? "warning" : "ok";
-    s.detail = s.status === "warning" ? "Balance is almost empty — calls will stop." : "Account works.";
+    s.detail = s.status === "warning" ? "Balance is almost empty - calls will stop." : "Account works.";
   } catch (err) {
     s.status = "error";
     s.detail = failure(err);
@@ -264,7 +264,7 @@ async function checkWhatsApp(get: Resolver): Promise<IntegrationStatus> {
       s.status = Number(r.body?.balance) <= 1 ? "warning" : "ok";
       s.detail = "Account works.";
     } else {
-      s.detail = "WireWeb has no status API — send a test message from Settings → WhatsApp to confirm.";
+      s.detail = "WireWeb has no status API - send a test message from Settings → WhatsApp to confirm.";
     }
   } catch (err) {
     s.status = "error";
@@ -284,7 +284,7 @@ async function checkSms(get: Resolver): Promise<IntegrationStatus> {
     return s;
   }
   s.usage.push({ label: "Sender", text: from });
-  s.detail = provider === "Plivo" ? "Uses the Plivo account — see its balance above." : "Saved (send a test SMS from Settings → SMS to confirm).";
+  s.detail = provider === "Plivo" ? "Uses the Plivo account - see its balance above." : "Saved (send a test SMS from Settings → SMS to confirm).";
   return s;
 }
 

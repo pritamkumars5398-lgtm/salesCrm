@@ -40,19 +40,19 @@ const OUTREACH_CHANNELS = [
 
 function SectionLabel({ children, collapsed }: { children: React.ReactNode; collapsed?: boolean }) {
   if (collapsed) {
-    return <div style={{ height: 1, background: "var(--color-bg4)", margin: "7px 8px 4px" }} />;
+    return <div style={{ height: 1, background: "var(--color-bg4)", margin: "8px 12px 4px", opacity: 0.45 }} />;
   }
   return (
     <p
       style={{
         fontSize: 9.5,
-        fontWeight: 500,
+        fontWeight: 600,
         textTransform: "uppercase",
-        letterSpacing: "0.08em",
+        letterSpacing: "0.1em",
         color: "var(--color-text4)",
-        padding: "0 10px",
-        marginTop: 8,
-        marginBottom: 1,
+        padding: "0 12px",
+        marginTop: 12,
+        marginBottom: 4,
       }}
     >
       {children}
@@ -84,8 +84,8 @@ function NavItem({
       onClick={onClick}
       className={`nav-item ${active ? "active" : ""}`}
       style={{
-        marginBottom: 0,
-        padding: collapsed ? "3px 0" : "3px 8px",
+        marginBottom: 1,
+        padding: collapsed ? "8px 0" : undefined,
         justifyContent: collapsed ? "center" : undefined,
         display: "flex",
         alignItems: "center",
@@ -94,32 +94,18 @@ function NavItem({
       title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
     >
-      <span
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: "var(--radius-md)",
-          background: active ? "var(--color-primary-subtle)" : "transparent",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-          transition: "background var(--transition-fast)",
-        }}
-      >
-        <Icon size={14} />
-      </span>
+      <Icon size={15} stroke={1.6} style={{ opacity: active ? 1 : 0.72, flexShrink: 0 }} />
       {!collapsed && (
         <>
           <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
           {badge}
           {pulseBadge && (
-            <span style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16 }}>
+            <span style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14 }}>
               <span
                 className="animate-ping"
-                style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--color-green)", opacity: 0.5 }}
+                style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--color-green)", opacity: 0.45 }}
               />
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-green)", display: "block", position: "relative" }} />
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--color-green)", display: "block", position: "relative" }} />
             </span>
           )}
         </>
@@ -133,16 +119,17 @@ function CountBadge({ count, color }: { count: number; color?: string }) {
     <span
       style={{
         fontSize: 10,
-        fontWeight: 500,
-        padding: "1px 6px",
-        borderRadius: "var(--radius-full)",
-        background: color ? `${color}22` : "var(--color-bg4)",
-        color: color ?? "var(--color-text2)",
+        fontWeight: 600,
+        padding: "2px 7px",
+        borderRadius: 999,
+        background: color ? `color-mix(in srgb, ${color} 16%, transparent)` : "var(--color-bg3)",
+        color: color ?? "var(--color-text3)",
         fontFamily: "var(--font-mono)",
-        lineHeight: 1.6,
+        lineHeight: 1.4,
+        letterSpacing: "-0.02em",
       }}
     >
-      {count}
+      {count > 999 ? `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k` : count}
     </span>
   );
 }
@@ -159,7 +146,7 @@ export default function Sidebar() {
 
   const isMobile = useIsMobile();
 
-  // On phones the sidebar is an overlay drawer — dismiss it once a destination is picked.
+  // On phones the sidebar is an overlay drawer - dismiss it once a destination is picked.
   function navigate(path: string) {
     router.push(path);
     if (isMobile) setSidebarOpenMobile(false);
@@ -230,7 +217,7 @@ export default function Sidebar() {
   const nearLimit = usagePct >= 80;
 
   const collapsed = sidebarCollapsed && !isMobile;
-  const sidebarWidth = collapsed ? 64 : 240;
+  const sidebarWidth = collapsed ? 68 : 248;
 
   return (
     <>
@@ -241,8 +228,8 @@ export default function Sidebar() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(15, 23, 42, 0.4)",
-            backdropFilter: "blur(2px)",
+            background: "rgba(15, 23, 42, 0.45)",
+            backdropFilter: "blur(3px)",
             zIndex: 90,
           }}
         />
@@ -253,9 +240,9 @@ export default function Sidebar() {
           width: sidebarWidth,
           minWidth: isMobile ? 0 : sidebarWidth,
           height: "100vh",
-          background: isMobile ? "var(--color-bg2)" : "transparent",
+          background: "var(--color-bg)",
           backdropFilter: isMobile ? "blur(16px)" : undefined,
-          borderRight: isMobile ? "1px solid var(--color-bg4)" : "none",
+          borderRight: "none",
           display: "flex",
           flexDirection: "column",
           flexShrink: 0,
@@ -267,14 +254,14 @@ export default function Sidebar() {
           bottom: isMobile ? 0 : undefined,
           transform: isMobile ? (sidebarOpenMobile ? "translateX(0)" : "translateX(-100%)") : "none",
           transition: "width 0.2s ease, min-width 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-          padding: isMobile ? 0 : "6px 0 6px 8px",
+          padding: 0,
         }}
       >
       <div
         style={{
-          padding: collapsed ? "0" : "0 12px",
-          height: 44,
-          borderBottom: "1px solid var(--color-bg4)",
+          padding: collapsed ? "0" : "0 14px",
+          height: 52,
+          borderBottom: "none",
           display: "flex",
           alignItems: "center",
           justifyContent: collapsed ? "center" : "space-between",
@@ -331,12 +318,12 @@ export default function Sidebar() {
       </div>
 
       {/* ── Scrollable Content ── */}
-      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "4px 6px 0" }}>
+      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "6px 8px 10px" }}>
 
         {currentPage === "superadmin" ? (
           <>
             <SectionLabel collapsed={collapsed}>Admin Portal</SectionLabel>
-            <div style={{ padding: "0 4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <NavItem
                 id="superadmin"
                 label="Superadmin Portal"
@@ -347,7 +334,7 @@ export default function Sidebar() {
               />
             </div>
             <SectionLabel collapsed={collapsed}>Client Access</SectionLabel>
-            <div style={{ padding: "0 4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <NavItem
                 id="dashboard"
                 label="Switch to Agent CRM"
@@ -360,122 +347,55 @@ export default function Sidebar() {
           </>
         ) : (
           <>
-            {/* ── Agent Status Card ── */}
-            {activeAgent && !collapsed && (() => {
-              const hasOutreach = inOutreachCount > 0;
-              return (
-                <div
-                  style={{
-                    margin: "2px 2px 0",
-                    padding: "6px 8px",
-                    borderRadius: "var(--radius-lg)",
-                    background: "var(--color-primary-subtle)",
-                    border: "1px solid rgba(31,122,58,0.15)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {/* Status dot */}
-                    <span style={{ position: "relative", display: "inline-flex" }}>
-                      {activeAgent.status === "active" && (
-                        <span
-                          style={{
-                            position: "absolute",
-                            width: "100%",
-                            height: "100%",
-                            borderRadius: "50%",
-                            background: "var(--color-green)",
-                            animation: "pulse-ring 1.8s ease-out infinite",
-                            opacity: 0.5,
-                          }}
-                        />
-                      )}
-                      <span
-                        style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: "50%",
-                          background: activeAgent.status === "active" ? "var(--color-green)" : "var(--color-text4)",
-                          display: "block",
-                          position: "relative",
-                        }}
-                      />
-                    </span>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: "var(--color-primary-light)", flex: 1 }}>
-                      Workspace
-                    </span>
-                    {inOutreachCount > 0 && (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: "1px 7px",
-                          borderRadius: "var(--radius-full)",
-                          background: "var(--color-green-bg)",
-                          color: "var(--color-green)",
-                        }}
-                      >
-                        {inOutreachCount} live
-                      </span>
-                    )}
+            {activeAgent && !collapsed && (
+              <div
+                style={{
+                  margin: "4px 4px 2px",
+                  padding: "8px 10px",
+                  borderRadius: 12,
+                  background: "var(--color-bg2)",
+                  border: "1px solid color-mix(in srgb, var(--color-bg4) 55%, transparent)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+                  {activeAgent.status === "active" && (
                     <span
                       style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: "1px 6px",
-                        borderRadius: "var(--radius-full)",
-                        background: "rgba(31,122,58,0.12)",
-                        color: "var(--color-primary-light)",
-                        fontFamily: "var(--font-mono)",
+                        position: "absolute",
+                        inset: -2,
+                        borderRadius: "50%",
+                        background: "var(--color-green)",
+                        animation: "pulse-ring 1.8s ease-out infinite",
+                        opacity: 0.35,
                       }}
-                    >
-                      {activeAgent.leadCount}
-                    </span>
-                  </div>
-
-                  {/* Outreach progress bar */}
-                  {hasOutreach && (
-                    <div style={{ marginTop: 4 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
-                        <span style={{ fontSize: 9.5, fontWeight: 600, color: "var(--color-green)" }}>
-                          {outreachPct >= 100 ? "✓ Outreach done" : `${inOutreachCount} in outreach`}
-                        </span>
-                        <span style={{ fontSize: 9.5, color: "var(--color-text3)" }}>{outreachPct}%</span>
-                      </div>
-                      <div style={{ height: 3, borderRadius: 99, background: "rgba(31,122,58,0.15)", overflow: "hidden" }}>
-                        <div
-                          style={{
-                            height: "100%",
-                            width: `${outreachPct}%`,
-                            borderRadius: 99,
-                            background: "linear-gradient(90deg, var(--color-green), #059669)",
-                            transition: "width 0.5s ease",
-                            position: "relative",
-                            overflow: "hidden",
-                          }}
-                        >
-                          {outreachPct < 100 && (
-                            <span
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)",
-                                animation: "shimmer 1.4s infinite",
-                              }}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    />
                   )}
-                </div>
-              );
-            })()}
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: "50%",
+                      background: activeAgent.status === "active" ? "var(--color-green)" : "var(--color-text4)",
+                      display: "block",
+                      position: "relative",
+                    }}
+                  />
+                </span>
+                <span style={{ fontSize: 11.5, fontWeight: 500, color: "var(--color-text2)", flex: 1, minWidth: 0, letterSpacing: "-0.01em" }}>
+                  {inOutreachCount > 0
+                    ? `${inOutreachCount} in outreach · ${outreachPct}%`
+                    : `${activeAgent.leadCount || 0} leads`}
+                </span>
+              </div>
+            )}
 
-            {/* ── Admin (superadmins only) — at the top so it's always in view ── */}
             {isSuperadmin && (
               <>
                 <SectionLabel collapsed={collapsed}>Admin</SectionLabel>
-                <div style={{ padding: "0 4px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                   <NavItem
                     id="superadmin"
                     label="Superadmin panel"
@@ -488,9 +408,8 @@ export default function Sidebar() {
               </>
             )}
 
-            {/* ── Navigation ── */}
             <SectionLabel collapsed={collapsed}>Navigation</SectionLabel>
-            <nav style={{ padding: "0 4px", display: "flex", flexDirection: "column" }}>
+            <nav style={{ display: "flex", flexDirection: "column", gap: 1 }}>
               {NAV_ITEMS.map(({ id, label, Icon }) => (
                 <NavItem
                   key={id}
@@ -515,10 +434,9 @@ export default function Sidebar() {
               ))}
             </nav>
 
-            {/* ── Outreach Channels ── */}
             <SectionLabel collapsed={collapsed}>Channels</SectionLabel>
-            <div style={{ padding: "0 2px", display: "flex", flexDirection: "column", gap: 1, marginBottom: 2 }}>
-              {OUTREACH_CHANNELS.map(({ key, label, Icon, color, bg, enabledKey, valueKey }) => {
+            <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              {OUTREACH_CHANNELS.map(({ key, label, Icon, color, enabledKey, valueKey }) => {
                 const soon    = isComingSoonChannel(key);
                 const enabled = !soon && outreach[enabledKey] !== "false";
                 const value   = soon ? COMING_SOON_LABEL : outreach[valueKey] || (channelStates[key === "voice" ? "calls" : key] === "active" ? "Active" : "");
@@ -535,67 +453,44 @@ export default function Sidebar() {
                       if (isVoice) navigate(`/voice-inbox/${agentId}`);
                       else navigate(`/inbox/${agentId}?channel=${key}`);
                     }}
+                    className={isActive ? "nav-item active" : "nav-item"}
                     style={{
-                      display: "flex",
-                      alignItems: "center",
                       justifyContent: collapsed ? "center" : undefined,
-                      gap: collapsed ? 0 : 6,
-                      padding: collapsed ? "3px 0" : "3px 8px",
-                      borderRadius: "var(--radius-md)",
-                      // Keep channels light: tint only when selected, not a full colored pill
-                      background: isActive ? "var(--color-primary-subtle)" : "transparent",
-                      opacity: soon ? 0.55 : enabled ? 1 : 0.45,
-                      transition: "opacity var(--transition-fast), background var(--transition-fast)",
-                      border: "none",
-                      width: "100%",
-                      textAlign: "left",
+                      opacity: soon ? 0.5 : enabled ? 1 : 0.5,
                       cursor: soon ? "default" : "pointer",
-                      font: "inherit",
-                      color: "inherit",
                     }}
                     title={
                       collapsed
-                          ? `${label}: ${soon ? COMING_SOON_LABEL : enabled && value ? value : enabled ? "Not configured" : "Disabled"}`
-                          : undefined
+                        ? `${label}: ${soon ? COMING_SOON_LABEL : enabled && value ? value : enabled ? "Not configured" : "Disabled"}`
+                        : undefined
                     }
                   >
-                    <span
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: "var(--radius-md)",
-                        background: enabled ? "var(--color-bg3)" : "transparent",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Icon size={12} style={{ color: enabled ? color : "var(--color-text4)", opacity: enabled ? 0.9 : 1 }} />
-                    </span>
+                    <Icon size={15} stroke={1.6} style={{ color: enabled || soon ? color : "var(--color-text4)", opacity: enabled ? 0.95 : 0.7, flexShrink: 0 }} />
                     {!collapsed && (
                       <>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <p style={{ fontSize: 11.5, fontWeight: 500, color: "var(--color-text)", margin: 0, lineHeight: 1.15 }}>
+                          <p style={{ fontSize: 12.5, fontWeight: isActive ? 600 : 500, color: "inherit", margin: 0, lineHeight: 1.2, letterSpacing: "-0.01em" }}>
                             {label}
                           </p>
                           <p
-                            style={{ fontSize: 9.5, color: "var(--color-text3)", margin: 0, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                            style={{ fontSize: 10, color: "var(--color-text3)", margin: 0, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                             title={value}
                           >
                             {soon ? COMING_SOON_LABEL : enabled && value ? value : enabled ? "Not configured" : "Disabled"}
                           </p>
                         </div>
-                        {!soon && <span
-                          style={{
-                            width: 5,
-                            height: 5,
-                            borderRadius: "50%",
-                            background: enabled ? "var(--color-green)" : "var(--color-bg5)",
-                            flexShrink: 0,
-                            opacity: enabled ? 0.85 : 1,
-                          }}
-                        />}
+                        {!soon && (
+                          <span
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: "50%",
+                              background: enabled ? "var(--color-green)" : "var(--color-bg5)",
+                              flexShrink: 0,
+                              boxShadow: enabled ? "0 0 0 3px color-mix(in srgb, var(--color-green) 18%, transparent)" : "none",
+                            }}
+                          />
+                        )}
                       </>
                     )}
                   </button>
@@ -603,9 +498,8 @@ export default function Sidebar() {
               })}
             </div>
 
-            {/* ── Config ── */}
             <SectionLabel collapsed={collapsed}>Config</SectionLabel>
-            <div style={{ padding: "0 4px", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <NavItem
                 id="settings"
                 label="Settings"
@@ -625,11 +519,12 @@ export default function Sidebar() {
                     <span
                       style={{
                         fontSize: 10,
-                        fontWeight: 500,
-                        padding: "1px 6px",
-                        borderRadius: "var(--radius-full)",
-                        background: nearLimit ? "var(--color-red-bg)" : "var(--color-bg4)",
-                        color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
+                        fontWeight: 600,
+                        padding: "2px 7px",
+                        borderRadius: 999,
+                        background: nearLimit ? "var(--color-red-bg)" : "var(--color-bg3)",
+                        color: nearLimit ? "var(--color-red)" : "var(--color-text3)",
+                        letterSpacing: "-0.01em",
                       }}
                     >
                       {PLANS[miniUsage.planId].name}
@@ -644,72 +539,61 @@ export default function Sidebar() {
         )}
       </div>
 
-      {/* ── Usage Mini-bar (Footer) ── */}
       {miniUsage && !collapsed && (
         <div
           style={{
-            padding: "8px",
-            borderTop: "1px solid var(--color-bg4)",
+            padding: "10px 12px 12px",
+            borderTop: "1px solid color-mix(in srgb, var(--color-bg4) 45%, transparent)",
             flexShrink: 0,
           }}
         >
-          <div
-            style={{
-              padding: "8px 10px",
-              borderRadius: "var(--radius-lg)",
-              background: "var(--color-bg3)",
-              border: "1px solid var(--color-bg4)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-              <span style={{ fontSize: 10, fontWeight: 400, color: "var(--color-text3)" }}>
-                Monthly quota
-              </span>
-              <span
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 500,
-                  color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
-                  fontFamily: "var(--font-mono)",
-                }}
-              >
-                {miniUsage.leadsScraped}/{miniUsage.leadsLimit === -1 ? "∞" : miniUsage.leadsLimit}
-              </span>
-            </div>
-            <div style={{ height: 4, borderRadius: 99, background: "var(--color-bg4)", overflow: "hidden" }}>
-              <div
-                style={{
-                  height: "100%",
-                  width: miniUsage.leadsLimit === -1 ? "5%" : `${usagePct}%`,
-                  borderRadius: 99,
-                  background: nearLimit ? "var(--color-red)" : planColor,
-                  transition: "width 0.4s ease",
-                }}
-              />
-            </div>
-            {nearLimit && (
-              <button
-                onClick={() => navigate(`/plans/${activeAgent?._id || "default"}`)}
-                style={{
-                  width: "100%",
-                  marginTop: 8,
-                  padding: "5px 0",
-                  borderRadius: "var(--radius-md)",
-                  background: "var(--color-red-bg)",
-                  color: "var(--color-red)",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  border: "1px solid rgba(239,68,68,0.2)",
-                  cursor: "pointer",
-                  transition: "background var(--transition-fast)",
-                }}
-                onMouseEnter={(e) => ((e.currentTarget as HTMLButtonElement).style.background = "rgba(239,68,68,0.15)")}
-                onMouseLeave={(e) => ((e.currentTarget as HTMLButtonElement).style.background = "var(--color-red-bg)")}
-              >
-                Upgrade plan →
-              </button>
-            )}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <span style={{ fontSize: 10.5, fontWeight: 500, color: "var(--color-text3)", letterSpacing: "0.02em" }}>
+              Monthly quota
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
+                fontFamily: "var(--font-mono)",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {miniUsage.leadsScraped}/{miniUsage.leadsLimit === -1 ? "∞" : miniUsage.leadsLimit}
+            </span>
           </div>
+          <div style={{ height: 3, borderRadius: 99, background: "var(--color-bg3)", overflow: "hidden" }}>
+            <div
+              style={{
+                height: "100%",
+                width: miniUsage.leadsLimit === -1 ? "5%" : `${usagePct}%`,
+                borderRadius: 99,
+                background: nearLimit ? "var(--color-red)" : planColor,
+                transition: "width 0.4s ease",
+              }}
+            />
+          </div>
+          {nearLimit && (
+            <button
+              onClick={() => navigate(`/plans/${activeAgent?._id || "default"}`)}
+              style={{
+                width: "100%",
+                marginTop: 8,
+                padding: "6px 0",
+                borderRadius: 10,
+                background: "var(--color-red-bg)",
+                color: "var(--color-red)",
+                fontSize: 11.5,
+                fontWeight: 600,
+                border: "none",
+                cursor: "pointer",
+                letterSpacing: "-0.01em",
+              }}
+            >
+              Upgrade plan
+            </button>
+          )}
         </div>
       )}
     </aside>

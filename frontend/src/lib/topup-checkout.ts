@@ -21,13 +21,13 @@ export async function buyTopUp(agentId: string, packId: string, toast: (msg: str
       window.dispatchEvent(new Event(USAGE_CHANGED_EVENT));
       return true;
     }
-    const result = await openRazorpayCheckout(checkout, (reason) => toast(`Payment failed: ${reason} — you can try again in the same window.`, "error"));
+    const result = await openRazorpayCheckout(checkout, (reason) => toast(`Payment failed: ${reason} - you can try again in the same window.`, "error"));
     if (!result) {
-      toast("Payment window closed — nothing was charged.");
+      toast("Payment window closed - nothing was charged.");
       return false;
     }
     await apiPost("/api/billing/verify", { agentId, ...result });
-    toast(`Payment received — ${label} added. They never expire.`, "success");
+    toast(`Payment received - ${label} added. They never expire.`, "success");
     window.dispatchEvent(new Event(USAGE_CHANGED_EVENT));
     return true;
   } catch (err) {

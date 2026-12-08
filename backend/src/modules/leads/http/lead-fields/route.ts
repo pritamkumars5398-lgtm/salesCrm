@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { LeadField } from "@/infrastructure/db/models/LeadField";
@@ -8,7 +8,7 @@ import { LEAD_FIELD_TYPES, MAX_FIELDS_PER_WORKSPACE, toFieldKey, cleanOptions, L
 
 const RESERVED_KEYS = new Set(["status", "tags", "email", "phone", "company", "name", "source", "location", "website"]);
 
-/** GET ?agentId — the workspace's custom lead fields, in display order. */
+/** GET ?agentId - the workspace's custom lead fields, in display order. */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   return NextResponse.json(await getFieldDefs(access.agentId));
 }
 
-/** POST { agentId, label, type, options?, aiFill?, description? } — add a field. */
+/** POST { agentId, label, type, options?, aiFill?, description? } - add a field. */
 export async function POST(req: Request) {
   await connectDB();
   const body = await req.json().catch(() => ({}));

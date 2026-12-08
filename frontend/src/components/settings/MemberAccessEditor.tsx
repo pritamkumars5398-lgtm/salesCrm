@@ -23,8 +23,8 @@ export default function MemberAccessEditor({ value, workspaces, canGrantAdmin, o
         value={value.role}
         onChange={(e) => onChange({ ...value, role: e.target.value as MemberAccess["role"], allWorkspaces: e.target.value === "admin" ? true : value.allWorkspaces })}
       >
-        <option value="member">Member — works leads, can&apos;t change settings</option>
-        {(canGrantAdmin || value.role === "admin") && <option value="admin">Admin — full access except billing &amp; owner</option>}
+        <option value="member">Member - works leads, can&apos;t change settings</option>
+        {(canGrantAdmin || value.role === "admin") && <option value="admin">Admin - full access except billing &amp; owner</option>}
       </select>
       {value.role === "member" && (
         <div className="flex flex-col gap-1 rounded-lg border border-bg4 p-2">

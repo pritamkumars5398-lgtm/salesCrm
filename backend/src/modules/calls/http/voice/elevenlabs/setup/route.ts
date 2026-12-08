@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Agent } from "@/infrastructure/db/models/Agent";
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       listAgentLlms(ctx.apiKey),
       listAccountVoices(ctx.apiKey).catch(() => []),
     ]);
-    // The same ElevenLabs agent can serve several workspaces — a change affects all of them.
+    // The same ElevenLabs agent can serve several workspaces - a change affects all of them.
     let sharedWith: string[] = [];
     if (ctx.access.organizationId) {
       const siblings = await Agent.find({ organizationId: ctx.access.organizationId, deletedAt: null, _id: { $ne: ctx.access.agentId } }).select("_id name").lean();
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   }
 }
 
-/** PUT { agentId, llm?, temperature?, voiceId?, voiceName?, publicOwnerId?, ttsModel?, speed?, stability?, similarity? } — save on the agent. */
+/** PUT { agentId, llm?, temperature?, voiceId?, voiceName?, publicOwnerId?, ttsModel?, speed?, stability?, similarity? } - save on the agent. */
 export async function PUT(req: Request) {
   await connectDB();
   const body = await req.json().catch(() => ({}));

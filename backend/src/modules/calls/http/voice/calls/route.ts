@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types, PipelineStage } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -46,6 +46,15 @@ export async function GET(req: Request) {
   const dateTo = searchParams.get("dateTo") || "";
 
   await connectDB();
+  // Repair older rows: AI/bridge failures that were wrongly stored as completed.
+  await Call.updateMany(
+    {
+      agentId: new Types.ObjectId(agentId),
+      status: "completed",
+      error: { $regex: /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field/i },
+    },
+    { $set: { status: "failed" } }
+  );
   const match: Record<string, unknown> = { agentId: new Types.ObjectId(agentId), isTest: { $ne: true }, leadId: { $type: "objectId" } };
   if (dateFrom || dateTo) {
     const range: Record<string, Date> = {};
@@ -140,7 +149,7 @@ export async function GET(req: Request) {
         },
       },
     ]),
-    // Today / yesterday totals — always unfiltered so the header chips show the day, not the list filter
+    // Today / yesterday totals - always unfiltered so the header chips show the day, not the list filter
     Call.aggregate([
       { $match: baseMatch },
       {
@@ -186,7 +195,7 @@ export async function GET(req: Request) {
     yesterdayCalls: daily.yesterdayCalls,
   };
   delete (stats as { _id?: unknown })._id;
-  // live lead calls vs. how many may run at once — the "Call selected" queue fills free lines from this
+  // live lead calls vs. how many may run at once - the "Call selected" queue fills free lines from this
   const slots = await callSlots(agentId);
   return NextResponse.json({ rows, stats, slots });
 }

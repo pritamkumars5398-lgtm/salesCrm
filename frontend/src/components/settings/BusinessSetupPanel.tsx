@@ -9,7 +9,7 @@ import CreateWorkspaceModal from "@/components/workspace/CreateWorkspaceModal";
 
 /**
  * The customer's one "Your business" page: what they sell, who to reach and how
- * the AI should talk — in three short cards, with rarely-used fields folded away.
+ * the AI should talk - in three short cards, with rarely-used fields folded away.
  * Same settings keys as the old Business Profile + AI Sales Playbook pages.
  */
 
@@ -25,14 +25,14 @@ const ABOUT: Field[] = [
 
 const AUDIENCE: Field[] = [
   { key: "industry", label: "Industry of your leads", placeholder: "e.g. Hotels, Dentists, Real estate", hint: "Used to find new leads" },
-  { key: "targetCompanySize", label: "Company size", type: "select", options: ["Any", "1–10 (Micro)", "11–50 (Small)", "51–200 (Mid-market)", "201–1000 (Growth)", "1000+ (Enterprise)"] },
-  { key: "targetCustomer", label: "Your ideal customer", placeholder: "e.g. Owners of 10–100 room hotels" },
+  { key: "targetCompanySize", label: "Company size", type: "select", options: ["Any", "1-10 (Micro)", "11-50 (Small)", "51-200 (Mid-market)", "201-1000 (Growth)", "1000+ (Enterprise)"] },
+  { key: "targetCustomer", label: "Your ideal customer", placeholder: "e.g. Owners of 10-100 room hotels" },
 ];
 
 const AI_TALK: Field[] = [
   { key: "aiPersonaName", label: "AI agent's name", placeholder: "e.g. Priya", hint: "Used on calls and in messages" },
   { key: "callGoal", label: "Goal of every conversation", placeholder: "e.g. Book a 20-minute demo" },
-  { key: "businessServices", label: "Your products or services in detail", type: "textarea", placeholder: "List what you offer, key features and benefits…", hint: "The AI picks the 2–3 points that matter most to each lead" },
+  { key: "businessServices", label: "Your products or services in detail", type: "textarea", placeholder: "List what you offer, key features and benefits…", hint: "The AI picks the 2-3 points that matter most to each lead" },
 ];
 
 const MORE: Field[] = [
@@ -44,7 +44,7 @@ const MORE: Field[] = [
 ];
 
 const ALERTS: Field[] = [
-  { key: "ownerInterestAlerts", label: "Email me when a lead is interested", type: "select", options: ["On", "Off"], hint: "When a lead shows interest on a call, on WhatsApp or by email — at most one email per lead a day" },
+  { key: "ownerInterestAlerts", label: "Email me when a lead is interested", type: "select", options: ["On", "Off"], hint: "When a lead shows interest on a call, on WhatsApp or by email - at most one email per lead a day" },
   { key: "ownerAlertEmail", label: "Send alerts to", placeholder: "you@yourbusiness.com", hint: "Leave empty to use the account owner's login email. Separate several with commas." },
 ];
 
@@ -141,7 +141,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't save");
       setSaved(values);
-      showToast("Saved — your AI uses this from now on");
+      showToast("Saved - your AI uses this from now on");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't save", "error");
     } finally {
@@ -163,7 +163,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     router.push(`/settings/${id}?tab=business`);
   }
 
-  /** Fill the form with another workspace's business details — nothing is saved until Save. */
+  /** Fill the form with another workspace's business details - nothing is saved until Save. */
   async function copyFromWorkspace(id: string) {
     const src = agents.find((a) => a._id === id);
     setCopyFrom("");
@@ -174,7 +174,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
       for (const key of ALL_KEYS) picked[key] = d?.[key] ?? "";
       picked.leadLocations = JSON.stringify(parseLocations(picked));
       setValues(picked);
-      showToast(`Copied from "${src.name}" — change what's different, then Save`);
+      showToast(`Copied from "${src.name}" - change what's different, then Save`);
     } catch {
       showToast("Couldn't copy from that business", "error");
     }
@@ -238,7 +238,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
           </div>
         </div>
         <p className="text-[12px] text-text3 m-0">
-          Each workspace is its own business — with its own name, places, AI behaviour, leads and inbox. Changes on this page apply only to <strong className="text-text2">{activeAgent?.name}</strong>.
+          Each workspace is its own business - with its own name, places, AI behaviour, leads and inbox. Changes on this page apply only to <strong className="text-text2">{activeAgent?.name}</strong>.
         </p>
       </section>
 
@@ -331,7 +331,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
             className="flex items-center gap-1 text-[12.5px] font-semibold text-text2 bg-transparent border-none p-0 cursor-pointer"
           >
             {showMore ? <IconChevronUp size={15} /> : <IconChevronDown size={15} />} More options
-            <span className="font-normal text-text3">— prices, objections, extra rules, brochure, follow-ups</span>
+            <span className="font-normal text-text3">- prices, objections, extra rules, brochure, follow-ups</span>
           </button>
         </div>
         {showMore && MORE.map(renderField)}

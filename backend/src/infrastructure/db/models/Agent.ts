@@ -4,7 +4,7 @@ import { defineModel } from "./define-model";
 /**
  * A workspace: one business line of an organization (e.g. "IT Services",
  * "Hotel CRM"), with its own leads, settings, AI playbook and schedules.
- * Kept under the historical "Agent" name — every collection references agentId.
+ * Kept under the historical "Agent" name - every collection references agentId.
  */
 export interface IAgent extends Document {
   name: string;

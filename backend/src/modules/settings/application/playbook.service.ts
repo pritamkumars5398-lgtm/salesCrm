@@ -45,7 +45,7 @@ export function businessBrief(p: Playbook, opts: { detailChars?: number } = {}):
   if (p.businessServices) lines.push(`- Details (products / services / features): ${clip(p.businessServices.replace(/\s*\n\s*/g, "; "), opts.detailChars ?? 1500)}`);
   lines.push(p.pricingInfo
     ? `- Pricing we may share: ${clip(p.pricingInfo.replace(/\s*\n\s*/g, "; "), 600)}`
-    : "- Pricing: not provided — never quote a price; offer to have the team share it.");
+    : "- Pricing: not provided - never quote a price; offer to have the team share it.");
   lines.push(`- Goal of every conversation: ${p.callGoal || "set up a short call with our team"}`);
   if (p.objectionHandling) lines.push(`- Common objections and how to answer them: ${clip(p.objectionHandling.replace(/\s*\n\s*/g, "; "), 800)}`);
   if (p.businessWebsite) lines.push(`- Our website: ${p.businessWebsite}`);
@@ -93,9 +93,9 @@ export function aiFillInstructions(defs: LeadFieldDef[]): string {
           : d.type === "number" ? "a number"
             : d.type === "date" ? "a date YYYY-MM-DD"
               : "short text";
-    return `  - "${d.key}" (${d.label}${d.description ? ` — ${d.description}` : ""}): ${kind}`;
+    return `  - "${d.key}" (${d.label}${d.description ? ` - ${d.description}` : ""}): ${kind}`;
   });
-  return `Fields to fill ONLY from what the LEAD themselves clearly said — never from our own messages, assumptions or the business type (omit a field when unsure — never guess):\n${lines.join("\n")}`;
+  return `Fields to fill ONLY from what the LEAD themselves clearly said - never from our own messages, assumptions or the business type (omit a field when unsure - never guess):\n${lines.join("\n")}`;
 }
 
 /**
@@ -127,7 +127,7 @@ export async function applyAiFieldValues(
     set[`customFields.${def.key}`] = value;
     history.push({
       field: def.label,
-      from: formatFieldValue(def, current[def.key]) || "—",
+      from: formatFieldValue(def, current[def.key]) || "-",
       to: formatFieldValue(def, value),
       by: "AI",
       at: new Date(),

@@ -35,7 +35,7 @@ export default function GroupEditor({ fields, initial, onCancel, onSave }: Props
     setRules((list) => list.map((r, idx) => {
       if (idx !== i) return r;
       const next = { ...r, ...patch };
-      // A new field may not support the old operator — fall back to its first one.
+      // A new field may not support the old operator - fall back to its first one.
       if (patch.field !== undefined) {
         const info = ruleFieldInfo(next.field, fields);
         const ops = info ? OPS_BY_TYPE[info.type] : [];
@@ -142,7 +142,7 @@ export default function GroupEditor({ fields, initial, onCancel, onSave }: Props
           className="form-input"
           rows={3}
           maxLength={1500}
-          placeholder="e.g. They already use another software — focus on how easy switching is and the free data migration."
+          placeholder="e.g. They already use another software - focus on how easy switching is and the free data migration."
           value={playbook}
           onChange={(e) => setPlaybook(e.target.value)}
         />

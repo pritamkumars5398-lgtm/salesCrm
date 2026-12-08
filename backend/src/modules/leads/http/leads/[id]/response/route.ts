@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
@@ -26,7 +26,7 @@ What we offer: ${playbook.offerSummary || playbook.businessServices.slice(0, 400
 Our goal: ${playbook.callGoal || "a short call with our team"}
 Lead Name: ${lead.fullName}
 Sender Name: ${senderName}
-${calendlyLink ? `Booking link: ${calendlyLink}` : "We have NO booking link — never invent one; ask which day and time suits them instead."}
+${calendlyLink ? `Booking link: ${calendlyLink}` : "We have NO booking link - never invent one; ask which day and time suits them instead."}
 
 ${history?.hasHistory ? `What already happened with them (don't repeat it):\n${history.timeline}\n\n` : ""}Write a very short (2-3 sentences max) email thanking them for their interest and moving them to our goal${calendlyLink ? " with the booking link" : ""}.
 Return ONLY valid JSON:
@@ -80,7 +80,7 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
   const label = action === "interested" ? "Yes, I'm interested" : "Not right now";
   const color = action === "interested" ? "#df2a2a" : "#475569";
   return page(`
-        <h2>${action === "interested" ? "Great — one click to confirm" : "Confirm your choice"}</h2>
+        <h2>${action === "interested" ? "Great - one click to confirm" : "Confirm your choice"}</h2>
         <form method="POST" action="/api/leads/${encodeURIComponent(id)}/response?action=${action}">
           <button type="submit" style="margin-top:16px; padding:12px 22px; border:0; border-radius:6px; background:${color}; color:#fff; font-size:15px; cursor:pointer;">${label}</button>
         </form>`);
@@ -102,7 +102,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
   const lastLeadMsg = [...(emailConvo?.messages ?? [])].reverse().find((m) => m.role === "lead");
   if (lastLeadMsg?.meta?.responseAction === action) {
     return page(action === "interested"
-      ? "<h2>Thanks!</h2><p>We already have your response — check your inbox for the scheduling email.</p>"
+      ? "<h2>Thanks!</h2><p>We already have your response - check your inbox for the scheduling email.</p>"
       : "<h2>Thank you for your time.</h2><p>We've updated our records and won't reach out again.</p>");
   }
 

@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -69,8 +69,8 @@ export async function GET(req: Request) {
     }
   });
 
-  // Only the platform admin (superadmin) sees how a workspace is wired up. Customers —
-  // owners included — never receive keys, passwords, provider or model names; the
+  // Only the platform admin (superadmin) sees how a workspace is wired up. Customers -
+  // owners included - never receive keys, passwords, provider or model names; the
   // Channels page shows them a plain configured / active status instead.
   if (!access.user.isSuperadmin) {
     for (const key of Object.keys(map)) {

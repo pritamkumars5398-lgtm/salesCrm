@@ -17,7 +17,7 @@ const LIMIT_KEY: Record<UsageField, keyof PlanLimits> = {
 
 /**
  * The plan belongs to the organization and usage is summed over all its
- * workspaces — otherwise every new workspace would come with a fresh quota.
+ * workspaces - otherwise every new workspace would come with a fresh quota.
  * Workspaces not yet migrated into an organization fall back to their own plan.
  */
 export async function checkUsageLimit(

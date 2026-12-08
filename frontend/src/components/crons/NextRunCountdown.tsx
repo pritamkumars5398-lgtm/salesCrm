@@ -7,7 +7,7 @@ interface Props {
   enabled: boolean;
   /** schedules only fire while the workspace is published (resume_agent excepted) */
   willFire: boolean;
-  /** something is calling /api/crons/execute — without it nothing ever fires */
+  /** something is calling /api/crons/execute - without it nothing ever fires */
   schedulerAlive: boolean;
   /** called (at most every 10 s) once the run time has passed, to pick up the result */
   onDue: () => void;
@@ -15,7 +15,7 @@ interface Props {
 
 const LIVE_WINDOW_MS = 60 * 60 * 1000;
 
-/** "12m 34s", or "42s" in the last minute — explicit units so it isn't read as a clock time. */
+/** "12m 34s", or "42s" in the last minute - explicit units so it isn't read as a clock time. */
 function countdown(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(total / 60);
@@ -50,20 +50,20 @@ export default function NextRunCountdown({ nextRunAt, enabled, willFire, schedul
 
   const at = new Date(target).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
-  if (!enabled) return <span style={{ color: "var(--color-text3)" }}>Off — won&apos;t run</span>;
+  if (!enabled) return <span style={{ color: "var(--color-text3)" }}>Off - won&apos;t run</span>;
   if (!willFire) {
-    return <span style={{ color: "#f59e0b" }} title="Publish the workspace for schedules to run">Next: {at} — paused (workspace is in Draft)</span>;
+    return <span style={{ color: "#f59e0b" }} title="Publish the workspace for schedules to run">Next: {at} - paused (workspace is in Draft)</span>;
   }
   // The scheduler ticks every 60s, so a due run starts within ~1 minute. Much later than that means nobody is triggering it.
   if (remaining <= -90000 && !schedulerAlive) {
     return (
-      <span className="font-semibold" style={{ color: "#ef4444" }} title="server.js runs due schedules every minute — it isn't running (or is an old version).">
-        Didn&apos;t run — the scheduler isn&apos;t running. Restart the server (npm run dev:ngrok).
+      <span className="font-semibold" style={{ color: "#ef4444" }} title="server.js runs due schedules every minute - it isn't running (or is an old version).">
+        Didn&apos;t run - the scheduler isn&apos;t running. Restart the server (npm run dev:ngrok).
       </span>
     );
   }
   if (remaining <= -5 * 60000) {
-    return <span className="font-semibold" style={{ color: "#ef4444" }}>Overdue since {at} — check the server log for errors</span>;
+    return <span className="font-semibold" style={{ color: "#ef4444" }}>Overdue since {at} - check the server log for errors</span>;
   }
   if (remaining <= 0) {
     return (

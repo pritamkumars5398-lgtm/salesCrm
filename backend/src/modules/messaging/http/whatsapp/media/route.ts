@@ -1,10 +1,10 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 
 /**
- * Only public https media hosts — this route fetches server-side, so an open
+ * Only public https media hosts - this route fetches server-side, so an open
  * URL would let anyone signed in probe localhost or the cloud metadata service.
  */
 function isSafeMediaUrl(raw: string): boolean {
@@ -65,7 +65,7 @@ export async function GET(req: Request) {
       }
     }
 
-    // Fallback direct fetch for other public URLs (redirects could lead anywhere — don't follow them)
+    // Fallback direct fetch for other public URLs (redirects could lead anywhere - don't follow them)
     const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const contentType = res.headers.get("content-type") || "image/jpeg";

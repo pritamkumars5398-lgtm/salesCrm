@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { findPack, FEATURE_LABEL } from "@/shared/lib/topups";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { BillingError, applyFakeTopUp, createTopUpOrder, isFakePayment } from "@/modules/billing/application/billing.service";
 
-/** POST { agentId, packId } — buy a top-up pack (organization owner only). Credits never expire. */
+/** POST { agentId, packId } - buy a top-up pack (organization owner only). Credits never expire. */
 export async function POST(req: Request) {
   try {
     await connectDB();
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ...order,
       name: "SalesAgent",
-      description: `Top-up — ${label}`,
+      description: `Top-up - ${label}`,
       prefill: { name: access.user.name, email: access.user.email },
     });
   } catch (err) {

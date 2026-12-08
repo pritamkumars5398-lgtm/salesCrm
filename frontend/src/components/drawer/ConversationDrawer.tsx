@@ -28,7 +28,7 @@ const REPLY_HINTS: Record<Channel, { icon: React.ElementType; color: string; lab
   whatsapp: { icon: IconBrandWhatsapp, color: "#22c97a", label: "Sending via WhatsApp" },
   email: { icon: IconMail, color: "#4dabf7", label: "Sending via Email" },
   sms: { icon: IconMessage, color: "#cc99ff", label: "Sending via SMS" },
-  call: { icon: IconPhone, color: "#f5a623", label: "Voice call — send follow-up text" },
+  call: { icon: IconPhone, color: "#f5a623", label: "Voice call - send follow-up text" },
 };
 
 export default function ConversationDrawer() {
@@ -160,7 +160,7 @@ export default function ConversationDrawer() {
       }
     };
 
-    // Same IMAP pull as the refresh button — without toasts.
+    // Same IMAP pull as the refresh button - without toasts.
     const silentEmailSync = async () => {
       if (channel !== "email" || emailSyncInFlight || cancelled) return;
       emailSyncInFlight = true;
@@ -421,7 +421,7 @@ export default function ConversationDrawer() {
 
   return (
     <div
-      className="flex flex-col flex-shrink-0 border-l overflow-hidden transition-all duration-300"
+      className="flex flex-col flex-shrink-0 border-l overflow-hidden smooth-surface"
       style={{
         width: open ? (isMobile ? "100%" : 480) : 0,
         minWidth: open ? (isMobile ? "100%" : 480) : 0,
@@ -435,7 +435,7 @@ export default function ConversationDrawer() {
       }}
     >
       {open && lead && (
-        <>
+        <div data-open="fade" className="flex flex-col flex-1 min-h-0">
           {/* Topbar */}
           <div
             className="flex items-center gap-2 px-4 py-2 flex-shrink-0 border-b"
@@ -453,7 +453,7 @@ export default function ConversationDrawer() {
                 onClick={markAsBooked}
                 disabled={marking}
                 className="inline-flex items-center justify-center gap-1 rounded-md text-[10.5px] font-semibold text-white whitespace-nowrap transition-all duration-150 hover:brightness-105 flex-shrink-0"
-                style={{ padding: "4px 8px", background: marking ? "#9ca3af" : "linear-gradient(135deg,#22c97a,#10b981)", cursor: marking ? "wait" : "pointer" }}
+                style={{ padding: "4px 8px", background: marking ? "#9ca3af" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)", cursor: marking ? "wait" : "pointer" }}
               >
                 <IconCalendarCheck size={11} />
                 {marking ? "Booking..." : "Mark Booked"}
@@ -490,7 +490,7 @@ export default function ConversationDrawer() {
                 {agentOn ? "Agent active" : "Agent paused"}
               </span>
               <span style={{ color: "var(--color-text3)", fontSize: 11.5 }}>
-                {agentOn ? "— active" : "— manual"}
+                {agentOn ? "- active" : "- manual"}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -526,7 +526,7 @@ export default function ConversationDrawer() {
                   className="flex-1 py-2 text-[11.5px] font-medium flex items-center justify-center gap-1 border-b-2 transition-all duration-150"
                   style={{
                     color: tabDisabled ? "var(--color-text3)" : channel === id ? "var(--color-text)" : "var(--color-text3)",
-                    borderBottomColor: !tabDisabled && channel === id ? "#6c63ff" : "transparent",
+                    borderBottomColor: !tabDisabled && channel === id ? "#1f7a3a" : "transparent",
                     background: !tabDisabled && channel === id ? "var(--color-bg3)" : "transparent",
                     opacity: soon ? 0.6 : tabDisabled ? 0.35 : 1,
                     cursor: soon ? "default" : tabDisabled ? "not-allowed" : "pointer",
@@ -540,10 +540,10 @@ export default function ConversationDrawer() {
             })}
           </div>
 
-          {/* Practice this channel with the AI — nothing is sent (calls have their own Practice button) */}
+          {/* Practice this channel with the AI - nothing is sent (calls have their own Practice button) */}
           {channel !== "call" && (
             <div className="flex items-center gap-2 border-b px-4 py-1.5 text-[11.5px]" style={{ borderColor: "var(--color-bg4)", color: "var(--color-text3)" }}>
-              <span className="flex-1 truncate">Test how the AI handles this lead on {channel === "sms" ? "SMS" : channel === "email" ? "email" : "WhatsApp"} — nothing is sent.</span>
+              <span className="flex-1 truncate">Test how the AI handles this lead on {channel === "sms" ? "SMS" : channel === "email" ? "email" : "WhatsApp"} - nothing is sent.</span>
               <button
                 onClick={() => setPracticing(true)}
                 className="rounded-md border px-2.5 py-1 font-semibold"
@@ -604,7 +604,7 @@ export default function ConversationDrawer() {
                   onClick={() => setSendAs("agent")}
                   className="px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all duration-150"
                   style={{
-                    background: sendAs === "agent" ? "#6c63ff" : "transparent",
+                    background: sendAs === "agent" ? "#1f7a3a" : "transparent",
                     color: sendAs === "agent" ? "#fff" : "var(--color-text3)",
                   }}
                 >
@@ -633,7 +633,7 @@ export default function ConversationDrawer() {
                 style={{ background: "rgba(255,107,107,0.05)", borderColor: "rgba(255,107,107,0.2)", color: "#ff6b6b", marginTop: 4 }}
               >
                 <IconAlertCircle size={14} />
-                Agent paused — you are replying manually
+                Agent paused - you are replying manually
               </div>
             )}
             {channel === "email" && sendAs === "agent" && (
@@ -717,7 +717,7 @@ export default function ConversationDrawer() {
                 disabled={sending || uploading}
                 className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors"
                 style={{
-                  background: (sending || uploading) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : "#6c63ff"),
+                  background: (sending || uploading) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : "#1f7a3a"),
                   color: "#fff",
                   cursor: (sending || uploading) ? "wait" : "pointer"
                 }}
@@ -731,7 +731,7 @@ export default function ConversationDrawer() {
             </div>
           </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

@@ -66,7 +66,7 @@ export const EDITABLE_FIELDS = [
 /** Fields whose changes are written to the lead's history. */
 export const TRACKED_FIELDS = ["status", "pipelineStage", "firstName", "lastName", "jobTitle", "company", "email", "phone", "agentEnabled"];
 
-/** Fields a client may never set on create — the server manages them. */
+/** Fields a client may never set on create - the server manages them. */
 const SERVER_MANAGED = [
   "_id", "agentId", "deletedAt", "history", "notes", "outreachStatus", "outreachAttempts",
   "lastContactedAt", "lastOutreachError", "recentAccessedAt", "createdAt", "updatedAt",
@@ -89,7 +89,7 @@ export function diffTrackedFields(
   for (const key of TRACKED_FIELDS) {
     if (patch[key] === undefined) continue;
     if (String(patch[key]) === String(current[key] ?? "")) continue;
-    entries.push({ field: key, from: String(current[key] ?? "—"), to: String(patch[key]), by, at: new Date(), note });
+    entries.push({ field: key, from: String(current[key] ?? "-"), to: String(patch[key]), by, at: new Date(), note });
   }
   return entries;
 }

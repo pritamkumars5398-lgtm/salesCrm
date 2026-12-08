@@ -8,7 +8,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 export const metadata: Metadata = {
   title: {
     template: "%s | SalesOS",
-    default: "SalesOS — AI-Powered Sales Outreach",
+    default: "SalesOS - AI-Powered Sales Outreach",
   },
   description:
     "Automate your outbound sales across Email, WhatsApp, SMS, and Voice with AI. SalesOS builds personalized campaigns, tracks replies, and books meetings 24/7.",
@@ -25,10 +25,17 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    title: "SalesOS — AI-Powered Sales Outreach",
+    title: "SalesOS - AI-Powered Sales Outreach",
     description:
       "Automate your outbound sales across Email, WhatsApp, SMS, and Voice with AI.",
     siteName: "SalesOS",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon", type: "image/png" }],
   },
 };
 
@@ -36,7 +43,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f7f2" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f6f5" },
     { media: "(prefers-color-scheme: dark)", color: "#0b120e" },
   ],
 };
@@ -49,7 +56,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Applies the saved theme before first paint — no white flash for dark users. */}
+        {/* Applies the saved theme before first paint - no white flash for dark users. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

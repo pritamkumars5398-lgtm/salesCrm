@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -7,7 +7,7 @@ import { retryFailedLeads, processCampaign } from "@/modules/campaigns/applicati
 import { getAppBaseUrl } from "@/modules/settings/application/settings.service";
 import { authorizeRecord } from "@/shared/auth/access-next";
 
-/** POST /api/campaigns/[id]/retry — requeue the campaign's failed leads. */
+/** POST /api/campaigns/[id]/retry - requeue the campaign's failed leads. */
 export async function POST(
   req: Request,
   props: { params: Promise<{ id: string }> }
@@ -22,7 +22,7 @@ export async function POST(
   if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const baseUrl = getAppBaseUrl(req);
-  // Retry is an explicit user action — allowed even while the agent is in Draft.
+  // Retry is an explicit user action - allowed even while the agent is in Draft.
   void processCampaign(id, { baseUrl, ignoreAgentStatus: true }).catch((err) => {
     console.error(`[retry] campaign ${id} processing error:`, err);
   });

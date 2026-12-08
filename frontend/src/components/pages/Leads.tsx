@@ -35,7 +35,7 @@ const CHANNEL_ICONS: Record<string, { Icon: React.ElementType; cls: string }> = 
 function SourceBadge({ source, llmProvider }: { source: string, llmProvider?: string }) {
   const meta = SOURCE_META[source] ?? { label: source, color: "var(--color-text3)", bg: "var(--color-bg3)", dot: "var(--color-text3)" };
   
-  // Never show which AI or scraper found the lead — just where it came from.
+  // Never show which AI or scraper found the lead - just where it came from.
   void llmProvider;
   const label = source === "LLM" || source === "Apify" ? sourceLabel(source) : meta.label;
 
@@ -45,7 +45,7 @@ function SourceBadge({ source, llmProvider }: { source: string, llmProvider?: st
       fontSize: 11, fontWeight: 600,
       padding: "3px 8px", borderRadius: 99,
       background: meta.bg, color: meta.color,
-      border: `1px solid ${meta.color}22`,
+      border: "none",
       whiteSpace: "nowrap",
     }}>
       <span style={{ width: 5, height: 5, borderRadius: "50%", background: meta.dot, flexShrink: 0 }} />
@@ -98,7 +98,7 @@ export default function Leads({ onAddLead }: Props) {
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [remainingEligible, setRemainingEligible] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // Which optional columns are hidden — remembered per browser.
+  // Which optional columns are hidden - remembered per browser.
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   // Read after mount: the server render has no localStorage, and both renders must match.
   useEffect(() => {
@@ -209,7 +209,7 @@ export default function Leads({ onAddLead }: Props) {
     enabled: !!activeAgent,
     staleTime: 0,
     // Keeps the current rows on screen while the next page / filter loads, and
-    // makes the query the single in-flight source — no stale response can land
+    // makes the query the single in-flight source - no stale response can land
     // out of order over a newer one.
     placeholderData: keepPreviousData,
     refetchInterval: campaignRunning ? 3000 : false,
@@ -252,7 +252,7 @@ export default function Leads({ onAddLead }: Props) {
 
   // Infinite Scroll Observer removed for pagination
 
-  // Any filter change invalidates the current offset — go back to the first page.
+  // Any filter change invalidates the current offset - go back to the first page.
   useEffect(() => {
     setPage(1);
   }, [trashView, statusFilter, sourceFilter, channelFilter, locationFilter, addedDateFilter, outreachFilter, jobTitleFilter, websiteFilter, search, missingContact, pageSize, activeAgent?._id]);
@@ -270,14 +270,14 @@ export default function Leads({ onAddLead }: Props) {
     };
   }, [fetchLeads]);
 
-  // An Apify sync just finished — pull in whatever it imported.
+  // An Apify sync just finished - pull in whatever it imported.
   const prevSyncing = useRef(syncing);
   useEffect(() => {
     if (prevSyncing.current && !syncing) fetchLeads();
     prevSyncing.current = syncing;
   }, [syncing, fetchLeads]);
 
-  // A finished run leaves the table showing mid-run statuses — pull the final ones.
+  // A finished run leaves the table showing mid-run statuses - pull the final ones.
   const prevCampaignRunning = useRef(campaignRunning);
   useEffect(() => {
     if (prevCampaignRunning.current && !campaignRunning) fetchLeads();
@@ -335,7 +335,7 @@ export default function Leads({ onAddLead }: Props) {
     }
   }
 
-  // loading state — table with skeleton rows (no full-screen spinner)
+  // loading state - table with skeleton rows (no full-screen spinner)
 
 
   async function handleRun() {
@@ -347,9 +347,9 @@ export default function Leads({ onAddLead }: Props) {
       setCampaignPanelOpen(true);
       setRunOpen(false);
       if (res.alreadyRunning) {
-        showToast("A run is already in progress — showing its live status.");
+        showToast("A run is already in progress - showing its live status.");
       } else {
-        showToast(`Outreach started for ${res.campaign.total} lead${res.campaign.total !== 1 ? "s" : ""} — ${res.remainingEligible} more remaining.`, "success");
+        showToast(`Outreach started for ${res.campaign.total} lead${res.campaign.total !== 1 ? "s" : ""} - ${res.remainingEligible} more remaining.`, "success");
       }
       fetchLeads();
     } catch (err) {
@@ -375,7 +375,7 @@ export default function Leads({ onAddLead }: Props) {
         confirmLabel: "Send anyway",
       });
       if (!again) {
-        showToast(`${lead.fullName} was already outreached ${when} — skipped.`, "error");
+        showToast(`${lead.fullName} was already outreached ${when} - skipped.`, "error");
         return;
       }
     }
@@ -395,7 +395,7 @@ export default function Leads({ onAddLead }: Props) {
         });
         showToast(
           data.channel === "call"
-            ? `📞 AI call started to ${lead.fullName} — follow it in Voice or the lead's Call tab`
+            ? `📞 AI call started to ${lead.fullName} - follow it in Voice or the lead's Call tab`
             : data.channel === "whatsapp"
               ? `WhatsApp message sent to ${lead.fullName}`
               : data.channel === "sms"
@@ -597,31 +597,23 @@ export default function Leads({ onAddLead }: Props) {
     (lead.channels?.[0] as Channel) ?? "whatsapp";
 
   return (
-    <div style={{ padding: "18px 24px 14px", height: "100%", minHeight: 0, display: "flex", flexDirection: "column", background: "var(--color-bg)" }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: 12, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-text)", letterSpacing: "-0.02em", margin: 0 }}>
-          {trashView ? "🗑 Trash" : "Leads"}
-        </h1>
-        <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: 0, fontWeight: 400 }}>
-          {trashView ? "Deleted leads — restore or permanently remove" : `${total > 0 ? `${total.toLocaleString()} leads · ` : ""}manage contacts and start outreach`}
-        </p>
-      </div>
+    <div style={{ padding: "20px 28px 14px", height: "100%", minHeight: 0, display: "flex", flexDirection: "column", background: "var(--color-bg)", gap: 10 }}>
+      {/* Subtitle only - page name already in the topbar */}
+      <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: 0, fontWeight: 400 }}>
+        {trashView
+          ? "Deleted leads - restore or permanently remove"
+          : `${total > 0 ? `${total.toLocaleString()} leads · ` : ""}manage contacts and start outreach`}
+      </p>
 
-
-      {/* Unified Compact Toolbar on a Single Line */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
-        {/* Status pill tabs */}
+      {/* Status tabs + tools on one easy row */}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div
           style={{
             display: "flex",
-            gap: 4,
-            padding: 3,
-            background: "var(--color-bg2)",
-            border: "1px solid var(--color-bg4)",
-            borderRadius: 12,
+            gap: 2,
             overflowX: "auto",
             flexWrap: "nowrap",
+            padding: 2,
           }}
         >
           {STATUS_TABS.map((tab) => {
@@ -634,14 +626,14 @@ export default function Leads({ onAddLead }: Props) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 4,
-                  padding: "4px 10px",
-                  borderRadius: 8,
-                  border: isActive ? "1px solid rgba(31,122,58,0.15)" : "1px solid transparent",
+                  gap: 5,
+                  padding: "5px 11px",
+                  borderRadius: 999,
+                  border: "none",
                   background: isActive ? "var(--color-primary-subtle)" : "transparent",
-                  color: isActive ? "var(--color-primary-light)" : "var(--color-text3)",
+                  color: isActive ? "var(--color-primary-dark)" : "var(--color-text3)",
                   fontSize: 12,
-                  fontWeight: isActive ? 700 : 500,
+                  fontWeight: isActive ? 600 : 500,
                   cursor: "pointer",
                   transition: "all var(--transition-fast)",
                   whiteSpace: "nowrap",
@@ -650,12 +642,12 @@ export default function Leads({ onAddLead }: Props) {
                 {tab.label}
                 <span
                   style={{
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    padding: "1px 5px",
+                    fontSize: 10,
+                    fontWeight: 600,
+                    padding: "1px 6px",
                     borderRadius: 99,
                     background: isActive ? "rgba(31,122,58,0.12)" : "var(--color-bg3)",
-                    color: isActive ? "var(--color-primary-light)" : "var(--color-text4)",
+                    color: isActive ? "var(--color-primary-dark)" : "var(--color-text4)",
                     fontFamily: "var(--font-mono)",
                   }}
                 >
@@ -666,9 +658,7 @@ export default function Leads({ onAddLead }: Props) {
           })}
         </div>
 
-        {/* Toolbar controls (Search + Run + Filters + Actions) */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {/* Search Input */}
           <div
             style={{
               display: "flex",
@@ -677,9 +667,8 @@ export default function Leads({ onAddLead }: Props) {
               padding: "5px 10px",
               borderRadius: 8,
               background: "var(--color-bg2)",
-              border: "1px solid var(--color-bg4)",
-              width: 180,
-              boxShadow: "var(--shadow-xs)",
+              border: "1px solid color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+              width: 200,
             }}
           >
             <IconSearch size={13} style={{ color: "var(--color-text4)", flexShrink: 0 }} />
@@ -699,7 +688,7 @@ export default function Leads({ onAddLead }: Props) {
                 disabled={campaignRunning}
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border-none text-white cursor-pointer"
                 style={{
-                  background: campaignRunning ? "#94a3b8" : "linear-gradient(135deg,#22c97a,#10b981)",
+                  background: campaignRunning ? "#94a3b8" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)",
                   height: 30,
                 }}
               >
@@ -763,8 +752,8 @@ export default function Leads({ onAddLead }: Props) {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-150 cursor-pointer"
               style={{
                 background: columnsOpen ? "var(--color-primary-subtle)" : "var(--color-bg2)",
-                borderColor: columnsOpen ? "var(--color-primary-light)" : "var(--color-bg4)",
-                color: columnsOpen ? "var(--color-primary-light)" : "var(--color-text2)",
+                borderColor: columnsOpen ? "var(--color-primary-light)" : "color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+                color: columnsOpen ? "var(--color-primary-dark)" : "var(--color-text2)",
                 height: 30,
               }}
             >
@@ -781,7 +770,7 @@ export default function Leads({ onAddLead }: Props) {
                 </label>
                 {OPTIONAL_COLUMNS.map((col) => (
                   <label key={col} className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[12.5px] cursor-pointer hover:bg-bg3" style={{ color: "var(--color-text2)" }}>
-                    <input type="checkbox" className="accent-[#6c63ff] cursor-pointer" checked={show(col)} onChange={() => toggleColumn(col)} /> {col}
+                    <input type="checkbox" className="accent-[var(--color-primary)] cursor-pointer" checked={show(col)} onChange={() => toggleColumn(col)} /> {col}
                   </label>
                 ))}
                 {hiddenCols.size > 0 && (
@@ -805,111 +794,126 @@ export default function Leads({ onAddLead }: Props) {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-150 cursor-pointer"
               style={{
                 background: filtersOpen ? "var(--color-primary-subtle)" : "var(--color-bg2)",
-                borderColor: filtersOpen ? "var(--color-primary-light)" : "var(--color-bg4)",
-                color: filtersOpen ? "var(--color-primary-light)" : "var(--color-text2)",
+                borderColor: filtersOpen ? "var(--color-primary-light)" : "color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+                color: filtersOpen ? "var(--color-primary-dark)" : "var(--color-text2)",
                 height: 30,
               }}
             >
-              Filters ⚙
+              Filters
             </button>
             {filtersOpen && (
               <div
-                className="absolute right-0 mt-2 w-72 rounded-xl border bg-bg2 p-4 shadow-xl z-50 flex flex-col gap-3"
-                style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg2)", maxHeight: "80vh", overflowY: "auto" }}
+                className="absolute right-0 mt-2 z-50 shadow-xl"
+                style={{
+                  width: 340,
+                  borderRadius: 12,
+                  border: "1px solid color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+                  background: "var(--color-bg2)",
+                  padding: 10,
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 8,
+                  maxHeight: "min(70vh, 420px)",
+                  overflowY: "auto",
+                }}
               >
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Source</label>
-                  <select
-                    value={sourceFilter}
-                    onChange={(e) => setSourceFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">All sources</option>
-                    <option value="Google Maps">Google Maps</option>
-                    <option value="LinkedIn">LinkedIn</option>
-                    <option value="JustDial">JustDial</option>
-                    <option value="Manual">Manual</option>
-                    <option value="Apify">Lead search</option>
-                    <option value="Referral">Referral</option>
-                    <option value="LLM">AI search</option>
-                  </select>
-                </div>
+                {([
+                  {
+                    key: "source",
+                    label: "Source",
+                    node: (
+                      <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">All sources</option>
+                        <option value="Google Maps">Google Maps</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                        <option value="JustDial">JustDial</option>
+                        <option value="Manual">Manual</option>
+                        <option value="Apify">Lead search</option>
+                        <option value="Referral">Referral</option>
+                        <option value="LLM">AI search</option>
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "channel",
+                    label: "Channel",
+                    node: (
+                      <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">All channels</option>
+                        <option value="email">Email</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="sms">SMS</option>
+                        <option value="call">Call</option>
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "location",
+                    label: "Location",
+                    node: (
+                      <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">All locations</option>
+                        {locations.map((loc) => (
+                          <option key={loc.name} value={loc.name}>
+                            {loc.name} {!loc.active && "(Inactive)"}
+                          </option>
+                        ))}
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "sync",
+                    label: "Sync date",
+                    node: (
+                      <select value={addedDateFilter} onChange={(e) => setAddedDateFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">All sync dates</option>
+                        {dateOptions.map((d) => (
+                          <option key={d.value} value={d.value}>
+                            Added {d.label} ({d.count})
+                          </option>
+                        ))}
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "outreach",
+                    label: "Outreach",
+                    node: (
+                      <select value={outreachFilter} onChange={(e) => setOutreachFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">All outreach</option>
+                        <option value="none">Not started</option>
+                        <option value="pending">Queued</option>
+                        <option value="sending">Sending now</option>
+                        <option value="sent">Outreached</option>
+                        <option value="failed">Failed</option>
+                      </select>
+                    ),
+                  },
+                  {
+                    key: "website",
+                    label: "Website",
+                    node: (
+                      <select value={websiteFilter} onChange={(e) => setWebsiteFilter(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="all">Any</option>
+                        <option value="yes">Has website</option>
+                        <option value="no">No website</option>
+                      </select>
+                    ),
+                  },
+                ] as const).map((f) => (
+                  <div key={f.key} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                    <label style={{ fontSize: 10, fontWeight: 600, color: "var(--color-text3)", letterSpacing: "0.02em" }}>{f.label}</label>
+                    {f.node}
+                  </div>
+                ))}
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Channel</label>
-                  <select
-                    value={channelFilter}
-                    onChange={(e) => setChannelFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">All channels</option>
-                    <option value="email">Email</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="sms">SMS</option>
-                    <option value="call">Call</option>
-                  </select>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Location</label>
-                  <select
-                    value={locationFilter}
-                    onChange={(e) => setLocationFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">All locations</option>
-                    {locations.map((loc) => (
-                      <option key={loc.name} value={loc.name}>
-                        {loc.name} {!loc.active && "(Inactive)"}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Sync Date</label>
-                  <select
-                    value={addedDateFilter}
-                    onChange={(e) => setAddedDateFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">All sync dates</option>
-                    {dateOptions.map((d) => (
-                      <option key={d.value} value={d.value}>
-                        Added {d.label} ({d.count})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Outreach Status</label>
-                  <select
-                    value={outreachFilter}
-                    onChange={(e) => setOutreachFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">All outreach</option>
-                    <option value="none">Not started</option>
-                    <option value="pending">Queued</option>
-                    <option value="sending">Sending now</option>
-                    <option value="sent">Outreached ✓</option>
-                    <option value="failed">Failed ✗</option>
-                  </select>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 3 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Business Type</label>
+                    <label style={{ fontSize: 10, fontWeight: 600, color: "var(--color-text3)" }}>Business type</label>
                     {jobTitleFilter !== "all" && (
                       <button
                         onClick={() => setJobTitleFilter("all")}
-                        style={{ background: "none", border: "none", color: "var(--color-primary-light)", fontSize: 11, fontWeight: 600, cursor: "pointer", padding: 0 }}
+                        style={{ background: "none", border: "none", color: "var(--color-primary)", fontSize: 10, fontWeight: 600, cursor: "pointer", padding: 0 }}
                       >
                         Clear
                       </button>
@@ -919,9 +923,8 @@ export default function Leads({ onAddLead }: Props) {
                     list="business-types"
                     value={jobTitleFilter === "all" ? "" : jobTitleFilter}
                     onChange={(e) => setJobTitleFilter(e.target.value || "all")}
-                    placeholder="Search or type business type..."
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)", padding: "7px 10px", borderRadius: 8, fontSize: 13 }}
+                    placeholder="Type business type..."
+                    className="form-input form-input--compact w-full"
                   />
                   <datalist id="business-types">
                     {jobTitles.map((title) => (
@@ -930,29 +933,14 @@ export default function Leads({ onAddLead }: Props) {
                   </datalist>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Tag</label>
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 3 }}>
+                  <label style={{ fontSize: 10, fontWeight: 600, color: "var(--color-text3)" }}>Tag</label>
                   <input
                     value={tagFilter}
                     onChange={(e) => { setTagFilter(e.target.value); setPage(1); }}
                     placeholder="e.g. decision-maker"
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
+                    className="form-input form-input--compact w-full"
                   />
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <label style={{ fontSize: 10.5, fontWeight: 700, color: "var(--color-text3)", textTransform: "uppercase" }}>Website</label>
-                  <select
-                    value={websiteFilter}
-                    onChange={(e) => setWebsiteFilter(e.target.value)}
-                    className="form-input w-full"
-                    style={{ background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text)" }}
-                  >
-                    <option value="all">Both (All)</option>
-                    <option value="yes">Has Website (Yes)</option>
-                    <option value="no">No Website (No)</option>
-                  </select>
                 </div>
               </div>
             )}
@@ -965,12 +953,12 @@ export default function Leads({ onAddLead }: Props) {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-150 cursor-pointer"
               style={{
                 background: actionsOpen ? "var(--color-primary-subtle)" : "var(--color-bg2)",
-                borderColor: actionsOpen ? "var(--color-primary-light)" : "var(--color-bg4)",
-                color: actionsOpen ? "var(--color-primary-light)" : "var(--color-text2)",
+                borderColor: actionsOpen ? "var(--color-primary-light)" : "color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+                color: actionsOpen ? "var(--color-primary-dark)" : "var(--color-text2)",
                 height: 30,
               }}
             >
-              Actions ▾
+              Actions
             </button>
             {actionsOpen && (
               <div
@@ -1028,19 +1016,19 @@ export default function Leads({ onAddLead }: Props) {
               </div>
             )}
           </div>
+
+          {!trashView && (
+            <LeadGroupBar
+              groups={groups}
+              activeGroupId={groupFilter}
+              onSelect={selectGroup}
+              onManage={() => activeAgent && router.push(`/settings/${activeAgent._id}?tab=groups`)}
+            />
+          )}
         </div>
       </div>
 
-      {!trashView && (
-        <LeadGroupBar
-          groups={groups}
-          activeGroupId={groupFilter}
-          onSelect={selectGroup}
-          onManage={() => activeAgent && router.push(`/settings/${activeAgent._id}?tab=groups`)}
-        />
-      )}
-
-      {/* Bulk action bar — slides in when items selected */}
+      {/* Bulk action bar - slides in when items selected */}
       {selected.size > 0 && (
         <div
           style={{
@@ -1140,7 +1128,7 @@ export default function Leads({ onAddLead }: Props) {
                       return next;
                     });
                   }}
-                  className="accent-[#6c63ff] cursor-pointer"
+                  className="accent-[var(--color-primary)] cursor-pointer"
                   title="Select every lead on this page"
                 />
               </th>
@@ -1203,7 +1191,7 @@ export default function Leads({ onAddLead }: Props) {
                     type="checkbox"
                     checked={selected.has(lead._id)}
                     onChange={() => toggleSelect(lead._id)}
-                    className="accent-[#6c63ff] cursor-pointer"
+                    className="accent-[var(--color-primary)] cursor-pointer"
                   />
                 </td>
                 <td className="px-3 py-2 text-[12px] font-semibold text-text3">
@@ -1232,13 +1220,13 @@ export default function Leads({ onAddLead }: Props) {
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="hover:underline inline-flex items-center gap-1 transition-colors duration-150"
-                        style={{ color: "var(--color-accent2)", fontWeight: 500 }}
+                        style={{ color: "var(--color-text)", fontWeight: 500 }}
                       >
                         <span className="truncate">{lead.company}</span>
-                        <IconExternalLink size={12} className="opacity-70 hover:opacity-100 flex-shrink-0" />
+                        <IconExternalLink size={11} className="opacity-50 flex-shrink-0" style={{ color: "var(--color-text3)" }} />
                       </a>
                     ) : (
-                      lead.company
+                      lead.company || <span style={{ color: "var(--color-text3)" }}>-</span>
                     )}
                   </div>
                 </td>
@@ -1251,7 +1239,7 @@ export default function Leads({ onAddLead }: Props) {
                       <span className="truncate">{lead.location}</span>
                     </span>
                   ) : (
-                    <span style={{ color: "var(--color-text3)", fontSize: 12 }}>—</span>
+                    <span style={{ color: "var(--color-text3)", fontSize: 12 }}>-</span>
                   )}
                 </td>
                 )}
@@ -1263,7 +1251,7 @@ export default function Leads({ onAddLead }: Props) {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <div className="flex items-center gap-1 shrink-0">
                       {(lead.channels ?? []).length === 0 && (
-                        <span style={{ color: "var(--color-text3)", fontSize: 12 }}>—</span>
+                        <span style={{ color: "var(--color-text3)", fontSize: 12 }}>-</span>
                       )}
                       {(lead.channels ?? []).map((ch) => {
                         const cfg = CHANNEL_ICONS[ch];
@@ -1302,36 +1290,28 @@ export default function Leads({ onAddLead }: Props) {
                 )}
                 {show("Status") && (
                 <td className="px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-1.5 max-w-[180px]">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
                     <StatusPill status={lead.status} />
+                    {/* Only show live/error outreach chips - not "Outreached" next to In outreach / Replied */}
                     {lead.outreachStatus === "sending" && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full animate-pulse whitespace-nowrap"
-                        style={{ background: "rgba(31,122,58,0.12)", color: "var(--color-primary)", border: "1px solid rgba(31,122,58,0.3)" }}>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full animate-pulse"
+                        style={{ background: "rgba(31,122,58,0.12)", color: "var(--color-primary)" }}>
                         Sending…
                       </span>
                     )}
                     {lead.outreachStatus === "pending" && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
-                        style={{ background: "rgba(245,166,35,0.1)", color: "#f5a623", border: "1px solid rgba(245,166,35,0.3)" }}>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                        style={{ background: "rgba(245,166,35,0.1)", color: "#f5a623" }}>
                         Queued
-                      </span>
-                    )}
-                    {lead.outreachStatus === "sent" && (
-                      <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
-                        style={{ background: "rgba(34,201,122,0.1)", color: "#22c97a", border: "1px solid rgba(34,201,122,0.3)" }}
-                        title={lead.lastContactedAt ? `Outreached ${new Date(lead.lastContactedAt).toLocaleString("en-IN")}` : "Outreached"}
-                      >
-                        ✓ Outreached
                       </span>
                     )}
                     {lead.outreachStatus === "failed" && (
                       <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full cursor-help whitespace-nowrap"
-                        style={{ background: "rgba(255,107,107,0.1)", color: "#ff6b6b", border: "1px solid rgba(255,107,107,0.3)" }}
-                        title={lead.lastOutreachError || "Send failed — will retry on the next run"}
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full cursor-help"
+                        style={{ background: "rgba(255,107,107,0.1)", color: "#ff6b6b" }}
+                        title={lead.lastOutreachError || "Send failed - will retry on the next run"}
                       >
-                        ✗ Failed
+                        Failed
                       </span>
                     )}
                   </div>
@@ -1347,18 +1327,18 @@ export default function Leads({ onAddLead }: Props) {
                       </span>
                     </span>
                   ) : (
-                    <span style={{ color: "var(--color-text3)", fontSize: 11 }}>—</span>
+                    <span style={{ color: "var(--color-text3)", fontSize: 11 }}>-</span>
                   )}
                 </td>
                 )}
                 {show("Action") && (
                 <td className="px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex gap-1 items-center flex-nowrap justify-end">
+                  <div className="flex gap-0.5 items-center flex-nowrap justify-end opacity-70 hover:opacity-100 transition-opacity">
                     {trashView ? (
                       <>
                         <button
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-white whitespace-nowrap transition-all duration-150 hover:brightness-105"
-                          style={{ width: 30, height: 30, padding: 0, background: "linear-gradient(135deg,#22c97a,#10b981)", border: "none", cursor: "pointer" }}
+                          className="inline-flex items-center justify-center rounded-md transition-colors"
+                          style={{ width: 28, height: 28, padding: 0, background: "transparent", border: "none", color: "var(--color-primary)", cursor: "pointer" }}
                           onClick={() => restoreSelected([lead._id])}
                           disabled={deleting}
                           title="Restore this lead"
@@ -1366,8 +1346,8 @@ export default function Leads({ onAddLead }: Props) {
                           <IconRestore size={15} />
                         </button>
                         <button
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap transition-all duration-150 hover:brightness-95"
-                          style={{ width: 30, height: 30, padding: 0, background: "rgba(255,107,107,0.08)", border: "1px solid rgba(255,107,107,0.25)", color: "#ff6b6b", cursor: "pointer" }}
+                          className="inline-flex items-center justify-center rounded-md transition-colors"
+                          style={{ width: 28, height: 28, padding: 0, background: "transparent", border: "none", color: "#ff6b6b", cursor: "pointer" }}
                           onClick={() => deleteForever([lead._id], { confirmLabel: lead.fullName })}
                           disabled={deleting}
                           title="Permanently delete this lead"
@@ -1381,61 +1361,61 @@ export default function Leads({ onAddLead }: Props) {
                       const noContact = !lead.email && !lead.phone;
                       return (
                         <button
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap transition-all duration-150"
+                          className="inline-flex items-center justify-center rounded-md transition-colors"
                           style={{
-                            width: 30, height: 30, padding: 0,
-                            background: noContact ? "var(--color-bg3)" : "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))",
-                            color: noContact ? "var(--color-text3)" : "#fff",
-                            border: noContact ? "1px solid var(--color-bg4)" : "none",
+                            width: 28, height: 28, padding: 0,
+                            background: noContact ? "transparent" : "var(--color-primary-subtle)",
+                            color: noContact ? "var(--color-text4)" : "var(--color-primary)",
+                            border: "none",
                             cursor: noContact ? "not-allowed" : "pointer",
-                            opacity: noContact ? 0.6 : 1,
+                            opacity: noContact ? 0.5 : 1,
                           }}
                           disabled={noContact}
-                          title={noContact ? "No email or phone — add contact info first" : "Start outreach"}
+                          title={noContact ? "No email or phone - add contact info first" : "Start outreach"}
                           aria-label="Start outreach"
                           onClick={() => !noContact && startOutreach(lead)}
                         >
-                          <IconPlayerPlay size={15} />
+                          <IconPlayerPlay size={14} />
                         </button>
                       );
                     })()}
                     {lead.status === "replied" && (
                       <button
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-white whitespace-nowrap transition-all duration-150 hover:brightness-105"
-                        style={{ width: 30, height: 30, padding: 0, background: "linear-gradient(135deg,#22c97a,#10b981)", border: "none", cursor: "pointer" }}
+                        className="inline-flex items-center justify-center rounded-md transition-colors"
+                        style={{ width: 28, height: 28, padding: 0, background: "var(--color-primary-subtle)", border: "none", color: "var(--color-primary)", cursor: "pointer" }}
                         onClick={() => markAsBooked(lead)}
                         title="Mark as meeting booked"
                         aria-label="Mark as meeting booked"
                       >
-                        <IconCalendarCheck size={15} />
+                        <IconCalendarCheck size={14} />
                       </button>
                     )}
                     <button
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap transition-all duration-150"
-                      style={{ width: 30, height: 30, padding: 0, background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text2)", cursor: "pointer" }}
+                      className="inline-flex items-center justify-center rounded-md transition-colors hover:bg-bg3"
+                      style={{ width: 28, height: 28, padding: 0, background: "transparent", border: "none", color: "var(--color-text2)", cursor: "pointer" }}
                       onClick={() => openDrawer(lead, primaryChannel(lead))}
                       title="Open conversation"
                       aria-label="Open conversation"
                     >
-                      <IconMessageCircle size={15} />
+                      <IconMessageCircle size={14} />
                     </button>
                     <button
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap transition-all duration-150"
-                      style={{ width: 30, height: 30, padding: 0, background: "var(--color-bg3)", border: "1px solid var(--color-bg4)", color: "var(--color-text2)", cursor: "pointer" }}
+                      className="inline-flex items-center justify-center rounded-md transition-colors hover:bg-bg3"
+                      style={{ width: 28, height: 28, padding: 0, background: "transparent", border: "none", color: "var(--color-text2)", cursor: "pointer" }}
                       onClick={() => setDetailLead(lead)}
                       title="View details"
                       aria-label="View details"
                     >
-                      <IconEye size={15} />
+                      <IconEye size={14} />
                     </button>
                     <button
-                      className="inline-flex items-center justify-center rounded-lg transition-all duration-150 hover:brightness-95"
-                      style={{ width: 30, height: 30, padding: 0, background: "rgba(255,107,107,0.08)", border: "1px solid rgba(255,107,107,0.25)", color: "#ff6b6b", cursor: "pointer" }}
+                      className="inline-flex items-center justify-center rounded-md transition-colors hover:bg-bg3"
+                      style={{ width: 28, height: 28, padding: 0, background: "transparent", border: "none", color: "#ff6b6b", cursor: "pointer" }}
                       onClick={() => trashLeads([lead._id], { confirmLabel: lead.fullName })}
                       disabled={deleting}
                       title="Move this lead to Trash"
                     >
-                      <IconTrash size={15} />
+                      <IconTrash size={14} />
                     </button>
                     </>
                     )}

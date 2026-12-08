@@ -4,7 +4,7 @@
  * The stored value stays the same.
  */
 export function sourceLabel(source: string | undefined | null): string {
-  if (!source) return "—";
+  if (!source) return "-";
   if (source === "Apify") return "Lead search";
   if (source === "LLM") return "AI search";
   return source;

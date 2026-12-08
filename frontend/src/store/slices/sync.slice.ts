@@ -19,14 +19,14 @@ export interface SyncOptions {
 export interface SyncSlice {
   syncing: boolean;
   syncRuns: SyncRun[];
-  /** why a sync produced no runs (nothing enabled, Apify refused to start…) — shown in the panel */
+  /** why a sync produced no runs (nothing enabled, Apify refused to start…) - shown in the panel */
   syncNote: string | null;
   syncPanelOpen: boolean;
   setSyncPanelOpen: (open: boolean) => void;
   /**
    * Runs the full Apify scrape→poll→import flow. Lives in the store (not a page
    * component) so the progress panel keeps updating even when the user switches
-   * tabs or navigates — the page can unmount without interrupting the sync.
+   * tabs or navigates - the page can unmount without interrupting the sync.
    */
   runApifySync: (agentId: string, opts?: SyncOptions) => Promise<void>;
   cancelSyncRun: (agentId: string, runId: string) => Promise<void>;
@@ -63,7 +63,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
         ];
 
         if (!isApifyEnabled && !providers.some((p) => p.enabled)) {
-          note("No lead source is turned on yet — your admin will set this up.");
+          note("No lead source is turned on yet - your admin will set this up.");
           return;
         }
 
@@ -117,7 +117,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
             const start = await startRes.json().catch(() => ({}));
             if (!startRes.ok) {
               if (start.limitReached) {
-                note("This month's lead limit is used up — upgrade the plan to sync more.");
+                note("This month's lead limit is used up - upgrade the plan to sync more.");
                 opts.onLimitReached?.();
               } else {
                 note(start.error ?? `Lead search couldn't start (error ${startRes.status}). Please try again.`);
@@ -127,10 +127,10 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
 
             const runs = (start.runs ?? []) as { runId: string; datasetId: string; search: string; scraperType: string }[];
             if (runs.length === 0) {
-              note("Lead search didn't start — your admin can check the lead sources.");
+              note("Lead search didn't start - your admin can check the lead sources.");
               return;
             }
-            if (start.warnings?.length) start.warnings.forEach((w: string) => showToast(w.replace(/\nSearches: /, " — "), "error"));
+            if (start.warnings?.length) start.warnings.forEach((w: string) => showToast(w.replace(/\nSearches: /, " - "), "error"));
 
             set((s) => ({
               syncRuns: [
@@ -146,7 +146,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
               ],
             }));
 
-            // Google Maps runs usually take 1–5 minutes; give up waiting (the run keeps going on Apify) after 10.
+            // Google Maps runs usually take 1-5 minutes; give up waiting (the run keeps going on Apify) after 10.
             const deadline = Date.now() + 10 * 60 * 1000;
             const MAX_POLL_ERRORS = 5;
             const completed = await Promise.all(
@@ -185,7 +185,7 @@ export const createSyncSlice: StateCreator<AppState, [], [], SyncSlice> = (set, 
               if (currentRun?.error === "Cancelled by user") continue;
               if (finalStatus !== "SUCCEEDED") {
                 const error = finalStatus === "STILL_RUNNING"
-                  ? "Still running after 10 min — press Sync again later to import it"
+                  ? "Still running after 10 min - press Sync again later to import it"
                   : finalStatus.startsWith("ERROR: ") ? finalStatus.slice(7)
                     : `Lead search ended: ${finalStatus.toLowerCase()}`;
                 patchRun(runId, { status: "failed", error });

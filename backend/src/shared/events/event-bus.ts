@@ -6,7 +6,7 @@ declare global {
 
 export const eventEmitter = global._eventEmitter ?? new EventEmitter();
 
-// Keep one emitter per process — it must survive Next.js dev reloads, and the
+// Keep one emitter per process - it must survive Next.js dev reloads, and the
 // custom server's telephony bridge (plain JS, outside the Next bundle) reaches
 // it through the same global to push live call updates.
 global._eventEmitter = eventEmitter;

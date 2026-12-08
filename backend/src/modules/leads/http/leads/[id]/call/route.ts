@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Several calls may run at once, but never more than this workspace's limit.
   const slots = await callSlots(String(lead.agentId));
   if (slots.live >= slots.max) {
-    return NextResponse.json({ error: `${slots.live} call${slots.live === 1 ? " is" : "s are"} already live — the limit is ${slots.max} at once. Try again when one ends.`, busy: true }, { status: 429 });
+    return NextResponse.json({ error: `${slots.live} call${slots.live === 1 ? " is" : "s are"} already live - the limit is ${slots.max} at once. Try again when one ends.`, busy: true }, { status: 429 });
   }
 
   try {

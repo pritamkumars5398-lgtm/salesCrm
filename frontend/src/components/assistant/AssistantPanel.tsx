@@ -207,7 +207,7 @@ export default function AssistantPanel() {
       if (e.type === "tool_start") return [...settled, { key: e.id!, kind: "tool", text: TOOL_RUNNING[e.name!] ?? `Running ${e.name}…`, state: "running" }];
       if (e.type === "tool_end") {
         return settled.map((st) => st.key === e.id
-          ? { ...st, state: e.ok ? "ok" : "error", text: `${TOOL_LABELS[e.name!] ?? e.name}${e.note ? ` — ${e.note}` : ""}` }
+          ? { ...st, state: e.ok ? "ok" : "error", text: `${TOOL_LABELS[e.name!] ?? e.name}${e.note ? ` - ${e.note}` : ""}` }
           : st);
       }
       return settled;
@@ -249,7 +249,7 @@ export default function AssistantPanel() {
           else onLiveEvent(event);
         }
       }
-      if (!final) throw new Error("The assistant stopped before answering — try again.");
+      if (!final) throw new Error("The assistant stopped before answering - try again.");
       setMessages(final.messages ?? history);
       setPending(final.pending ?? null);
       await applyChanges(final.changes ?? []);
@@ -305,22 +305,30 @@ export default function AssistantPanel() {
   return (
     <>
       {/* backdrop on small screens */}
-      {assistantOpen && <div className="fixed inset-0 z-[90] md:hidden" style={{ background: "rgba(0,0,0,0.4)" }} onClick={() => setAssistantOpen(false)} />}
+      {assistantOpen && (
+        <div
+          data-open="overlay"
+          className="fixed inset-0 z-[90] md:hidden"
+          style={{ background: "rgba(0,0,0,0.4)" }}
+          onClick={() => setAssistantOpen(false)}
+        />
+      )}
 
       <aside
-        className="fixed top-0 right-0 h-full z-[95] flex flex-col border-l transition-transform duration-300"
+        className="fixed top-0 right-0 h-full z-[95] flex flex-col border-l smooth-surface"
         style={{
           width: "min(440px, 100vw)",
           background: "var(--color-bg2)",
           borderColor: "var(--color-bg4)",
           transform: assistantOpen ? "translateX(0)" : "translateX(100%)",
           boxShadow: assistantOpen ? "-12px 0 40px rgba(0,0,0,0.35)" : "none",
+          transition: "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease",
         }}
         aria-hidden={!assistantOpen}
       >
         {/* Header */}
         <div className="flex items-center gap-2.5 px-4 py-3 border-b flex-shrink-0" style={{ borderColor: "var(--color-bg4)" }}>
-          <span className="flex items-center justify-center rounded-[9px]" style={{ width: 30, height: 30, background: "linear-gradient(135deg,#8b5cf6,#6c63ff)" }}>
+          <span className="flex items-center justify-center rounded-[9px]" style={{ width: 30, height: 30, background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}>
             <IconSparkles size={16} color="#fff" />
           </span>
           <div className="min-w-0 flex-1">
@@ -341,12 +349,12 @@ export default function AssistantPanel() {
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
           {messages.length === 0 && (
             <div className="flex flex-col items-center text-center pt-6">
-              <span className="flex items-center justify-center rounded-2xl mb-3" style={{ width: 52, height: 52, background: "rgba(139,92,246,0.14)" }}>
-                <IconSparkles size={24} style={{ color: "#a78bfa" }} />
+              <span className="flex items-center justify-center rounded-2xl mb-3" style={{ width: 52, height: 52, background: "rgba(31,122,58,0.12)" }}>
+                <IconSparkles size={24} style={{ color: "#1f7a3a" }} />
               </span>
               <div className="text-[14px] font-semibold">What should we set up?</div>
               <p className="text-[12px] mt-1 max-w-[300px]" style={{ color: "var(--color-text3)" }}>
-                Ask in plain words — I can check and change settings, voice calls, sequences and schedules, find leads, and start calls or outreach (you confirm those first).
+                Ask in plain words - I can check and change settings, voice calls, sequences and schedules, find leads, and start calls or outreach (you confirm those first).
               </p>
               <div className="flex flex-wrap justify-center gap-1.5 mt-4">
                 {SUGGESTIONS.map((s) => (
@@ -368,7 +376,7 @@ export default function AssistantPanel() {
             if (m.role === "user") {
               return (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-md text-[12.5px] leading-[1.5] whitespace-pre-wrap" style={{ background: "linear-gradient(135deg,#8b5cf6,#6c63ff)", color: "#fff" }}>
+                  <div className="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-md text-[12.5px] leading-[1.5] whitespace-pre-wrap" style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)", color: "#fff" }}>
                     {m.content}
                   </div>
                 </div>
@@ -397,8 +405,8 @@ export default function AssistantPanel() {
                   const awaiting = pending?.toolCallId === c.id;
                   return (
                     <div key={c.id} className="flex items-center gap-1.5 text-[11px]" style={{ color: r?.ok ? "var(--color-text3)" : r ? "#ff6b6b" : "var(--color-text3)" }}>
-                      {r ? (r.ok ? <IconCircleCheck size={13} style={{ color: "#22c97a" }} /> : <IconAlertTriangle size={13} />) : awaiting ? <IconShieldCheck size={13} style={{ color: "#a78bfa" }} /> : <IconLoader2 size={13} className="animate-spin" />}
-                      <span>{TOOL_LABELS[c.function.name] ?? c.function.name}{awaiting ? " — waiting for your OK" : r?.note ? ` — ${r.note}` : ""}</span>
+                      {r ? (r.ok ? <IconCircleCheck size={13} style={{ color: "#22c97a" }} /> : <IconAlertTriangle size={13} />) : awaiting ? <IconShieldCheck size={13} style={{ color: "#1f7a3a" }} /> : <IconLoader2 size={13} className="animate-spin" />}
+                      <span>{TOOL_LABELS[c.function.name] ?? c.function.name}{awaiting ? " - waiting for your OK" : r?.note ? ` - ${r.note}` : ""}</span>
                     </div>
                   );
                 })}
@@ -412,8 +420,8 @@ export default function AssistantPanel() {
           })}
 
           {pending && (
-            <div className="rounded-xl border p-3" style={{ borderColor: "rgba(139,92,246,0.4)", background: "rgba(139,92,246,0.08)" }}>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: "#a78bfa" }}>
+            <div className="rounded-xl border p-3" style={{ borderColor: "rgba(31,122,58,0.35)", background: "rgba(31,122,58,0.08)" }}>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: "#1f7a3a" }}>
                 <IconShieldCheck size={13} /> Confirm action
               </div>
               <div className="text-[12.5px] leading-[1.5] mb-2.5"><Markdown text={pending.summary} /></div>
@@ -422,7 +430,7 @@ export default function AssistantPanel() {
                   onClick={() => respond(true)}
                   disabled={busy}
                   className="text-[12px] font-semibold px-3 py-1.5 rounded-md text-white"
-                  style={{ background: "linear-gradient(135deg,#22c97a,#10b981)" }}
+                  style={{ background: "linear-gradient(135deg,#1f7a3a,#2f9b4a)" }}
                 >
                   Confirm
                 </button>
@@ -448,7 +456,7 @@ export default function AssistantPanel() {
                   </div>
                 ) : (
                   <div key={st.key} className="flex items-center gap-1.5 text-[11.5px]" style={{ color: st.state === "error" ? "#ff6b6b" : "var(--color-text3)" }}>
-                    {st.state === "running" ? <IconLoader2 size={13} className="animate-spin" style={{ color: "#a78bfa" }} />
+                    {st.state === "running" ? <IconLoader2 size={13} className="animate-spin" style={{ color: "#1f7a3a" }} />
                       : st.state === "ok" ? <IconCircleCheck size={13} style={{ color: "#22c97a" }} />
                       : <IconAlertTriangle size={13} />}
                     <span>{st.text}</span>
@@ -471,7 +479,7 @@ export default function AssistantPanel() {
             const total = allowance.limit > 0 ? allowance.limit + allowance.credits : 0;
             const pct = unlimited || !total ? 100 : Math.max(0, Math.min(100, Math.round(((allowance.left ?? 0) / total) * 100)));
             const low = !unlimited && pct <= 20;
-            const color = outOfTokens ? "#ef4444" : low ? "#f59e0b" : "#8b5cf6";
+            const color = outOfTokens ? "#ef4444" : low ? "#f59e0b" : "#1f7a3a";
             return (
               <div className="mb-2 flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -510,7 +518,7 @@ export default function AssistantPanel() {
               onClick={() => submit()}
               disabled={busy || !input.trim() || outOfTokens}
               className="w-[38px] h-[38px] rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ background: busy || !input.trim() ? "var(--color-bg4)" : "linear-gradient(135deg,#8b5cf6,#6c63ff)", color: "#fff" }}
+              style={{ background: busy || !input.trim() ? "var(--color-bg4)" : "linear-gradient(135deg,#1f7a3a,#2f9b4a)", color: "#fff" }}
               title="Send (Enter)"
             >
               {busy ? <IconLoader2 size={15} className="animate-spin" /> : <IconSend size={15} />}

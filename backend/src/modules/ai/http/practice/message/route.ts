@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { authorizeLead } from "@/shared/auth/access-next";
@@ -14,7 +14,7 @@ interface Turn {
 }
 
 /**
- * Practice mode for text channels — nothing is sent, saved or changed on the lead.
+ * Practice mode for text channels - nothing is sent, saved or changed on the lead.
  * POST { leadId, channel, turns, mode: "opening" | "reply" }
  *  opening → the first outreach message the AI would send on this channel
  *  reply   → the AI's answer to the lead's latest message (the last turn)

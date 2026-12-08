@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -41,7 +41,7 @@ async function greetingInfo(agentId: string, language: string) {
   return { custom: row?.value || "", suggested, sampleCompany: SAMPLE_COMPANY };
 }
 
-/** GET ?agentId — the AI voice in use, the voices this customer can pick, the call language and the opening line. */
+/** GET ?agentId - the AI voice in use, the voices this customer can pick, the call language and the opening line. */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));
@@ -51,7 +51,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ ...voices, language, languages: CALL_LANGUAGES, greeting });
 }
 
-/** POST { agentId, voiceId?, language? } — switch to one of the offered voices and/or the call language. */
+/** POST { agentId, voiceId?, language? } - switch to one of the offered voices and/or the call language. */
 export async function POST(req: Request) {
   await connectDB();
   const body = await req.json().catch(() => ({})) as { agentId?: string; voiceId?: string; language?: string; greeting?: string };
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     // One opening per line; each call picks one at random so calls don't all sound the same.
     const lines = String(body.greeting).split(/\n+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
     if (lines.length > MAX_OPENINGS) return deny(400, `Write up to ${MAX_OPENINGS} openings, one per line.`).response;
-    if (lines.some((l) => l.length > MAX_GREETING)) return deny(400, `Keep each opening under ${MAX_GREETING} characters — one or two short sentences.`).response;
+    if (lines.some((l) => l.length > MAX_GREETING)) return deny(400, `Keep each opening under ${MAX_GREETING} characters - one or two short sentences.`).response;
     const text = lines.join("\n");
     await Setting.updateOne({ agentId: access.agentId, key: "callGreeting" }, { $set: { value: text } }, { upsert: true });
     const greeting = await greetingInfo(access.agentId, await currentLanguage(access.agentId));
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
   }
 
   const voiceId = String(body.voiceId || "").trim();
-  if (!voiceId || !(await isVoiceAllowed(access.agentId, voiceId))) return deny(400, "That voice isn't available — ask your admin to add it.").response;
+  if (!voiceId || !(await isVoiceAllowed(access.agentId, voiceId))) return deny(400, "That voice isn't available - ask your admin to add it.").response;
 
   await Setting.updateOne({ agentId: access.agentId, key: "voiceId" }, { $set: { value: voiceId } }, { upsert: true });
   clearChannelStatusCache(access.agentId);

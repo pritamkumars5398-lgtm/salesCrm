@@ -51,7 +51,7 @@ export default function AdminOverview() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card title="Needs attention" sub="Plans ending, limits nearly used, or nothing set up yet">
-              {d.attention.length === 0 ? <p className="text-[13px] text-text3 m-0">All good — nothing needs you right now.</p> : (
+              {d.attention.length === 0 ? <p className="text-[13px] text-text3 m-0">All good - nothing needs you right now.</p> : (
                 <div className="flex flex-col divide-y divide-bg4">
                   {d.attention.map((a) => (
                     <Link key={a.id} href={`/admin/clients/${a.id}`} className="flex items-start gap-2.5 py-2.5 no-underline">

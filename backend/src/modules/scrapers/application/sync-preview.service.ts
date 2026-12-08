@@ -123,13 +123,13 @@ export async function getSyncPreview(agentId: string, opts: SyncTarget = {}): Pr
   const anyLlmReady = llms.some((l) => l.ready);
   if (!apifyEnabled && llms.length === 0) blockers.push("No lead source is turned on. Turn on Apify scrapers or an AI source in Settings.");
   (anyLlmReady ? warnings : blockers).push(...apifyIssues);
-  if (!apifyEnabled && llms.length > 0 && !anyLlmReady) blockers.push("None of the AI sources can run — see the problems below.");
+  if (!apifyEnabled && llms.length > 0 && !anyLlmReady) blockers.push("None of the AI sources can run - see the problems below.");
   if (remaining === 0) blockers.push(`This month's lead limit is used up (${quota.used}/${quota.limit}). Upgrade to sync more.`);
 
   for (const l of llms) if (l.problem) warnings.push(`${l.label} will fail: ${l.problem}.`);
-  if (anyLlmReady) warnings.push("AI sources write leads from the model's own knowledge — check them before outreach.");
+  if (anyLlmReady) warnings.push("AI sources write leads from the model's own knowledge - check them before outreach.");
   if (remaining !== null && remaining > 0 && maxNewLeads > remaining) {
-    warnings.push(`Only ${remaining} more lead${remaining === 1 ? "" : "s"} fit this month's plan — the rest will be skipped.`);
+    warnings.push(`Only ${remaining} more lead${remaining === 1 ? "" : "s"} fit this month's plan - the rest will be skipped.`);
   }
   for (const s of scrapers) {
     if (s.maxResults && s.maxResults > IMPORT_PER_RUN) {
@@ -160,7 +160,7 @@ export async function getSyncPreview(agentId: string, opts: SyncTarget = {}): Pr
 /** Plain words for a customer: no provider, model or actor names (the admin sets those up). */
 function scrubForCustomer(text: string): string {
   return text
-    .replace(/The Apify API token isn't set, so no scraper can run\./g, "Lead search isn't set up yet — your admin will set it up.")
+    .replace(/The Apify API token isn't set, so no scraper can run\./g, "Lead search isn't set up yet - your admin will set it up.")
     .replace(/Turn on Apify scrapers or an AI source in Settings\./g, "Ask your admin to turn one on.")
     .replace(/(OpenAI ChatGPT|Anthropic Claude|Google Gemini)/g, "AI search")
     .replace(/API key missing|model not chosen/g, "your admin needs to finish setting it up")

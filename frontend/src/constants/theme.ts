@@ -35,15 +35,15 @@ export const RADIUS = {
 } as const;
 
 export const STATUS_COLORS: Record<string, { pill: string; label: string }> = {
-  new: { pill: "bg-amber-50 text-amber-600", label: "New" },
-  in_outreach: { pill: "bg-emerald-50 text-emerald-600", label: "In outreach" },
-  replied: { pill: "bg-blue-50 text-blue-600", label: "Replied" },
+  new: { pill: "bg-gray-50 text-gray-600", label: "New" },
+  in_outreach: { pill: "bg-amber-50 text-amber-700", label: "In outreach" },
+  replied: { pill: "bg-emerald-50 text-emerald-700", label: "Replied" },
   meeting_booked: {
-    pill: "bg-purple-50 text-purple-600",
+    pill: "bg-emerald-50 text-emerald-700",
     label: "Meeting booked",
   },
   manual: { pill: "bg-red-50 text-red-600", label: "Manual" },
-  closed: { pill: "bg-emerald-50 text-emerald-600", label: "Closed" },
+  closed: { pill: "bg-emerald-50 text-emerald-700", label: "Closed" },
 };
 
 export const CHANNEL_COLORS: Record<string, string> = {

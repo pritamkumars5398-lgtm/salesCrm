@@ -34,7 +34,7 @@ export const THEME_INIT_SCRIPT = `
     } else if (t === "system") {
       document.documentElement.removeAttribute("data-theme");
     } else {
-      // "light" or unset — always start on white theme
+      // "light" or unset - always start on white theme
       document.documentElement.setAttribute("data-theme", "light");
     }
   } catch (e) {

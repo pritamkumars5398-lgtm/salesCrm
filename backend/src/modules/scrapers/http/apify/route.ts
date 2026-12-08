@@ -1,4 +1,4 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import {
@@ -12,7 +12,7 @@ import {
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { cleanGroupIds } from "@/modules/leads/application/lead-attributes.service";
 
-// ─── POST — start all enabled scraper runs in parallel ───────────────────────
+// ─── POST - start all enabled scraper runs in parallel ───────────────────────
 export async function POST(req: Request) {
   await connectDB();
   const body = await req.json().catch(() => ({}));
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   }
 }
 
-// ─── GET — poll a single run status ─────────────────────────────────────────
+// ─── GET - poll a single run status ─────────────────────────────────────────
 export async function GET(req: Request) {
   await connectDB();
   const { searchParams } = new URL(req.url);
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
   }
 }
 
-// ─── PATCH — import one dataset into leads ───────────────────────────────────
+// ─── PATCH - import one dataset into leads ───────────────────────────────────
 export async function PATCH(req: Request) {
   await connectDB();
   const { agentId, datasetId, scraperType, groupId } = (await req.json().catch(() => ({}))) as {
@@ -79,7 +79,7 @@ export async function PATCH(req: Request) {
   }
 }
 
-// ─── DELETE — abort/cancel a run ───────────────────────────────────────────
+// ─── DELETE - abort/cancel a run ───────────────────────────────────────────
 export async function DELETE(req: Request) {
   await connectDB();
   const { runId, agentId } = (await req.json().catch(() => ({}))) as { runId?: string; agentId?: string };

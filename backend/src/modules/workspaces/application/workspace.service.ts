@@ -38,7 +38,7 @@ export interface OrganizationSummary {
   plan: PlanId;
 }
 
-/** Connection settings that may be copied into a new workspace — never brand/playbook text. */
+/** Connection settings that may be copied into a new workspace - never brand/playbook text. */
 export const COPYABLE_INTEGRATION_KEYS = [
   "llmProvider", "llmApiKey", "llmModel",
   "waProvider", "waApiKey", "waSessionId", "twilioPhoneNumber", "waVerifyToken", "whatsappEnabled",
@@ -92,7 +92,7 @@ export async function ensureOrganizationForUser(user: { _id: string; name: strin
     if (!org) continue;
     const liveIds = (await Agent.find({ _id: { $in: invite.workspaceIds }, organizationId: org._id, deletedAt: null })
       .select("_id").lean()).map((a) => a._id);
-    // An existing membership wins — an invite must never downgrade someone (e.g. the owner).
+    // An existing membership wins - an invite must never downgrade someone (e.g. the owner).
     await Membership.updateOne(
       { organizationId: org._id, userId },
       { $setOnInsert: { role: invite.role, allWorkspaces: invite.allWorkspaces, workspaceIds: liveIds } },
@@ -365,7 +365,7 @@ export async function deleteWorkspace(agent: IAgent): Promise<void> {
   const agentId = agent._id;
   if (agent.organizationId) {
     const remaining = await Agent.countDocuments({ organizationId: agent.organizationId, deletedAt: null, _id: { $ne: agentId } });
-    if (remaining === 0) throw new WorkspaceError(409, "This is the organization's only workspace — create another one before deleting it.");
+    if (remaining === 0) throw new WorkspaceError(409, "This is the organization's only workspace - create another one before deleting it.");
   }
   if (await Call.exists({ agentId, active: true })) {
     throw new WorkspaceError(409, "A call is live in this workspace. End it (or wait for it to finish) before deleting.");

@@ -1,7 +1,7 @@
 import { Schema, Document, Model, Types } from "mongoose";
 import { defineModel } from "./define-model";
 
-/** One execution of a schedule — what it did, and the outreach campaign it started. */
+/** One execution of a schedule - what it did, and the outreach campaign it started. */
 export interface ICronRun extends Document {
   jobId: Types.ObjectId;
   agentId: Types.ObjectId;

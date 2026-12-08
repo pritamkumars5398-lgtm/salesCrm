@@ -201,7 +201,7 @@ export default function Plans() {
     const workspaceNote = next.workspaces !== -1 && orgWorkspaces > next.workspaces
       ? `\n\nYou have ${orgWorkspaces} workspaces; ${PLANS[planId].name} allows ${next.workspaces}. None are deleted, but you can't add new ones.`
       : "";
-    const overNote = over.length ? `\n\nAlready over the new limits — these stop until next month:\n• ${over.join("\n• ")}` : "";
+    const overNote = over.length ? `\n\nAlready over the new limits - these stop until next month:\n• ${over.join("\n• ")}` : "";
     return overNote + workspaceNote;
   }
 
@@ -209,7 +209,7 @@ export default function Plans() {
     if (!activeAgent) return;
     const days = billing?.plan && !billing.plan.expired ? billing.plan.daysLeft : null;
     const lose = days && billing?.plan?.purchased !== "free"
-      ? `\n\nYou still have ${days} paid day${days === 1 ? "" : "s"} of ${PLANS[billing!.plan!.purchased].name} — they're lost (no refund).`
+      ? `\n\nYou still have ${days} paid day${days === 1 ? "" : "s"} of ${PLANS[billing!.plan!.purchased].name} - they're lost (no refund).`
       : "";
     if (!(await askConfirm({
       title: "Switch to Free now?",
@@ -252,17 +252,17 @@ export default function Plans() {
         const endFormatted = checkout.periodEnd
           ? new Date(checkout.periodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
           : "30 days";
-        showToast(`Direct subscription activated (Fake Mode) — ${PLANS[checkout.planId || planId].name} is active until ${endFormatted}.`, "success");
+        showToast(`Direct subscription activated (Fake Mode) - ${PLANS[checkout.planId || planId].name} is active until ${endFormatted}.`, "success");
         load();
         return;
       }
-      const result = await openRazorpayCheckout(checkout, (reason) => showToast(`Payment failed: ${reason} — you can try again in the same window.`, "error"));
+      const result = await openRazorpayCheckout(checkout, (reason) => showToast(`Payment failed: ${reason} - you can try again in the same window.`, "error"));
       if (!result) {
-        showToast("Payment window closed — nothing was charged.");
+        showToast("Payment window closed - nothing was charged.");
         return;
       }
       const done = await apiPost<{ planId: PlanId; periodEnd: string }>("/api/billing/verify", { agentId: activeAgent._id, ...result });
-      showToast(`Payment received — ${PLANS[done.planId].name} is active until ${new Date(done.periodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.`, "success");
+      showToast(`Payment received - ${PLANS[done.planId].name} is active until ${new Date(done.periodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.`, "success");
       load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Payment couldn't be completed.", "error");
@@ -289,11 +289,7 @@ export default function Plans() {
 
   return (
     <div style={{ maxWidth: 900, padding: "28px 28px 60px" }}>
-      {/* Header */}
       <div style={{ marginBottom: 28 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--color-text)", margin: "0 0 6px" }}>
-          Plans & Usage
-        </h2>
         <p style={{ fontSize: 13, color: "var(--color-text3)", margin: 0 }}>
           {new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })} usage
         </p>
@@ -309,7 +305,7 @@ export default function Plans() {
         />
       )}
       {billing && !billing.enabled && (
-        <p className="mb-4 text-[12px] text-text3">Online payments aren&apos;t set up yet — add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server&apos;s .env.</p>
+        <p className="mb-4 text-[12px] text-text3">Online payments aren&apos;t set up yet - add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server&apos;s .env.</p>
       )}
       {billing?.mode === "fake" && (
         <div style={{
@@ -371,7 +367,7 @@ export default function Plans() {
       {data.credits && (
         <div style={{ marginBottom: 32 }}>
           <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--color-text3)", margin: "0 0 4px" }}>
-            Top up — buy more of one thing
+            Top up - buy more of one thing
           </p>
           <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: "0 0 14px" }}>
             Need more calls or WhatsApp messages without changing your plan? Extra credits never expire and are used only after your monthly limit runs out.
@@ -401,7 +397,7 @@ export default function Plans() {
 
       <PaymentHistory payments={billing?.payments ?? []} />
 
-      {/* Revenue context — the platform's own numbers, not for customers */}
+      {/* Revenue context - the platform's own numbers, not for customers */}
       {isSuperadmin && <div style={{
         marginTop: 32, padding: "18px 20px",
         background: "rgba(31,122,58,0.05)",

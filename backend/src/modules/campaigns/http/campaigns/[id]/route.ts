@@ -1,11 +1,11 @@
-// @ts-nocheck — ported from Next App Router; tighten when this module is rewritten.
+// @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Campaign } from "@/infrastructure/db/models/Campaign";
 import { authorizeRecord } from "@/shared/auth/access-next";
 
-/** GET /api/campaigns/[id] — campaign progress & per-lead errors. */
+/** GET /api/campaigns/[id] - campaign progress & per-lead errors. */
 export async function GET(
   req: Request,
   props: { params: Promise<{ id: string }> }

@@ -1,6 +1,6 @@
 /**
  * App store, composed from slices (zustand slices pattern).
- * Import as before: `useAppStore` — existing call sites are unchanged.
+ * Import as before: `useAppStore` - existing call sites are unchanged.
  * Prefer selector subscriptions in components:
  *   const leads = useAppStore((s) => s.leads);
  */

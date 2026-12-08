@@ -18,7 +18,7 @@ export interface IOrganization extends Document {
   /**
    * May fall back to the platform's own .env credentials (SMTP, Plivo,
    * ElevenLabs, Groq…) for anything it hasn't configured. Only organizations
-   * migrated from before multi-tenancy (or switched on by a superadmin) —
+   * migrated from before multi-tenancy (or switched on by a superadmin) -
    * a new company must never send from, or spend on, the platform's accounts.
    */
   usesPlatformCredentials: boolean;
@@ -48,7 +48,7 @@ const OrganizationSchema = new Schema<IOrganization>(
   { timestamps: true }
 );
 
-// One owned organization per user — lets the signup/login upsert be race-free.
+// One owned organization per user - lets the signup/login upsert be race-free.
 OrganizationSchema.index({ ownerUserId: 1 }, { unique: true });
 
 export const Organization: Model<IOrganization> = defineModel<IOrganization>("Organization", OrganizationSchema);

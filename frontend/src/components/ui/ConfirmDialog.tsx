@@ -15,7 +15,7 @@ export default function ConfirmDialog() {
   const open = !!confirmRequest;
   const danger = confirmRequest?.danger ?? false;
 
-  // Enter goes ahead, Escape backs out — same reflexes the native dialog had.
+  // Enter goes ahead, Escape backs out - same reflexes the native dialog had.
   useEffect(() => {
     if (!open) return;
     footer.current?.querySelector<HTMLButtonElement>("[data-confirm]")?.focus();
@@ -31,6 +31,7 @@ export default function ConfirmDialog() {
 
   return (
     <div
+      data-open="overlay"
       className="fixed inset-0 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.7)", zIndex: 1000 }}
       onClick={(e) => e.target === e.currentTarget && resolveConfirm(false)}
@@ -39,6 +40,7 @@ export default function ConfirmDialog() {
       aria-labelledby="confirm-title"
     >
       <div
+        data-open="panel"
         className="rounded-[14px] overflow-hidden border flex flex-col"
         style={{
           background: "var(--color-bg2)",

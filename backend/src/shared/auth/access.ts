@@ -79,7 +79,7 @@ export async function authorizeWorkspace(
   if (!agent || agent.deletedAt) throw new NotFoundError("Workspace not found.");
 
   if (!agent.organizationId) {
-    // Pre-organization workspace that hasn't been migrated yet — only its creator may touch it.
+    // Pre-organization workspace that hasn't been migrated yet - only its creator may touch it.
     if (user.isSuperadmin || agent.userEmail === user.email) {
       return { user, agent, agentId, organizationId: "", role: "owner", canManage: true };
     }

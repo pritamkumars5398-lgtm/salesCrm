@@ -289,12 +289,13 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
           background: "rgba(15,23,42,0.3)",
           backdropFilter: "blur(2px)",
           opacity: visible ? 1 : 0,
-          transition: "opacity 0.25s ease",
+          transition: "opacity 0.28s ease",
         }}
       />
 
       {/* Panel */}
       <div
+        className="smooth-surface"
         style={{
           position: "fixed", top: DETAIL_PANEL_TOP, right: 0, bottom: 0, zIndex: 50,
           width: 400,
@@ -304,7 +305,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
           display: "flex", flexDirection: "column",
           overflowY: "auto",
           transform: visible ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)",
+          transition: "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
         {/* Header */}

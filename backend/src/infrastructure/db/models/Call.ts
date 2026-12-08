@@ -51,7 +51,7 @@ export interface ICall extends Document {
   /** WhatsApp follow-up with our details (sent during or right after the call) */
   whatsappSentAt?: Date | null;
   whatsappError?: string;
-  /** Email follow-up — the fallback when WhatsApp can't carry the details */
+  /** Email follow-up - the fallback when WhatsApp can't carry the details */
   emailSentAt?: Date | null;
   emailError?: string;
   bridgeEndedAt?: Date;

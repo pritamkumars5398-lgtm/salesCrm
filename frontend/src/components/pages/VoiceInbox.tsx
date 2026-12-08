@@ -1,11 +1,11 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { IconSearch, IconPhone, IconPhoneCall, IconPlayerStop, IconX } from "@tabler/icons-react";
+import { IconSearch, IconPhone, IconPhoneCall, IconPlayerStop, IconX, IconFilter } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import type { Lead, CallStatus } from "@/store/types";
 import Avatar from "@/components/ui/Avatar";
-import CallConvo, { CALL_STATUS_META, ACTIVE_CALL_STATUSES, fmtDuration } from "@/components/drawer/CallConvo";
+import CallConvo, { CALL_STATUS_META, ACTIVE_CALL_STATUSES, fmtDuration, displayCallStatus } from "@/components/drawer/CallConvo";
 import { formatTimestamp } from "@/components/inbox/InboxLeadList";
 import GroupFilterSelect from "@/components/leads/GroupFilterSelect";
 
@@ -95,11 +95,12 @@ function fmtTalkTime(sec: number) {
 }
 
 function callPreview(c: LastCall): string {
-  if (c.status === "completed") {
+  const status = displayCallStatus(c);
+  if (status === "completed") {
     const bits = [fmtDuration(c.durationSec), c.outcome?.replace(/_/g, " "), c.summary].filter(Boolean);
     return bits.join(" · ");
   }
-  return c.error && c.status === "failed" ? c.error : CALL_STATUS_META[c.status]?.label ?? c.status;
+  return c.error && status === "failed" ? c.error : CALL_STATUS_META[status]?.label ?? status;
 }
 
 export default function VoiceInbox() {
@@ -126,6 +127,7 @@ export default function VoiceInbox() {
   datePresetRef.current = datePreset;
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -205,14 +207,14 @@ export default function VoiceInbox() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({}),
         }).catch(() => null);
-        if (res?.status === 429) { await sleep(4000); continue; } // a line was taken meanwhile — wait
+        if (res?.status === 429) { await sleep(4000); continue; } // a line was taken meanwhile - wait
         placed = true;
         if (!res?.ok) {
           failed++;
           const data = res ? await res.json().catch(() => ({})) : {};
           // Setup problems, plan limits, or ElevenLabs errors → stop the whole run.
           if (!res || res.status === 403 || res.status === 503 || /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed/i.test(data.error || "")) {
-            showToast(data.error || "Calling stopped — couldn't reach the server.", "error");
+            showToast(data.error || "Calling stopped - couldn't reach the server.", "error");
             stopRun.current = true;
           }
         } else {
@@ -222,10 +224,10 @@ export default function VoiceInbox() {
           await sleep(5000); // give the call enough time to connect (or fail fast) before next
           loadCalls(false);
           // If the call that just connected failed due to an infra error (ElevenLabs unavailable,
-          // AI agent down…), every remaining lead will fail too — stop the run immediately.
+          // AI agent down…), every remaining lead will fail too - stop the run immediately.
           const infraErr = await checkInfraError(id);
           if (infraErr) {
-            showToast(`Calling stopped — AI agent error: ${infraErr}`, "error");
+            showToast(`Calling stopped - AI agent error: ${infraErr}`, "error");
             stopRun.current = true;
           }
         }
@@ -235,7 +237,7 @@ export default function VoiceInbox() {
     }
     setRun(null);
     loadCalls(false);
-    showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}${stopRun.current ? " — stopped" : ""}`, failed && !done ? "error" : "success");
+    showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}${stopRun.current ? " - stopped" : ""}`, failed && !done ? "error" : "success");
   }
   const othersReq = useRef(0);
 
@@ -245,7 +247,7 @@ export default function VoiceInbox() {
   }, [search]);
 
   // Long-running work (the "Call selected" queue, polling) calls loadCalls from old renders,
-  // so it reads the filter and search from refs — always what's on screen now — and only the
+  // so it reads the filter and search from refs - always what's on screen now - and only the
   // newest request may update the list (an older, slower answer can't blank it).
   const filterRef = useRef(filter);
   filterRef.current = filter;
@@ -306,7 +308,7 @@ export default function VoiceInbox() {
       });
       setOthersPage(page);
     } catch {
-      // ignore — user can scroll again
+      // ignore - user can scroll again
     } finally {
       if (reqId === othersReq.current) setOthersLoading(false);
     }
@@ -368,7 +370,7 @@ export default function VoiceInbox() {
   const todayAnswerRate = todayCalls ? Math.round((todayAnswered / todayCalls) * 100) : 0;
 
   return (
-    <div className="flex flex-col h-full" style={{ background: "var(--color-bg)" }}>
+    <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
       {/* Header: today's stats + filters */}
       <div className="flex items-center gap-2 px-4 border-b flex-shrink-0 overflow-x-auto" style={{ borderColor: "var(--color-bg4)", height: 52 }}>
         <span className="flex items-center gap-1.5 text-[12.5px] font-semibold px-3 rounded-[9px] flex-shrink-0" style={{ height: 34, background: `${ACCENT}1f`, color: ACCENT }}>
@@ -397,70 +399,113 @@ export default function VoiceInbox() {
       <div className="flex flex-1 min-h-0">
         {/* Lead list */}
         <div className="flex flex-col h-full flex-shrink-0" style={{ width: 300, borderRight: "1px solid var(--color-bg4)", background: "var(--color-bg2)" }}>
-          <div className="p-3 flex flex-col gap-2 flex-shrink-0 border-b" style={{ borderColor: "var(--color-bg4)" }}>
-            <div className="relative">
-              <IconSearch size={14} className="absolute top-1/2 -translate-y-1/2 left-2.5" style={{ color: "var(--color-text3)" }} />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search leads..."
-                className="w-full text-[12.5px] rounded-lg pl-8 pr-3 py-1.5 outline-none border"
-                style={{ background: "var(--color-bg3)", borderColor: "var(--color-bg4)", color: "var(--color-text)" }}
-              />
+          <div className="px-3 pt-3 pb-2 flex flex-col gap-2 flex-shrink-0" style={{ borderBottom: "1px solid color-mix(in srgb, var(--color-bg4) 55%, transparent)" }}>
+            {/* Search + Filters on one easy row */}
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1 min-w-0">
+                <IconSearch size={13} className="absolute top-1/2 -translate-y-1/2 left-2.5" style={{ color: "var(--color-text3)" }} />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search leads..."
+                  className="w-full text-[12px] rounded-lg pl-7 pr-2.5 py-1.5 outline-none border-none"
+                  style={{ background: "var(--color-bg3)", color: "var(--color-text)" }}
+                />
+              </div>
+              <div className="relative flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11.5px] font-medium border-none cursor-pointer"
+                  style={{
+                    height: 30,
+                    background: filtersOpen || callFilterOn || groupId || datePreset ? `${ACCENT}1f` : "var(--color-bg3)",
+                    color: filtersOpen || callFilterOn || groupId || datePreset ? ACCENT : "var(--color-text2)",
+                  }}
+                  title="More filters"
+                >
+                  <IconFilter size={13} />
+                  Filters
+                  {(callFilterOn || !!groupId || !!datePreset) && (
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: ACCENT }} />
+                  )}
+                </button>
+                {filtersOpen && (
+                  <div
+                    className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[220px] flex-col gap-2 rounded-xl p-2.5 shadow-lg"
+                    style={{
+                      background: "var(--color-bg2)",
+                      border: "1px solid color-mix(in srgb, var(--color-bg4) 70%, transparent)",
+                    }}
+                  >
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] font-semibold" style={{ color: "var(--color-text3)" }}>Time</label>
+                      <select
+                        value={datePreset}
+                        onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+                        className="form-input form-input--compact w-full"
+                      >
+                        {DATE_PRESETS.map(({ id, label }) => (
+                          <option key={id} value={id}>{label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {agentId && (
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[10px] font-semibold" style={{ color: "var(--color-text3)" }}>Group</label>
+                        <GroupFilterSelect agentId={agentId} value={groupId} onChange={setGroupId} accent={ACCENT} className="w-full" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] font-semibold" style={{ color: "var(--color-text3)" }}>Outcome</label>
+                      <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="">Any outcome</option>
+                        <option value="interested">Interested</option>
+                        <option value="callback">Call back later</option>
+                        <option value="not_interested">Not interested</option>
+                        <option value="no_decision">No decision</option>
+                        <option value="wrong_number">Wrong number</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] font-semibold" style={{ color: "var(--color-text3)" }}>Mood</label>
+                      <select value={sentiment} onChange={(e) => setSentiment(e.target.value)} className="form-input form-input--compact w-full">
+                        <option value="">Any mood</option>
+                        <option value="positive">Positive</option>
+                        <option value="neutral">Neutral</option>
+                        <option value="negative">Negative</option>
+                      </select>
+                    </div>
+                    {(callFilterOn || !!groupId || !!datePreset) && (
+                      <button
+                        type="button"
+                        onClick={() => { setOutcome(""); setSentiment(""); setGroupId(""); setDatePreset(""); }}
+                        className="text-[11px] font-medium rounded-lg py-1.5 border-none cursor-pointer"
+                        style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-            {/* Status pills — single scrollable row */}
-            <div className="flex gap-1 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" }}>
+
+            {/* Status pills */}
+            <div className="flex gap-1 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
               {FILTERS.map(({ id, label }) => (
                 <button
                   key={id}
                   onClick={() => setFilter(id)}
-                  className="text-[11px] font-semibold px-2.5 py-[3px] rounded-full border-none cursor-pointer flex-shrink-0"
-                  style={{ background: filter === id ? `${ACCENT}1f` : "var(--color-bg3)", color: filter === id ? ACCENT : "var(--color-text3)" }}
+                  className="text-[11px] font-medium px-2.5 py-1 rounded-full border-none cursor-pointer flex-shrink-0"
+                  style={{
+                    background: filter === id ? `${ACCENT}1f` : "transparent",
+                    color: filter === id ? ACCENT : "var(--color-text3)",
+                  }}
                 >
                   {label}
                 </button>
               ))}
-            </div>
-            {/* Date · Group · Outcome · Mood — one compact row */}
-            <div className="flex gap-1.5">
-              <select
-                value={datePreset}
-                onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                className="flex-1 min-w-0 text-[11.5px] font-semibold px-2 py-1 rounded-md border cursor-pointer"
-                style={{ background: datePreset ? `${ACCENT}1f` : "var(--color-bg3)", borderColor: "var(--color-bg4)", color: datePreset ? ACCENT : "var(--color-text2)" }}
-              >
-                {DATE_PRESETS.map(({ id, label }) => (
-                  <option key={id} value={id}>{label}</option>
-                ))}
-              </select>
-              {agentId && <GroupFilterSelect agentId={agentId} value={groupId} onChange={setGroupId} variant="pill" accent={ACCENT} className="flex-1" />}
-              <select
-                value={outcome}
-                onChange={(e) => setOutcome(e.target.value)}
-                className="flex-1 min-w-0 text-[11.5px] font-semibold px-2 py-1 rounded-md border cursor-pointer"
-                style={{ background: outcome ? `${ACCENT}1f` : "var(--color-bg3)", borderColor: "var(--color-bg4)", color: outcome ? ACCENT : "var(--color-text2)" }}
-              >
-                <option value="">Outcome</option>
-                <option value="interested">Interested</option>
-                <option value="callback">Call back later</option>
-                <option value="not_interested">Not interested</option>
-                <option value="no_decision">No decision</option>
-                <option value="wrong_number">Wrong number</option>
-              </select>
-              <select
-                value={sentiment}
-                onChange={(e) => setSentiment(e.target.value)}
-                className="flex-1 min-w-0 text-[11.5px] font-semibold px-2 py-1 rounded-md border cursor-pointer"
-                style={{ background: sentiment ? `${ACCENT}1f` : "var(--color-bg3)", borderColor: "var(--color-bg4)", color: sentiment ? ACCENT : "var(--color-text2)" }}
-              >
-                <option value="">Mood</option>
-                <option value="positive">😊 Positive</option>
-                <option value="neutral">😐 Neutral</option>
-                <option value="negative">🙁 Negative</option>
-              </select>
-              {(callFilterOn || !!groupId || !!datePreset) && (
-                <button type="button" title="Clear filters" onClick={() => { setOutcome(""); setSentiment(""); setGroupId(""); setDatePreset(""); }} className="text-[11px] px-2 rounded-md border-none cursor-pointer flex-shrink-0" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>✕</button>
-              )}
             </div>
           </div>
 
@@ -482,15 +527,16 @@ export default function VoiceInbox() {
 
                 {rows.map(({ lead, lastCall, total }) => {
                   const isSelected = selectedLead?._id === lead._id;
-                  const meta = CALL_STATUS_META[lastCall.status] ?? CALL_STATUS_META.failed;
-                  const live = ACTIVE_CALL_STATUSES.includes(lastCall.status);
+                  const status = displayCallStatus(lastCall);
+                  const meta = CALL_STATUS_META[status] ?? CALL_STATUS_META.failed;
+                  const live = ACTIVE_CALL_STATUSES.includes(status);
                   return (
                     <div
                       role="button"
                       tabIndex={0}
                       key={lead._id}
                       onClick={() => setSelectedLead(lead)}
-                      className="flex items-start gap-2.5 w-full text-left px-3 py-2.5 border-none cursor-pointer transition-colors"
+                      className="flex items-start gap-2.5 w-full text-left px-4 py-3 border-none cursor-pointer transition-colors"
                       style={{ background: isSelected ? "var(--color-bg3)" : picked.has(lead._id) ? `${ACCENT}0f` : "transparent", borderBottom: "1px solid var(--color-bg4)" }}
                     >
                       {checkbox(lead._id)}
@@ -555,7 +601,7 @@ export default function VoiceInbox() {
                           tabIndex={0}
                           key={lead._id}
                           onClick={() => setSelectedLead(lead)}
-                          className="flex items-start gap-2.5 w-full text-left px-3 py-2.5 border-none cursor-pointer transition-colors"
+                          className="flex items-start gap-2.5 w-full text-left px-4 py-3 border-none cursor-pointer transition-colors"
                           style={{ background: isSelected ? "var(--color-bg3)" : picked.has(lead._id) ? `${ACCENT}0f` : "transparent", borderBottom: "1px solid var(--color-bg4)" }}
                         >
                           {checkbox(lead._id)}
@@ -602,7 +648,7 @@ export default function VoiceInbox() {
                   <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-bg4)" }}>
                     <div className="h-full rounded-full transition-all" style={{ width: `${((run.done + run.failed) / run.total) * 100}%`, background: ACCENT }} />
                   </div>
-                  <span className="text-[10.5px]" style={{ color: "var(--color-text3)" }}>{run.max > 1 ? `Up to ${run.max} calls at once — the next lead is dialled as soon as a line frees up.` : "One call at a time — your admin set the limit to 1 call at once."}</span>
+                  <span className="text-[10.5px]" style={{ color: "var(--color-text3)" }}>{run.max > 1 ? `Up to ${run.max} calls at once - the next lead is dialled as soon as a line frees up.` : "One call at a time - your admin set the limit to 1 call at once."}</span>
                 </>
               ) : (
                 <div className="flex items-center gap-2">
@@ -645,7 +691,7 @@ export default function VoiceInbox() {
               </span>
               <p className="text-[13px] font-medium" style={{ color: "var(--color-text2)" }}>Select a lead</p>
               <p className="text-[11.5px] mt-1 max-w-[280px]" style={{ color: "var(--color-text3)" }}>
-                See every call with recordings, transcripts and AI summaries — or place a new AI call.
+                See every call with recordings, transcripts and AI summaries - or place a new AI call.
               </p>
             </div>
           )}

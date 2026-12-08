@@ -6,7 +6,7 @@ export interface AuthSlice {
   isAuthed: boolean;
   userName: string;
   userEmail: string;
-  /** from the server (/api/auth/me) — never derived from the email on the client */
+  /** from the server (/api/auth/me) - never derived from the email on the client */
   isSuperadmin: boolean;
   login: (name: string, email: string) => void;
   setIsSuperadmin: (value: boolean) => void;

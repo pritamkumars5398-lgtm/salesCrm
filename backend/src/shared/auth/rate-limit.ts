@@ -1,7 +1,7 @@
 import { TooManyRequestsError } from "@/shared/errors/app-error";
 
 /**
- * In-memory attempt limiter for login/signup. Per process only — good enough to
+ * In-memory attempt limiter for login/signup. Per process only - good enough to
  * stop casual password guessing; use a shared store (Redis) for multi-instance deploys.
  */
 const WINDOW_MS = 15 * 60 * 1000;
