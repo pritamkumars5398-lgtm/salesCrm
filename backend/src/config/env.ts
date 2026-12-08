@@ -10,9 +10,10 @@ import path from "path";
 import dotenv from "dotenv";
 import { z } from "zod";
 
-// backend/.env first; while the web app and API share a repo, fall back to its .env.
+// backend/.env first, then repo-root .env, then frontend/.env (shared secrets).
 dotenv.config({ path: path.resolve(__dirname, "../../.env"), quiet: true });
 dotenv.config({ path: path.resolve(__dirname, "../../../.env"), quiet: true });
+dotenv.config({ path: path.resolve(__dirname, "../../../frontend/.env"), quiet: true });
 
 const DEV_FALLBACK_SECRET = "dev-only-insecure-session-secret-change-me";
 

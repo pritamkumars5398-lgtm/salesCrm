@@ -4,6 +4,9 @@
 
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
 # Your SalesCRM Ngrok Token (kept here on purpose: .env is not shared in dev)
 NGROK_AUTHTOKEN="3Miw0cpx5LlfmSCj1zRyQTbAcPb_33pFFX7JRQp6KYjvzSmBq"
 API_PORT="${API_PORT:-4000}"
@@ -30,7 +33,7 @@ for i in $(seq 1 60); do
 done
 
 echo "Starting ngrok → API :$API_PORT ($NGROK_DOMAIN) …"
-npx ngrok http "$API_PORT" \
+npx --yes ngrok http "$API_PORT" \
   --domain "$NGROK_DOMAIN" \
   --authtoken "$NGROK_AUTHTOKEN" \
   --log stdout \

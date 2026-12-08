@@ -50,4 +50,4 @@ Integration tests cover signup/login and lead create / update / notes / soft-del
 npm run dev
 ```
 
-See the repo root README for running API + Next together.
+See the repo root README for running API + frontend together (`frontend/` + `backend/`).

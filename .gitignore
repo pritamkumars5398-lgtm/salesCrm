@@ -1,18 +1,21 @@
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.js
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
+.next-bridge/
 reset_leads.js
+
 # production
-/build
-echo "reset_leads.js"
+build/
+backend/dist/
+
 # misc
 .DS_Store
 *.pem
@@ -26,6 +29,8 @@ yarn-error.log*
 .env*.local
 .env
 !.env.example
+frontend/.env
+backend/.env
 
 # vercel
 .vercel
@@ -38,6 +43,3 @@ next-env.d.ts
 *.pyc
 __pycache__/
 webhook.log
-
-# custom server (server.js) dev build output
-/.next-bridge/
