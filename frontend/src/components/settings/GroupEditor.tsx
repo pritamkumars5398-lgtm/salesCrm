@@ -154,7 +154,7 @@ export default function GroupEditor({ fields, initial, onCancel, onSave }: Props
           onClick={submit}
           disabled={saving || !name.trim() || problems.some(Boolean)}
           className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-          style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}
+          style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
         >
           {saving ? "Saving…" : initial ? "Save group" : "Create group"}
         </button>

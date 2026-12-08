@@ -1,0 +1,9 @@
+# One public URL → local reverse proxy (:8080) which splits UI vs API/WS.
+version: "3"
+agent:
+  authtoken: 3Miw0cpx5LlfmSCj1zRyQTbAcPb_33pFFX7JRQp6KYjvzSmBq
+endpoints:
+  - name: salescrm
+    url: https://anthill-unwired-widely.ngrok-free.dev
+    upstream:
+      url: http://127.0.0.1:8080

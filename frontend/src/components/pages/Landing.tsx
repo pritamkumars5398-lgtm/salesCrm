@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   IconBrain,
@@ -11,150 +11,117 @@ import {
   IconCalendar,
   IconRobot,
   IconArrowRight,
-  IconSparkles,
   IconUsers,
   IconListCheck,
   IconLayoutKanban,
   IconCheck,
   IconMenu2,
   IconX,
-  IconRocket,
 } from "@tabler/icons-react";
-import AuthModal from "@/components/ui/AuthModal";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import Button from "@/components/ui/Button";
-import { SquiggleArrow, HandNote, SquiggleArrowUpRight, SquiggleArrowDownLeft } from "@/components/ui/HandDrawn";
+import SalesOsLogo from "@/components/ui/SalesOsLogo";
+import RubberField from "@/components/ui/RubberField";
+
+const BRAND = "#1f7a3a";
+const BRAND_DEEP = "#176530";
+const BRAND_SOFT = "#2f9b4a";
+const CREAM = "#efe3b8";
+const YELLOW = "#f5d547";
+const INK = "#122016";
 
 const FEATURES = [
   {
     Icon: IconBrain,
-    color: "#df2a2a",
-    bg: "rgba(223,42,42,0.1)",
-    title: "AI-Powered Brain",
-    desc: "Plug in Claude, GPT-4o, or Gemini. The agent understands context, crafts personalized messages, and adapts tone per lead.",
+    title: "AI-powered outreach",
+    desc: "Claude, GPT-4o, or Gemini drafts personalized messages and adapts tone per lead.",
   },
   {
     Icon: IconListCheck,
-    color: "#4dabf7",
-    bg: "rgba(77,171,247,0.1)",
-    title: "Smart Sequences",
-    desc: "Build multi-step outreach cadences across any channel. Set timing, auto-stop on reply, and never miss a follow-up again.",
+    title: "Smart sequences",
+    desc: "Multi-step cadences across channels with timing rules and auto-stop on reply.",
   },
   {
     Icon: IconBrandWhatsapp,
-    color: "#22c97a",
-    bg: "rgba(34,201,122,0.1)",
-    title: "WhatsApp Outreach",
-    desc: "Send AI-written WhatsApp messages at scale via Twilio or 360dialog. Replies land in your unified inbox.",
+    title: "WhatsApp outreach",
+    desc: "Send at scale via Twilio or 360dialog. Replies land in your unified inbox.",
   },
   {
     Icon: IconPhone,
-    color: "#f5a623",
-    bg: "rgba(245,166,35,0.1)",
-    title: "Voice Calls",
-    desc: "AI makes and transcribes real phone calls using Vapi or Bland.ai. Every call logged and summarized automatically.",
+    title: "Voice calls",
+    desc: "AI places and transcribes calls with Vapi or Bland.ai. Every call is summarized.",
   },
   {
     Icon: IconLayoutKanban,
-    color: "#cc99ff",
-    bg: "rgba(204,153,255,0.1)",
     title: "Built-in CRM",
-    desc: "Kanban board to track every lead from first touch to closed deal. Statuses update automatically as the agent works.",
+    desc: "Track every lead from first touch to closed deal. Statuses update as the agent works.",
   },
   {
     Icon: IconRobot,
-    color: "#df2a2a",
-    bg: "rgba(223,42,42,0.1)",
-    title: "Lead Scraping",
-    desc: "Import leads from LinkedIn, Google Maps, or websites via Apify — no CSV uploads, no manual work.",
+    title: "Lead scraping",
+    desc: "Import from LinkedIn, Google Maps, or websites via Apify. No manual CSV work.",
   },
   {
     Icon: IconChartBar,
-    color: "#ef4444",
-    bg: "rgba(239,68,68,0.1)",
-    title: "Activity Analytics",
-    desc: "See every message sent, call made, reply received. Know exactly what's working and where leads drop off.",
+    title: "Activity analytics",
+    desc: "See messages sent, calls made, and replies received. Know what converts.",
   },
   {
     Icon: IconCalendar,
-    color: "#10b981",
-    bg: "rgba(16,185,129,0.1)",
-    title: "Auto Scheduling",
-    desc: "Cron-based triggers run outreach at exactly the right time — morning, evening, or custom windows per timezone.",
+    title: "Auto scheduling",
+    desc: "Cron triggers run outreach in the right window for each timezone.",
   },
   {
     Icon: IconUsers,
-    color: "#4dabf7",
-    bg: "rgba(77,171,247,0.1)",
-    title: "Multi-Agent Setup",
-    desc: "Create separate agents for different campaigns, geographies, or products — each with their own config and leads.",
+    title: "Multi-agent setup",
+    desc: "Separate agents for campaigns, regions, or products. Each with its own config.",
   },
 ];
 
 const STEPS = [
   {
     n: "01",
-    title: "Set up your agent",
-    desc: "Pick your AI model, connect your channels (Email, WhatsApp, Voice — SMS coming soon), and tell the agent about your business and target leads.",
+    title: "Configure your agent",
+    desc: "Choose a model, connect Email, WhatsApp, and Voice, and describe your offer.",
   },
   {
     n: "02",
-    title: "Build your sequence",
-    desc: "Define a multi-step outreach cadence — day 1 email, day 2 WhatsApp, day 4 call. Set timing, tone, and what happens after no reply.",
+    title: "Define the sequence",
+    desc: "Day 1 email, day 2 WhatsApp, day 4 call. Set timing, tone, and stop rules.",
   },
   {
     n: "03",
-    title: "Import leads & launch",
-    desc: "Paste a list, scrape from LinkedIn or Google Maps, or sync your CRM. Hit start — the AI handles everything from first touch to booked meeting.",
+    title: "Import leads and launch",
+    desc: "Paste a list, scrape LinkedIn or Maps, or sync your CRM. The agent runs the rest.",
   },
 ];
 
 const CHANNELS = [
-  {
-    Icon: IconMail,
-    color: "#4dabf7",
-    bg: "rgba(77,171,247,0.1)",
-    label: "Email",
-  },
-  {
-    Icon: IconBrandWhatsapp,
-    color: "#22c97a",
-    bg: "rgba(34,201,122,0.1)",
-    label: "WhatsApp",
-  },
-  {
-    Icon: IconMessage,
-    color: "#cc99ff",
-    bg: "rgba(204,153,255,0.1)",
-    label: "SMS (soon)",
-  },
-  {
-    Icon: IconPhone,
-    color: "#f5a623",
-    bg: "rgba(245,166,35,0.1)",
-    label: "Voice Call",
-  },
+  { Icon: IconMail, label: "Email" },
+  { Icon: IconBrandWhatsapp, label: "WhatsApp" },
+  { Icon: IconPhone, label: "Voice" },
+  { Icon: IconMessage, label: "SMS soon" },
 ];
 
 const STATS = [
-  { value: "3 channels", label: "Email · WhatsApp · Voice · SMS soon" },
-  { value: "10× faster", label: "outreach vs manual SDR" },
-  { value: "24 / 7", label: "AI never sleeps or forgets" },
-  { value: "0 missed", label: "follow-ups, ever" },
+  { value: "3+", label: "live channels" },
+  { value: "10×", label: "faster outreach" },
+  { value: "24/7", label: "always working" },
+  { value: "0", label: "missed follow-ups" },
 ];
 
-const PILLARS = [
-  { color: "#df2a2a", title: "Always On", desc: "Your agent emails, messages, and calls leads while your team is offline." },
-  { color: "#4dabf7", title: "Channel-Native", desc: "Real email threads, WhatsApp chats and voice calls (SMS coming soon) — not just one inbox." },
-  { color: "#22c97a", title: "Fast to Launch", desc: "Connect a channel, write a sequence, import leads. Live in minutes, not weeks." },
-  { color: "#cc99ff", title: "Built to Convert", desc: "Every reply, call, and status update lands in one CRM view your team already trusts." },
-];
-
-const INTEGRATIONS = [
-  "Claude", "GPT-4o", "Gemini", "Twilio", "360dialog", "Vapi", "Bland.ai", "Apify",
+const PIPELINE_BARS = [
+  { label: "Prospects", h: 72 },
+  { label: "Email", h: 108 },
+  { label: "WhatsApp", h: 144 },
+  { label: "Voice", h: 180 },
+  { label: "Meetings", h: 216 },
 ];
 
 const NAV_LINKS = ["Features", "Channels", "How it works"];
+const BALL_SIZE = 54;
+const HIT_RADIUS = 110;
+const MAX_PUSH = 96;
 
 function revealProps(index: number): {
   "data-reveal": string;
@@ -166,8 +133,163 @@ function revealProps(index: number): {
   };
 }
 
+/** Bars stage + purple ball: jumps on a loop, and bumps away when the cursor hits it. */
+function PipelineBallPlayground({ children }: { children: ReactNode }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const orbRef = useRef<HTMLDivElement>(null);
+  const pushRef = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
+  const mouseRef = useRef<{ x: number; y: number } | null>(null);
+  const wasHittingRef = useRef(false);
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const rippleId = useRef(0);
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const track = trackRef.current;
+      const orb = orbRef.current;
+      if (!track || !orb) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Live ball center (follows the CSS jump).
+      const rect = track.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2 + pushRef.current.x;
+      const cy = rect.top + rect.height / 2 + pushRef.current.y;
+      const mouse = mouseRef.current;
+      const p = pushRef.current;
+
+      let ax = 0;
+      let ay = 0;
+      let hitting = false;
+
+      if (mouse) {
+        const dx = mouse.x - cx;
+        const dy = mouse.y - cy;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        if (dist < HIT_RADIUS) {
+          hitting = true;
+          // Hard bounce away on cursor collision.
+          const force = ((HIT_RADIUS - dist) / HIT_RADIUS) * 7.8;
+          ax -= (dx / dist) * force;
+          ay -= (dy / dist) * force;
+        }
+      }
+
+      // Spring back onto the jump path when the cursor leaves.
+      ax += -p.x * 0.09;
+      ay += -p.y * 0.09;
+      p.vx = (p.vx + ax) * 0.86;
+      p.vy = (p.vy + ay) * 0.86;
+      p.x = Math.max(-MAX_PUSH, Math.min(MAX_PUSH, p.x + p.vx));
+      p.y = Math.max(-MAX_PUSH, Math.min(MAX_PUSH, p.y + p.vy));
+
+      const speed = Math.hypot(p.vx, p.vy);
+      const squash = Math.min(0.38, speed * 0.028);
+      orb.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) scale(${(1 + squash).toFixed(3)}, ${(1 - squash).toFixed(3)})`;
+      orb.style.boxShadow = hitting
+        ? "0 22px 48px rgba(0,0,0,0.3), 0 0 42px rgba(167,139,250,1), inset 0 -6px 12px rgba(0,0,0,0.2)"
+        : "0 18px 40px rgba(0,0,0,0.25), inset 0 -6px 12px rgba(0,0,0,0.2)";
+
+      if (hitting && !wasHittingRef.current) {
+        const id = ++rippleId.current;
+        const stageBox = stageRef.current?.getBoundingClientRect();
+        const localX = cx - (stageBox?.left ?? 0);
+        const localY = cy - (stageBox?.top ?? 0);
+        setRipples((prev) => [...prev.slice(-3), { id, x: localX, y: localY }]);
+        window.setTimeout(() => {
+          setRipples((prev) => prev.filter((r) => r.id !== id));
+        }, 820);
+      }
+      wasHittingRef.current = hitting;
+
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <div
+      ref={stageRef}
+      onMouseMove={(e) => {
+        mouseRef.current = { x: e.clientX, y: e.clientY };
+      }}
+      onMouseLeave={() => {
+        mouseRef.current = null;
+      }}
+      data-rubber-skip=""
+      style={{
+        position: "relative",
+        display: "flex",
+        alignItems: "flex-end",
+        gap: "clamp(10px, 2vw, 18px)",
+        width: "100%",
+        maxWidth: 520,
+        perspective: 900,
+      }}
+    >
+      {/* Jump track: CSS moves left/bottom; inner orb handles collision push */}
+      <div
+        ref={trackRef}
+        aria-hidden
+        style={{
+          position: "absolute",
+          width: BALL_SIZE,
+          height: BALL_SIZE,
+          marginLeft: -BALL_SIZE / 2,
+          animation: "salesosBallJump 7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite",
+          zIndex: 3,
+          pointerEvents: "none",
+          willChange: "left, bottom",
+        }}
+      >
+        <div
+          ref={orbRef}
+          style={{
+            width: BALL_SIZE,
+            height: BALL_SIZE,
+            borderRadius: "50%",
+            background:
+              "radial-gradient(circle at 30% 28%, #f8c4c8, #7c3aed 55%, #4c1d95)",
+            boxShadow:
+              "0 18px 40px rgba(0,0,0,0.25), inset 0 -6px 12px rgba(0,0,0,0.2)",
+            willChange: "transform",
+          }}
+        />
+      </div>
+
+      {ripples.map((r) => (
+        <span
+          key={r.id}
+          aria-hidden
+          style={{
+            position: "absolute",
+            left: r.x,
+            top: r.y,
+            width: BALL_SIZE,
+            height: BALL_SIZE,
+            marginLeft: -BALL_SIZE / 2,
+            marginTop: -BALL_SIZE / 2,
+            borderRadius: "50%",
+            border: "2.5px solid rgba(196,181,253,0.95)",
+            boxShadow: "0 0 28px rgba(167,139,250,0.75)",
+            animation: "salesosBallRipple 0.82s ease-out forwards",
+            pointerEvents: "none",
+            zIndex: 4,
+          }}
+        />
+      ))}
+
+      {children}
+    </div>
+  );
+}
+
 export default function Landing({
-  onAuth,
+  onAuth: _onAuth,
 }: {
   onAuth: (name: string, email: string) => void;
 }) {
@@ -175,45 +297,20 @@ export default function Landing({
   const [scrolled, setScrolled] = useState(false);
   const [progress, setProgress] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
-  const [scrollY, setScrollY] = useState(0);
-  const [isLaunching, setIsLaunching] = useState(false);
-  const [cursorPos, setCursorPos] = useState({ x: -200, y: -200 });
   const [heroVisible, setHeroVisible] = useState(false);
-
-  const triggerLaunch = () => {
-    if (isLaunching) return;
-    setIsLaunching(true);
-    setTimeout(() => setIsLaunching(false), 2400);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 26;
-    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 26;
-    setParallax({ x, y });
-    setCursorPos({ x: e.clientX, y: e.clientY });
-  };
-
-  const handleMouseLeave = () => {
-    setParallax({ x: 0, y: 0 });
-  };
 
   const openSignup = () => router.push("/request-access?step=1");
   const openLogin = () => router.push("/login");
 
-  // Hero entrance animation trigger
   useEffect(() => {
-    const t = setTimeout(() => setHeroVisible(true), 100);
+    const t = setTimeout(() => setHeroVisible(true), 40);
     return () => clearTimeout(t);
   }, []);
 
-  // Sticky nav elevation + scroll progress + scroll position
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
-      setScrollY(y);
-      setScrolled(y > 8);
+      setScrolled(y > 20);
       const doc = document.documentElement;
       const max = doc.scrollHeight - doc.clientHeight;
       setProgress(max > 0 ? Math.min(1, y / max) : 0);
@@ -223,7 +320,6 @@ export default function Landing({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Scroll-triggered reveal — visible-by-default via CSS, this just adds the trigger
   useEffect(() => {
     const els = document.querySelectorAll<HTMLElement>("[data-reveal]");
     if (!els.length) return;
@@ -236,7 +332,7 @@ export default function Landing({
           }
         });
       },
-      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -32px 0px" },
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
@@ -247,13 +343,13 @@ export default function Landing({
   return (
     <div
       style={{
-        fontFamily: "var(--font-sans)",
-        background: "var(--color-bg)",
-        color: "var(--color-text)",
+        fontFamily: "var(--font-display), var(--font-sans)",
+        background: "#f4f7f2",
+        color: INK,
         overflowX: "hidden",
       }}
     >
-      {/* ── SCROLL PROGRESS ── */}
+      <RubberField />
       <div
         aria-hidden
         style={{
@@ -261,1257 +357,432 @@ export default function Landing({
           top: 0,
           left: 0,
           zIndex: 60,
-          height: 3,
+          height: 2,
           width: `${progress * 100}%`,
-          background:
-            "linear-gradient(90deg, var(--color-primary), var(--color-primary-light))",
+          background: YELLOW,
           transition: "width 100ms linear",
         }}
       />
 
-      {/* ── NAVBAR ── */}
-      <nav
-        className={`nav-floating sticky top-0 z-40 flex items-center justify-between px-6 sm:px-12 h-[60px] border-b transition-colors ${scrolled ? "is-scrolled" : "border-transparent bg-transparent backdrop-blur-0"}`}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "#df2a2a",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 15,
-              fontWeight: 700,
-            }}
-          >
-            Sales<span style={{ color: "#df2a2a" }}>Agent</span>
-          </span>
-        </div>
-
-        <div
-          className="hidden md:flex"
-          style={{ alignItems: "center", gap: 28 }}
-        >
-          {NAV_LINKS.map((l) => (
-            <a
-              key={l}
-              href={`#${l.toLowerCase().replace(/ /g, "-")}`}
-              className="link-underline"
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: "var(--color-text2)",
-              }}
-            >
-              {l}
-            </a>
-          ))}
-        </div>
-
-        <div
-          className="hidden md:flex"
-          style={{ alignItems: "center", gap: 10 }}
-        >
-          <ThemeToggle />
-          <Button variant="ghost" size="md" onClick={openLogin}>
-            Log in
-          </Button>
-          <Button variant="primary" size="md" onClick={openSignup}>
-            Get started free →
-          </Button>
-        </div>
-
-        {/* Mobile toggle */}
-        <div
-          className="flex md:hidden"
-          style={{ alignItems: "center", gap: 6 }}
-        >
-          <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="icon-md"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((v) => !v)}
-          >
-            {mobileOpen ? <IconX size={19} /> : <IconMenu2 size={19} />}
-          </Button>
-        </div>
-      </nav>
-
-      {/* Mobile menu panel */}
-      {mobileOpen && (
-        <div
-          className="flex flex-col md:hidden animate-slide-down"
-          style={{
-            position: "sticky",
-            top: 60,
-            zIndex: 39,
-            background: "var(--color-bg2)",
-            borderBottom: "1px solid var(--color-bg4)",
-            padding: "18px 24px 22px",
-            gap: 16,
-            boxShadow: "var(--shadow-md)",
-          }}
-        >
-          {NAV_LINKS.map((l) => (
-            <a
-              key={l}
-              href={`#${l.toLowerCase().replace(/ /g, "-")}`}
-              onClick={closeMobile}
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
-                color: "var(--color-text2)",
-              }}
-            >
-              {l}
-            </a>
-          ))}
-          <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-            <Button
-              variant="secondary"
-              size="md"
-              style={{ flex: 1 }}
-              onClick={openLogin}
-            >
-              Log in
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              style={{ flex: 1 }}
-              onClick={openSignup}
-            >
-              Get started
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── HERO (PedalStart Style) ── */}
-      <section
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
+      {/* ── Red theme hero shell ── */}
+      <div
         style={{
+          background: `linear-gradient(165deg, ${BRAND_SOFT} 0%, ${BRAND} 42%, ${BRAND_DEEP} 100%)`,
+          color: "#fff",
+          borderBottomLeftRadius: 36,
+          borderBottomRightRadius: 36,
+          overflow: "hidden",
           position: "relative",
-          padding: "clamp(110px, 14vh, 150px) 24px 70px",
-          textAlign: "center",
-          overflow: "visible",
-          minHeight: "90vh",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
         }}
       >
-        {/* ── Custom Cursor Glow (PedalStart style) ── */}
-        <div
-          aria-hidden
-          className="cursor-glow"
-          style={{
-            position: "fixed",
-            left: cursorPos.x,
-            top: cursorPos.y,
-            width: 380,
-            height: 380,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(223,42,42,0.10) 0%, rgba(223,42,42,0.03) 50%, transparent 70%)",
-            transform: "translate(-50%, -50%)",
-            pointerEvents: "none",
-            zIndex: 9999,
-            mixBlendMode: "multiply",
-            transition: "left 0.08s ease-out, top 0.08s ease-out",
-          }}
-        />
-
-        {/* ── Background Orbit Rings — full-bleed, half-page spanning ── */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: `translate(-50%, -50%) translate3d(${parallax.x * 0.06}px, ${parallax.y * 0.06}px, 0)`,
-            width: "min(1100px, 100vw)",
-            height: "min(1100px, 100vw)",
-            pointerEvents: "none",
-            zIndex: 0,
-            /* Radial vignette: fade icons near edges so they dissolve into bg.
-               Icons sit at 76-100% radius (ring insets), so the fade must start
-               past that or the whole outer ring renders fully transparent. */
-            maskImage: "radial-gradient(ellipse 50% 50% at 50% 50%, black 88%, transparent 120%)",
-            WebkitMaskImage: "radial-gradient(ellipse 50% 50% at 50% 50%, black 88%, transparent 120%)",
-          }}
-        >
-          {/* Outer orbit ring track */}
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            borderRadius: "50%",
-            border: "1px solid rgba(223,42,42,0.09)",
-            animation: "orbitSpin 36s linear infinite",
-          }}>
-            {/* Email — right */}
-            <div style={{
-              position: "absolute", top: "50%", left: "100%",
-              transform: "translate(-50%, -50%)",
-              width: 52, height: 52, borderRadius: 14,
-              background: "rgba(77,171,247,0.1)",
-              border: "1px solid rgba(77,171,247,0.2)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(10px)",
-              animation: "orbitSpin 36s linear infinite reverse",
-              boxShadow: "0 4px 20px rgba(77,171,247,0.12)",
-            }}>
-              <IconMail size={22} style={{ color: "#4dabf7" }} />
-            </div>
-            {/* WhatsApp — bottom */}
-            <div style={{
-              position: "absolute", top: "100%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 52, height: 52, borderRadius: 14,
-              background: "rgba(34,201,122,0.1)",
-              border: "1px solid rgba(34,201,122,0.2)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(10px)",
-              animation: "orbitSpin 36s linear infinite reverse",
-              boxShadow: "0 4px 20px rgba(34,201,122,0.12)",
-            }}>
-              <IconBrandWhatsapp size={22} style={{ color: "#22c97a" }} />
-            </div>
-            {/* Voice — left */}
-            <div style={{
-              position: "absolute", top: "50%", left: 0,
-              transform: "translate(-50%, -50%)",
-              width: 52, height: 52, borderRadius: 14,
-              background: "rgba(245,166,35,0.1)",
-              border: "1px solid rgba(245,166,35,0.2)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(10px)",
-              animation: "orbitSpin 36s linear infinite reverse",
-              boxShadow: "0 4px 20px rgba(245,166,35,0.12)",
-            }}>
-              <IconPhone size={22} style={{ color: "#f5a623" }} />
-            </div>
-            {/* SMS — top */}
-            <div style={{
-              position: "absolute", top: 0, left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 52, height: 52, borderRadius: 14,
-              background: "rgba(204,153,255,0.1)",
-              border: "1px solid rgba(204,153,255,0.2)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(10px)",
-              animation: "orbitSpin 36s linear infinite reverse",
-              boxShadow: "0 4px 20px rgba(204,153,255,0.12)",
-            }}>
-              <IconMessage size={22} style={{ color: "#cc99ff" }} />
-            </div>
-          </div>
-
-          {/* Mid orbit ring — diagonal icons */}
-          <div style={{
-            position: "absolute",
-            inset: "130px",
-            borderRadius: "50%",
-            border: "1px solid rgba(223,42,42,0.06)",
-            animation: "orbitSpin 24s linear infinite reverse",
-          }}>
-            {/* Brain — right */}
-            <div style={{
-              position: "absolute", top: "50%", left: "100%",
-              transform: "translate(-50%, -50%)",
-              width: 42, height: 42, borderRadius: 11,
-              background: "rgba(223,42,42,0.08)",
-              border: "1px solid rgba(223,42,42,0.15)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(8px)",
-              animation: "orbitSpin 24s linear infinite",
-              boxShadow: "0 4px 16px rgba(223,42,42,0.1)",
-            }}>
-              <IconBrain size={19} style={{ color: "var(--color-primary)" }} />
-            </div>
-            {/* Calendar — bottom */}
-            <div style={{
-              position: "absolute", top: "100%", left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 42, height: 42, borderRadius: 11,
-              background: "rgba(59,130,246,0.08)",
-              border: "1px solid rgba(59,130,246,0.15)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(8px)",
-              animation: "orbitSpin 24s linear infinite",
-              boxShadow: "0 4px 16px rgba(59,130,246,0.1)",
-            }}>
-              <IconCalendar size={19} style={{ color: "#3b82f6" }} />
-            </div>
-            {/* Robot — left */}
-            <div style={{
-              position: "absolute", top: "50%", left: 0,
-              transform: "translate(-50%, -50%)",
-              width: 42, height: 42, borderRadius: 11,
-              background: "rgba(139,92,246,0.08)",
-              border: "1px solid rgba(139,92,246,0.15)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(8px)",
-              animation: "orbitSpin 24s linear infinite",
-              boxShadow: "0 4px 16px rgba(139,92,246,0.1)",
-            }}>
-              <IconRobot size={19} style={{ color: "#8b5cf6" }} />
-            </div>
-            {/* Chart — top */}
-            <div style={{
-              position: "absolute", top: 0, left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: 42, height: 42, borderRadius: 11,
-              background: "rgba(16,185,129,0.08)",
-              border: "1px solid rgba(16,185,129,0.15)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              backdropFilter: "blur(8px)",
-              animation: "orbitSpin 24s linear infinite",
-              boxShadow: "0 4px 16px rgba(16,185,129,0.1)",
-            }}>
-              <IconChartBar size={19} style={{ color: "#10b981" }} />
-            </div>
-          </div>
-
-          {/* Inner ring — subtle */}
-          <div style={{
-            position: "absolute",
-            inset: "260px",
-            borderRadius: "50%",
-            border: "1px dashed rgba(223,42,42,0.05)",
-            animation: "orbitSpin 16s linear infinite",
-          }} />
-        </div>
-
-
-        {/* Top Right Circle Indicator — PedalStart detail */}
-        <div
-          aria-hidden
-          className="hidden sm:flex"
-          style={{
-            position: "absolute",
-            top: 24,
-            right: 32,
-            zIndex: 10,
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            background: "var(--color-primary)",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: "0 0 16px var(--color-primary-glow)",
-            transition: "transform 0.3s ease",
-          }}
-        >
-          <div
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: "50%",
-              background: "#ffffff",
-            }}
-          />
-        </div>
-
-        {/* Perspective floor grid — 3D ground plane with mouse parallax */}
         <div
           aria-hidden
           style={{
             position: "absolute",
             inset: 0,
-            zIndex: 0,
-            overflow: "hidden",
-            perspective: "500px",
-            perspectiveOrigin: "50% 100%",
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              left: "-30%",
-              right: "-30%",
-              bottom: 0,
-              height: "75%",
-              backgroundImage: `
-                linear-gradient(rgba(223,42,42,0.14) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(223,42,42,0.14) 1px, transparent 1px)
-              `,
-              backgroundSize: "52px 52px",
-              transform: `rotateX(72deg) translate3d(${parallax.x * 0.15}px, ${parallax.y * 0.15 + Math.min(scrollY * 0.1, 40)}px, 0)`,
-              transformOrigin: "bottom",
-              maskImage: "linear-gradient(to top, black 20%, transparent 85%)",
-              WebkitMaskImage:
-                "linear-gradient(to top, black 20%, transparent 85%)",
-              transition: "transform 0.15s ease-out",
-            }}
-          />
-        </div>
-
-        {/* Grain texture */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 0,
-            opacity: 0.035,
-            mixBlendMode: "overlay",
-            pointerEvents: "none",
-            backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-          }}
-        />
-
-        {/* Ambient background glow wash */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            top: "20%",
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: 750,
-            height: 420,
-            zIndex: 0,
             background:
-              "radial-gradient(ellipse at center, rgba(223,42,42,0.16) 0%, rgba(77,171,247,0.06) 50%, transparent 75%)",
+              "radial-gradient(ellipse 60% 50% at 85% 70%, rgba(255,255,255,0.12), transparent 55%)",
             pointerEvents: "none",
-            filter: "blur(40px)",
           }}
         />
 
-        {/* Main Center Content Container */}
-        <div
+        <nav
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 40,
+            height: 72,
+            background: scrolled ? "rgba(23,101,48,0.92)" : "transparent",
+            backdropFilter: scrolled ? "blur(12px)" : "none",
+            transition: "background 200ms ease",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 1180,
+              margin: "0 auto",
+              padding: "0 24px",
+              height: "100%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <SalesOsLogo onDark height={30} />
+
+            <div className="hidden md:flex" style={{ alignItems: "center", gap: 28 }}>
+              {NAV_LINKS.map((l) => (
+                <a
+                  key={l}
+                  href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 500,
+                    color: "rgba(255,255,255,0.88)",
+                    textDecoration: "none",
+                  }}
+                >
+                  {l}
+                </a>
+              ))}
+            </div>
+
+            <div className="hidden md:flex" style={{ alignItems: "center", gap: 10 }}>
+              <ThemeToggle />
+              <button
+                onClick={openLogin}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#fff",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: "8px 12px",
+                }}
+              >
+                Log in
+              </button>
+              <button
+                onClick={openSignup}
+                style={{
+                  background: YELLOW,
+                  color: INK,
+                  border: "none",
+                  borderRadius: 999,
+                  padding: "10px 18px",
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: "var(--font-display)",
+                }}
+              >
+                Get started
+              </button>
+            </div>
+
+            <div className="flex md:hidden" style={{ alignItems: "center", gap: 6 }}>
+              <ThemeToggle />
+              <Button
+                variant="ghost"
+                size="icon-md"
+                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen((v) => !v)}
+                style={{ color: "#fff" }}
+              >
+                {mobileOpen ? <IconX size={19} /> : <IconMenu2 size={19} />}
+              </Button>
+            </div>
+          </div>
+        </nav>
+
+        {mobileOpen && (
+          <div
+            className="flex flex-col md:hidden"
+            style={{
+              maxWidth: 1180,
+              margin: "0 auto",
+              width: "100%",
+              padding: "8px 24px 22px",
+              gap: 14,
+              background: BRAND_DEEP,
+            }}
+          >
+            {NAV_LINKS.map((l) => (
+              <a
+                key={l}
+                href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+                onClick={closeMobile}
+                style={{
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: "#fff",
+                  textDecoration: "none",
+                }}
+              >
+                {l}
+              </a>
+            ))}
+            <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+              <button
+                onClick={openLogin}
+                style={{
+                  flex: 1,
+                  background: "rgba(255,255,255,0.12)",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 999,
+                  padding: "12px 16px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Log in
+              </button>
+              <button
+                onClick={openSignup}
+                style={{
+                  flex: 1,
+                  background: YELLOW,
+                  color: INK,
+                  border: "none",
+                  borderRadius: 999,
+                  padding: "12px 16px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Get started
+              </button>
+            </div>
+          </div>
+        )}
+
+        <section
           style={{
             position: "relative",
-            zIndex: 2,
-            display: "flex",
-            flexDirection: "column",
+            padding: "28px 24px 36px",
+            maxWidth: 1180,
+            margin: "0 auto",
+            minHeight: "auto",
+            display: "grid",
             alignItems: "center",
-            maxWidth: 1000,
-            width: "100%",
+            gap: 16,
           }}
         >
-          {/* Eyebrow badge */}
+          <style>{`
+            @media (min-width: 900px) {
+              .salesos-hero-grid {
+                grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) !important;
+                align-items: center !important;
+                padding-bottom: 8px !important;
+              }
+            }
+            @keyframes salesosRise {
+              from { transform: translateY(28px) scaleY(0.85); opacity: 0; }
+              to { transform: translateY(0) scaleY(1); opacity: 1; }
+            }
+            /* Purple ball hops Prospects → Email → WhatsApp → Voice → Meetings, then back.
+               Transform is reserved for mouse-collision push on the inner orb. */
+            @keyframes salesosBallJump {
+              0%, 6%   { left: 10%; bottom: 72px; }
+              10%      { left: 20%; bottom: 168px; }
+              16%, 22% { left: 30%; bottom: 108px; }
+              26%      { left: 40%; bottom: 204px; }
+              32%, 38% { left: 50%; bottom: 144px; }
+              42%      { left: 60%; bottom: 240px; }
+              48%, 54% { left: 70%; bottom: 180px; }
+              58%      { left: 80%; bottom: 276px; }
+              64%, 72% { left: 90%; bottom: 216px; }
+              82%      { left: 50%; bottom: 300px; }
+              92%, 100%{ left: 10%; bottom: 72px; }
+            }
+            @keyframes salesosBallRipple {
+              0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
+              100% { transform: translate(-50%, -50%) scale(3.6); opacity: 0; }
+            }
+          `}</style>
+
           <div
-            {...revealProps(0)}
+            className="salesos-hero-grid"
             style={{
-              ...revealProps(0).style,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              padding: "6px 14px",
-              borderRadius: 99,
-              background: "var(--color-primary-glow)",
-              border: "1px solid rgba(223,42,42,0.22)",
-              marginBottom: 22,
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1fr)",
+              gap: 28,
+              width: "100%",
+              paddingBottom: 8,
             }}
           >
-            <IconSparkles size={14} style={{ color: "var(--color-primary)" }} />
-            <span
+            <div
               style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                color: "var(--color-primary)",
-                letterSpacing: "0.01em",
+                maxWidth: 520,
+                paddingBottom: 0,
+                opacity: heroVisible ? 1 : 0,
+                transform: heroVisible ? "translateY(0)" : "translateY(16px)",
+                transition: "opacity 0.65s ease, transform 0.65s ease",
               }}
             >
-              AI outbound that runs itself
-            </span>
-          </div>
-
-          {/* PedalStart Layout with Original SalesAgent Text */}
-          <div
-            {...revealProps(1)}
-            style={{
-              ...revealProps(1).style,
-              position: "relative",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: 32,
-              userSelect: "none",
-            }}
-          >
-            {/* ROW 1: While You Sleep, Your AI — word-by-word entrance */}
-            <div style={{ position: "relative", display: "inline-block", paddingTop: 16 }}>
+              <p
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  color: "rgba(255,255,255,0.72)",
+                  marginBottom: 18,
+                }}
+              >
+                SalesOS
+              </p>
               <h1
                 style={{
                   fontFamily: "var(--font-display)",
-                  fontSize: "clamp(28px, 4.2vw, 48px)",
-                  fontWeight: 300,
-                  color: "var(--color-text)",
-                  letterSpacing: "-0.01em",
-                  lineHeight: 1.25,
-                  margin: 0,
-                  paddingBottom: 2,
-                  display: "flex",
-                  flexWrap: "wrap",
-                  justifyContent: "center",
-                  gap: "0.25em",
-                  overflow: "hidden",
+                  fontSize: "clamp(36px, 5.4vw, 58px)",
+                  fontWeight: 800,
+                  letterSpacing: "-0.045em",
+                  lineHeight: 1.05,
+                  margin: "0 0 22px",
+                  color: "#fff",
                 }}
               >
-                {"While You Sleep, Your AI".split(" ").map((word, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      display: "inline-block",
-                      opacity: heroVisible ? 1 : 0,
-                      transform: heroVisible ? "translateY(0)" : "translateY(24px)",
-                      transition: `opacity 0.6s cubic-bezier(0.16,1,0.3,1) ${i * 80}ms, transform 0.6s cubic-bezier(0.16,1,0.3,1) ${i * 80}ms`,
-                    }}
-                  >
-                    {word}
-                  </span>
-                ))}
+                Smart steps toward closed pipeline
               </h1>
-
-              {/* Hand-drawn Callout: AI never sleeps (pointing up-right) */}
-              <div
-                className="hidden sm:flex animate-float"
+              <p
                 style={{
-                  position: "absolute",
-                  top: -14,
-                  left: "95%",
-                  whiteSpace: "nowrap",
+                  fontSize: 17,
+                  lineHeight: 1.65,
+                  color: "rgba(255,255,255,0.82)",
+                  margin: "0 0 28px",
+                  maxWidth: 440,
+                }}
+              >
+                Personalized Email, WhatsApp, and Voice sequences on schedule,
+                around the clock. Your team focuses on replies, not chasing.
+              </p>
+              <button
+                onClick={openSignup}
+                style={{
+                  background: YELLOW,
+                  color: INK,
+                  border: "none",
+                  borderRadius: 999,
+                  padding: "14px 26px",
+                  fontSize: 15,
+                  fontWeight: 700,
+                  fontFamily: "var(--font-display)",
+                  cursor: "pointer",
+                  display: "inline-flex",
                   alignItems: "center",
                   gap: 8,
-                  color: "var(--color-primary)",
-                  pointerEvents: "none",
-                  transform: `translate3d(${parallax.x * 0.4}px, ${parallax.y * 0.4}px, 0)`,
-                  transition: "transform 0.15s ease-out",
+                  boxShadow: "0 10px 30px rgba(0,0,0,0.18)",
                 }}
               >
-                <SquiggleArrowUpRight color="var(--color-primary)" size={44} rotate={-10} />
-                <span
-                  style={{
-                    fontFamily: "var(--font-hand)",
-                    fontSize: "clamp(19px, 2.2vw, 26px)",
-                    fontWeight: 600,
-                    color: "var(--color-primary)",
-                  }}
-                >
-                  AI never sleeps
-                </span>
-              </div>
+                Get started now
+                <IconArrowRight size={16} />
+              </button>
+              <p
+                style={{
+                  marginTop: 14,
+                  fontSize: 13,
+                  color: "rgba(255,255,255,0.65)",
+                }}
+              >
+                No credit card. Setup in under 5 minutes.
+              </p>
             </div>
 
-            {/* ROW 2: Sales Agent + ROCKET TAKE-OFF */}
             <div
               style={{
+                position: "relative",
+                minHeight: 320,
                 display: "flex",
-                alignItems: "center",
+                alignItems: "flex-end",
                 justifyContent: "center",
-                gap: "clamp(16px, 4vw, 44px)",
-                margin: "4px 0",
+                padding: "40px 8px 0",
+                overflow: "visible",
               }}
             >
-              <span
-                style={{
-                  display: "inline-block",
-                  fontFamily: "var(--font-display)",
-                  fontSize: "clamp(48px, 8.5vw, 98px)",
-                  fontWeight: 800,
-                  fontStyle: "italic",
-                  background: "linear-gradient(135deg, var(--color-primary), #f24444)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                  letterSpacing: "-0.01em",
-                  lineHeight: 1.25,
-                  padding: "0.1em 0.15em",
-                  opacity: heroVisible ? 1 : 0,
-                  transform: heroVisible ? "translateY(0) scale(1)" : "translateY(32px) scale(0.96)",
-                  transition: "opacity 0.7s cubic-bezier(0.16,1,0.3,1) 400ms, transform 0.7s cubic-bezier(0.16,1,0.3,1) 400ms",
-                }}
-              >
-                Sales Agent
-              </span>
-
-              {/* Dynamic Flying Rocket ("Rocket ko uda do") with Scroll Flight & Click Launch */}
-              <div
-                onClick={triggerLaunch}
-                className={isLaunching ? "animate-rocket-takeoff" : "animate-rocket"}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  cursor: "pointer",
-                  transform: isLaunching
-                    ? undefined
-                    : `translate3d(${parallax.x * 0.7}px, ${parallax.y * 0.7 - Math.min(scrollY * 0.85, 360)}px, 0)`,
-                  transition: isLaunching
-                    ? "none"
-                    : "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
-                }}
-                title="Click to launch rocket into space!"
-              >
-                <IconRocket
-                  size={105}
-                  stroke={1.25}
-                  style={{
-                    color: "var(--color-primary)",
-                    transform: "rotate(-30deg)",
-                    filter: "drop-shadow(0 4px 16px var(--color-primary-glow))",
-                  }}
-                />
-                {/* Vertical thrust animation lines under engine */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    justifyContent: "center",
-                    gap: 6,
-                    marginTop: 4,
-                  }}
-                >
-                  <span
-                    className="animate-thrust"
+              <PipelineBallPlayground>
+                {PIPELINE_BARS.map((bar, i) => (
+                  <div
+                    key={bar.label}
                     style={{
-                      width: 2,
-                      height: isLaunching ? 52 : 24,
-                      borderRadius: 1,
-                      background: "var(--color-primary)",
-                      animationDelay: "0s",
-                      transition: "height 0.2s ease",
-                    }}
-                  />
-                  <span
-                    className="animate-thrust"
-                    style={{
-                      width: 2.5,
-                      height: isLaunching ? 74 : 38,
-                      borderRadius: 1,
-                      background: "var(--color-primary)",
-                      animationDelay: "0.15s",
-                      transition: "height 0.2s ease",
-                    }}
-                  />
-                  <span
-                    className="animate-thrust"
-                    style={{
-                      width: 2,
-                      height: isLaunching ? 44 : 18,
-                      borderRadius: 1,
-                      background: "var(--color-primary)",
-                      animationDelay: "0.3s",
-                      transition: "height 0.2s ease",
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* ROW 3: Keeps Working. — word entrance */}
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <span
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontSize: "clamp(28px, 4.2vw, 48px)",
-                  fontWeight: 300,
-                  color: "var(--color-text)",
-                  letterSpacing: "-0.01em",
-                  lineHeight: 1.25,
-                  margin: 0,
-                  display: "flex",
-                  flexWrap: "wrap",
-                  justifyContent: "center",
-                  gap: "0.25em",
-                }}
-              >
-                {"Keeps Working.".split(" ").map((word, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      display: "inline-block",
-                      opacity: heroVisible ? 1 : 0,
-                      transform: heroVisible ? "translateY(0)" : "translateY(24px)",
-                      transition: `opacity 0.6s cubic-bezier(0.16,1,0.3,1) ${700 + i * 80}ms, transform 0.6s cubic-bezier(0.16,1,0.3,1) ${700 + i * 80}ms`,
+                      flex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 12,
+                      animation: heroVisible
+                        ? `salesosRise 0.7s cubic-bezier(0.16,1,0.3,1) ${120 + i * 90}ms both`
+                        : undefined,
                     }}
                   >
-                    {word}
-                  </span>
+                    <div
+                      style={{
+                        background: "rgba(20,20,20,0.55)",
+                        color: "#fff",
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "8px 10px",
+                        borderRadius: 10,
+                        whiteSpace: "nowrap",
+                        backdropFilter: "blur(8px)",
+                        boxShadow: "0 8px 20px rgba(0,0,0,0.18)",
+                      }}
+                    >
+                      {bar.label}
+                    </div>
+                    <div
+                      style={{
+                        width: "100%",
+                        height: bar.h,
+                        borderRadius: "14px 14px 8px 8px",
+                        background:
+                          "linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,230,230,0.18) 40%, rgba(0,0,0,0.12) 100%)",
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,255,255,0.35), 0 16px 28px rgba(0,0,0,0.18)",
+                        transform: "rotateX(8deg) skewX(-2deg)",
+                        transformOrigin: "bottom",
+                      }}
+                    />
+                  </div>
                 ))}
-              </span>
-
-              {/* Hand-drawn Callout: 0 missed follow-ups (pointing down-left) */}
-              <div
-                className="hidden sm:flex animate-float-delayed"
-                style={{
-                  position: "absolute",
-                  top: 20,
-                  right: "94%",
-                  whiteSpace: "nowrap",
-                  alignItems: "center",
-                  gap: 8,
-                  color: "var(--color-primary)",
-                  pointerEvents: "none",
-                  transform: `translate3d(${-parallax.x * 0.4}px, ${-parallax.y * 0.4}px, 0)`,
-                  transition: "transform 0.15s ease-out",
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: "var(--font-hand)",
-                    fontSize: "clamp(19px, 2.2vw, 26px)",
-                    fontWeight: 600,
-                    color: "var(--color-primary)",
-                  }}
-                >
-                  0 missed follow-ups
-                </span>
-                <SquiggleArrowDownLeft color="var(--color-primary)" size={44} rotate={10} />
-              </div>
+              </PipelineBallPlayground>
             </div>
           </div>
 
-          {/* Original Sub-headline Paragraph & CTA Buttons */}
-          <p
-            {...revealProps(2)}
-            style={{
-              ...revealProps(2).style,
-              fontSize: "clamp(16px, 1.8vw, 19px)",
-              color: "var(--color-text3)",
-              lineHeight: 1.75,
-              maxWidth: 560,
-              margin: "0 auto 36px",
-            }}
-          >
-            SalesAgent runs personalized outreach across Email, WhatsApp and Voice
-            (SMS coming soon) — 24/7 — so your team focuses on closing, not chasing.
-          </p>
-
+          {/* Stats inside hero */}
           <div
-            {...revealProps(3)}
+            className="grid grid-cols-2 lg:grid-cols-4"
             style={{
-              ...revealProps(3).style,
-              display: "flex",
-              justifyContent: "center",
-              gap: 14,
-              flexWrap: "wrap",
+              width: "100%",
+              gap: 12,
+              marginTop: 8,
+              paddingBottom: 8,
             }}
           >
-            <Button
-              variant="primary"
-              size="lg"
-              rightIcon={<IconArrowRight size={16} />}
-              onClick={openSignup}
-            >
-              Start for free
-            </Button>
-            <Button variant="secondary" size="lg" onClick={openLogin}>
-              Log in to dashboard
-            </Button>
-          </div>
-
-          <p
-            {...revealProps(3)}
-            style={{
-              ...revealProps(3).style,
-              fontSize: 12.5,
-              color: "var(--color-text3)",
-              marginTop: 14,
-            }}
-          >
-            No credit card required · Live in under 5 minutes
-          </p>
-
-          {/* Original Stat pills with brand color */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: 10,
-              marginTop: 44,
-              flexWrap: "wrap",
-            }}
-          >
-            {STATS.map((s, i) => (
+            {STATS.map((s) => (
               <div
                 key={s.value}
-                {...revealProps(i + 4)}
-                className="card-hover"
                 style={{
-                  ...revealProps(i + 4).style,
-                  padding: "8px 20px",
-                  borderRadius: 99,
-                  background: "var(--color-bg2)",
-                  border: "1px solid var(--color-bg4)",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: 8,
+                  textAlign: "center",
+                  padding: "18px 12px",
+                  borderRadius: 16,
+                  background: "rgba(255,255,255,0.12)",
+                  border: "1px solid rgba(255,255,255,0.22)",
+                  backdropFilter: "blur(8px)",
                 }}
               >
-                <span
-                  style={{ fontSize: 14, fontWeight: 800, color: "var(--color-primary)" }}
-                >
-                  {s.value}
-                </span>
-                <span style={{ fontSize: 13, color: "var(--color-text3)" }}>
-                  {s.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── MISSION STATEMENT ── */}
-      <section style={{ padding: "72px 48px 8px", textAlign: "center" }}>
-        <div {...revealProps(0)} style={{ ...revealProps(0).style, maxWidth: 780, margin: "0 auto" }}>
-          <h2
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: "clamp(24px, 3.6vw, 36px)",
-              fontWeight: 700,
-              lineHeight: 1.35,
-              color: "var(--color-text)",
-            }}
-          >
-            We&apos;re the outbound engine{" "}
-            <span
-              style={{
-                fontFamily: "var(--font-hand)",
-                color: "var(--color-primary)",
-                fontSize: "1.25em",
-                fontWeight: 600,
-              }}
-            >
-              growing sales teams
-            </span>{" "}
-            run on.
-          </h2>
-          <p
-            style={{
-              fontSize: 16,
-              color: "var(--color-text3)",
-              lineHeight: 1.75,
-              maxWidth: 620,
-              margin: "18px auto 0",
-            }}
-          >
-            SalesAgent replaces the busywork of outbound prospecting with an AI
-            agent that emails, messages, and calls leads on your behalf — so
-            founders and reps spend their time closing, not chasing.
-          </p>
-        </div>
-      </section>
-
-      {/* ── PRODUCT HIGHLIGHT (stat badges over an abstract panel) ── */}
-      <section style={{ padding: "56px 48px 88px" }}>
-        <div
-          className="grid grid-cols-1 lg:grid-cols-2"
-          style={{
-            maxWidth: 980,
-            margin: "0 auto",
-            gap: 56,
-            alignItems: "center",
-          }}
-        >
-          <div {...revealProps(0)} style={revealProps(0).style}>
-            <p
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "var(--color-primary)",
-                marginBottom: 12,
-              }}
-            >
-              Always working
-            </p>
-            <h3
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(22px, 3vw, 28px)",
-                fontWeight: 800,
-                letterSpacing: "-0.02em",
-                marginBottom: 16,
-              }}
-            >
-              Outreach that doesn&apos;t clock out.
-            </h3>
-            <p style={{ fontSize: 15, color: "var(--color-text3)", lineHeight: 1.75, marginBottom: 14 }}>
-              SalesAgent works the queue around the clock — sending the next email,
-              following up on WhatsApp, or placing a call — exactly when your
-              sequence says to, in any timezone.
-            </p>
-            <p style={{ fontSize: 15, color: "var(--color-text3)", lineHeight: 1.75 }}>
-              Every reply, booked meeting, and status change flows straight back
-              into your CRM, so your team always knows where a lead stands.
-            </p>
-          </div>
-
-          <div {...revealProps(1)} style={{ ...revealProps(1).style, position: "relative" }}>
-            <div
-              aria-hidden
-              className="card"
-              style={{
-                height: 300,
-                borderRadius: 20,
-                background:
-                  "linear-gradient(135deg, var(--color-bg3), var(--color-bg2))",
-                position: "relative",
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  backgroundImage: `
-                    linear-gradient(rgba(223,42,42,0.08) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(223,42,42,0.08) 1px, transparent 1px)
-                  `,
-                  backgroundSize: "28px 28px",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 24,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                }}
-              >
-                <div style={{ height: 14, width: "55%", borderRadius: 7, background: "var(--color-bg4)" }} />
-                <div style={{ flex: 1, borderRadius: 12, background: "var(--color-bg)", border: "1px solid var(--color-bg4)" }} />
-              </div>
-            </div>
-
-            <div
-              className="card-hover"
-              style={{
-                position: "absolute",
-                top: -18,
-                left: -18,
-                background: "var(--color-green)",
-                color: "#06301f",
-                borderRadius: 14,
-                padding: "12px 18px",
-                boxShadow: "var(--shadow-lg)",
-              }}
-            >
-              <p style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>24 / 7</p>
-              <p style={{ fontSize: 11.5, fontWeight: 600, margin: 0, opacity: 0.85 }}>AI outreach</p>
-            </div>
-            <div
-              className="card-hover"
-              style={{
-                position: "absolute",
-                bottom: -18,
-                right: -18,
-                background: "var(--color-bg2)",
-                border: "1px solid var(--color-bg4)",
-                borderRadius: 14,
-                padding: "12px 18px",
-                boxShadow: "var(--shadow-lg)",
-              }}
-            >
-              <p style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--color-primary)" }}>4 channels</p>
-              <p style={{ fontSize: 11.5, fontWeight: 600, margin: 0, color: "var(--color-text3)" }}>live at once</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── CHANNELS ── */}
-      <section
-        id="channels"
-        style={{
-          padding: "64px 48px",
-          background: "var(--color-bg2)",
-          borderTop: "1px solid var(--color-bg4)",
-          borderBottom: "1px solid var(--color-bg4)",
-        }}
-      >
-        <p
-          {...revealProps(0)}
-          style={{
-            ...revealProps(0).style,
-            textAlign: "center",
-            fontSize: 12,
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: "var(--color-text3)",
-            marginBottom: 32,
-          }}
-        >
-          Reach leads everywhere they are
-        </p>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            gap: 16,
-            flexWrap: "wrap",
-          }}
-        >
-          {CHANNELS.map((ch, i) => (
-            <div
-              key={ch.label}
-              {...revealProps(i + 1)}
-              className="card card-hover"
-              style={{
-                ...revealProps(i + 1).style,
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "16px 28px",
-                borderRadius: 16,
-                background: "var(--color-bg)",
-                minWidth: 160,
-              }}
-            >
-              <span
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 11,
-                  background: ch.bg,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <ch.Icon size={20} style={{ color: ch.color }} />
-              </span>
-              <div>
                 <p
                   style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: "var(--color-text)",
+                    fontFamily: "var(--font-display)",
+                    fontSize: "clamp(24px, 3vw, 32px)",
+                    fontWeight: 800,
+                    letterSpacing: "-0.03em",
+                    color: YELLOW,
                     margin: 0,
                   }}
                 >
-                  {ch.label}
+                  {s.value}
                 </p>
                 <p
                   style={{
-                    fontSize: 11.5,
-                    color: "var(--color-text3)",
-                    margin: "2px 0 0",
-                  }}
-                >
-                  AI outreach
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── PILLARS ── */}
-      <section style={{ padding: "88px 48px 64px", textAlign: "center" }}>
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <h2
-            {...revealProps(0)}
-            style={{
-              ...revealProps(0).style,
-              fontFamily: "var(--font-display)",
-              fontSize: "clamp(22px, 3.2vw, 32px)",
-              fontWeight: 700,
-              lineHeight: 1.35,
-              marginBottom: 56,
-            }}
-          >
-            We&apos;re not another CRM you configure and forget — we&apos;re the
-            outreach team that{" "}
-            <span
-              style={{
-                fontFamily: "var(--font-hand)",
-                color: "var(--color-primary)",
-                fontSize: "1.2em",
-                fontWeight: 600,
-              }}
-            >
-              keeps working.
-            </span>
-          </h2>
-
-          <div
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-            style={{ gap: 32, textAlign: "left" }}
-          >
-            {PILLARS.map((p, i) => (
-              <div
-                key={p.title}
-                {...revealProps(i)}
-                style={{
-                  ...revealProps(i).style,
-                  borderLeft: `3px solid ${p.color}`,
-                  paddingLeft: 16,
-                }}
-              >
-                <h3
-                  style={{
-                    fontFamily: "var(--font-hand)",
-                    color: p.color,
-                    fontSize: 25,
-                    fontWeight: 600,
-                    marginBottom: 8,
-                  }}
-                >
-                  {p.title}
-                </h3>
-                <p style={{ fontSize: 13.5, color: "var(--color-text3)", lineHeight: 1.65 }}>
-                  {p.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── INTEGRATIONS MARQUEE ── */}
-      <section
-        style={{
-          padding: "40px 0 88px",
-          borderTop: "1px solid var(--color-bg4)",
-        }}
-      >
-        <p
-          style={{
-            textAlign: "center",
-            fontSize: 12,
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: "var(--color-text3)",
-            marginBottom: 28,
-          }}
-        >
-          Works with the tools you already run on
-        </p>
-        <div
-          className="marquee-viewport"
-          style={{
-            overflow: "hidden",
-            maskImage:
-              "linear-gradient(90deg, transparent, black 10%, black 90%, transparent)",
-            WebkitMaskImage:
-              "linear-gradient(90deg, transparent, black 10%, black 90%, transparent)",
-          }}
-        >
-          <div className="marquee-track" style={{ gap: 12, paddingRight: 12 }}>
-            {[...INTEGRATIONS, ...INTEGRATIONS].map((name, i) => (
-              <span
-                key={`${name}-${i}`}
-                style={{
-                  flexShrink: 0,
-                  padding: "10px 22px",
-                  borderRadius: 99,
-                  border: "1px solid var(--color-bg4)",
-                  background: "var(--color-bg2)",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  color: "var(--color-text2)",
-                  fontFamily: "var(--font-display)",
-                }}
-              >
-                {name}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── IMPACT NUMBERS ── */}
-      <section
-        style={{
-          padding: "88px 48px",
-          textAlign: "center",
-          background: "var(--color-bg2)",
-          borderTop: "1px solid var(--color-bg4)",
-          borderBottom: "1px solid var(--color-bg4)",
-        }}
-      >
-        <h2
-          {...revealProps(0)}
-          style={{
-            ...revealProps(0).style,
-            fontFamily: "var(--font-display)",
-            fontSize: "clamp(24px, 3.6vw, 36px)",
-            fontWeight: 800,
-            letterSpacing: "-0.02em",
-            marginBottom: 12,
-          }}
-        >
-          Turning outreach into pipeline.
-        </h2>
-        <p
-          {...revealProps(1)}
-          style={{
-            ...revealProps(1).style,
-            fontSize: 15,
-            color: "var(--color-text3)",
-            maxWidth: 480,
-            margin: "0 auto 56px",
-          }}
-        >
-          The numbers teams see after switching their outbound to SalesAgent.
-        </p>
-
-        <div
-          className="grid grid-cols-2 lg:grid-cols-4"
-          style={{ maxWidth: 960, margin: "0 auto", gap: 40 }}
-        >
-          {STATS.map((s, i) => (
-            <div key={s.value} {...revealProps(i)} style={revealProps(i).style}>
-              <p
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontSize: "clamp(28px, 4vw, 40px)",
-                  fontWeight: 800,
-                  color: "var(--color-green)",
-                  marginBottom: 4,
-                }}
-              >
-                {s.value}
-              </p>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  color: "var(--color-primary)",
-                }}
-              >
-                <SquiggleArrow rotate={90} />
-                <span
-                  style={{
-                    fontFamily: "var(--font-hand)",
-                    fontSize: 18,
-                    fontWeight: 600,
-                    marginTop: -4,
+                    margin: "6px 0 0",
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.78)",
                   }}
                 >
                   {s.label}
-                </span>
+                </p>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      </div>
 
-      {/* ── FEATURES ── */}
-      <section id="features" style={{ padding: "88px 48px" }}>
+      <section id="channels" style={{ padding: "72px 24px" }}>
         <div style={{ maxWidth: 960, margin: "0 auto" }}>
           <p
             {...revealProps(0)}
@@ -1521,87 +792,166 @@ export default function Landing({
               fontWeight: 700,
               letterSpacing: "0.12em",
               textTransform: "uppercase",
-              color: "#df2a2a",
+              color: BRAND,
               marginBottom: 12,
             }}
           >
-            Everything you need
+            Channels
           </p>
           <h2
             {...revealProps(0)}
             style={{
               ...revealProps(0).style,
               fontFamily: "var(--font-display)",
-              fontSize: "clamp(26px, 4vw, 38px)",
+              fontSize: "clamp(26px, 3.4vw, 38px)",
               fontWeight: 800,
-              letterSpacing: "-0.02em",
+              letterSpacing: "-0.035em",
               marginBottom: 12,
+              maxWidth: 520,
+              color: INK,
             }}
           >
-            One platform. End-to-end pipeline.
+            Reach leads where they already respond
           </h2>
           <p
             {...revealProps(1)}
             style={{
               ...revealProps(1).style,
-              fontSize: 16,
-              color: "var(--color-text3)",
-              maxWidth: 520,
+              fontSize: 15,
+              color: "#6b7280",
               lineHeight: 1.7,
-              marginBottom: 52,
+              maxWidth: 480,
+              marginBottom: 36,
             }}
           >
-            From lead scraping to booked meetings — SalesAgent handles the
-            entire outbound workflow so your team never has to touch it.
+            One agent. Multiple channels. One inbox when they reply.
+          </p>
+          <div className="grid grid-cols-2 lg:grid-cols-4" style={{ gap: 12 }}>
+            {CHANNELS.map((ch, i) => (
+              <div
+                key={ch.label}
+                {...revealProps(i)}
+                style={{
+                  ...revealProps(i).style,
+                  padding: "24px 18px",
+                  borderRadius: 18,
+                  background: "#fff",
+                  border: "1px solid rgba(20,20,20,0.06)",
+                }}
+              >
+                <ch.Icon size={22} style={{ color: BRAND, marginBottom: 14 }} stroke={1.6} />
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 16,
+                    fontWeight: 700,
+                    fontFamily: "var(--font-display)",
+                    letterSpacing: "-0.02em",
+                    color: INK,
+                  }}
+                >
+                  {ch.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="features"
+        style={{
+          padding: "80px 24px",
+          background: "#fff",
+          borderTop: "1px solid rgba(20,20,20,0.06)",
+          borderBottom: "1px solid rgba(20,20,20,0.06)",
+        }}
+      >
+        <div style={{ maxWidth: 960, margin: "0 auto" }}>
+          <p
+            {...revealProps(0)}
+            style={{
+              ...revealProps(0).style,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              textTransform: "uppercase",
+              color: BRAND,
+              marginBottom: 12,
+            }}
+          >
+            Platform
+          </p>
+          <h2
+            {...revealProps(0)}
+            style={{
+              ...revealProps(0).style,
+              fontFamily: "var(--font-display)",
+              fontSize: "clamp(26px, 3.4vw, 38px)",
+              fontWeight: 800,
+              letterSpacing: "-0.035em",
+              marginBottom: 12,
+              color: INK,
+            }}
+          >
+            End to end outbound. One workspace.
+          </h2>
+          <p
+            {...revealProps(1)}
+            style={{
+              ...revealProps(1).style,
+              fontSize: 15,
+              color: "#6b7280",
+              maxWidth: 520,
+              lineHeight: 1.7,
+              marginBottom: 40,
+            }}
+          >
+            From sourcing leads to booking meetings, without stitching five tools together.
           </p>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-              gap: 16,
+              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+              gap: 14,
             }}
           >
             {FEATURES.map((f, i) => (
               <div
                 key={f.title}
-                {...revealProps(i)}
-                className="card card-hover"
+                {...revealProps(i % 3)}
                 style={{
-                  ...revealProps(i).style,
-                  padding: "24px 22px",
-                  borderRadius: 16,
+                  ...revealProps(i % 3).style,
+                  padding: "26px 22px",
+                  borderRadius: 18,
+                  background: "#f4f7f2",
+                  border: "1px solid rgba(20,20,20,0.05)",
                 }}
               >
-                <span
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 11,
-                    background: f.bg,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 16,
-                  }}
-                >
-                  <f.Icon size={20} style={{ color: f.color }} />
-                </span>
+                <f.Icon
+                  size={20}
+                  stroke={1.6}
+                  style={{ color: BRAND, marginBottom: 14 }}
+                />
                 <p
                   style={{
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: 700,
-                    color: "var(--color-text)",
+                    fontFamily: "var(--font-display)",
+                    letterSpacing: "-0.01em",
                     marginBottom: 8,
+                    color: INK,
                   }}
                 >
                   {f.title}
                 </p>
                 <p
                   style={{
-                    fontSize: 13,
-                    color: "var(--color-text3)",
+                    fontSize: 13.5,
+                    color: "#6b7280",
                     lineHeight: 1.65,
+                    margin: 0,
                   }}
                 >
                   {f.desc}
@@ -1612,16 +962,7 @@ export default function Landing({
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ── */}
-      <section
-        id="how-it-works"
-        style={{
-          padding: "88px 48px",
-          background: "var(--color-bg2)",
-          borderTop: "1px solid var(--color-bg4)",
-          borderBottom: "1px solid var(--color-bg4)",
-        }}
-      >
+      <section id="how-it-works" style={{ padding: "80px 24px", background: "#f4f7f2" }}>
         <div style={{ maxWidth: 960, margin: "0 auto" }}>
           <p
             {...revealProps(0)}
@@ -1631,7 +972,7 @@ export default function Landing({
               fontWeight: 700,
               letterSpacing: "0.12em",
               textTransform: "uppercase",
-              color: "#df2a2a",
+              color: BRAND,
               marginBottom: 12,
             }}
           >
@@ -1642,76 +983,58 @@ export default function Landing({
             style={{
               ...revealProps(0).style,
               fontFamily: "var(--font-display)",
-              fontSize: "clamp(26px, 4vw, 38px)",
+              fontSize: "clamp(26px, 3.4vw, 38px)",
               fontWeight: 800,
-              letterSpacing: "-0.02em",
-              marginBottom: 52,
+              letterSpacing: "-0.035em",
+              marginBottom: 44,
+              color: INK,
             }}
           >
-            Live in minutes, not months.
+            Live in minutes, not months
           </h2>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap: 24,
-            }}
-          >
+          <div className="grid grid-cols-1 md:grid-cols-3" style={{ gap: 16 }}>
             {STEPS.map((s, i) => (
               <div
                 key={s.n}
                 {...revealProps(i)}
-                style={{ ...revealProps(i).style, position: "relative" }}
+                style={{
+                  ...revealProps(i).style,
+                  padding: 24,
+                  borderRadius: 20,
+                  background: "#fff",
+                  border: "1px solid rgba(20,20,20,0.06)",
+                }}
               >
-                {/* Connector line */}
-                {i < STEPS.length - 1 && (
-                  <div
-                    aria-hidden
-                    className="hidden lg:block"
-                    style={{
-                      position: "absolute",
-                      top: 20,
-                      left: "calc(100% - 12px)",
-                      width: "calc(100% - 20px)",
-                      height: 1,
-                      background:
-                        "linear-gradient(90deg, rgba(223,42,42,0.35), transparent)",
-                    }}
-                  />
-                )}
-                <div
+                <p
                   style={{
-                    fontFamily: "var(--font-display)",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: "#df2a2a",
-                    letterSpacing: "0.08em",
-                    marginBottom: 16,
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    background: "rgba(223,42,42,0.08)",
-                    display: "inline-block",
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: BRAND,
+                    marginBottom: 14,
                   }}
                 >
                   {s.n}
-                </div>
+                </p>
                 <h3
                   style={{
                     fontFamily: "var(--font-display)",
-                    fontSize: 16,
+                    fontSize: 18,
                     fontWeight: 700,
+                    letterSpacing: "-0.02em",
                     marginBottom: 10,
-                    color: "var(--color-text)",
+                    color: INK,
                   }}
                 >
                   {s.title}
                 </h3>
                 <p
                   style={{
-                    fontSize: 13.5,
-                    color: "var(--color-text3)",
+                    fontSize: 14,
+                    color: "#6b7280",
                     lineHeight: 1.7,
+                    margin: 0,
                   }}
                 >
                   {s.desc}
@@ -1722,218 +1045,121 @@ export default function Landing({
         </div>
       </section>
 
-      {/* ── CTA / SIGNUP ── */}
-      <section
-        style={{
-          position: "relative",
-          padding: "96px 48px",
-          textAlign: "center",
-          overflow: "hidden",
-        }}
-      >
-        {/* Grid bg */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundImage: `
-              linear-gradient(rgba(223,42,42,0.06) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(223,42,42,0.06) 1px, transparent 1px)
-            `,
-            backgroundSize: "44px 44px",
-          }}
-        />
-        <div
-          aria-hidden
-          className="animate-float"
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: 600,
-            height: 300,
-            background:
-              "radial-gradient(ellipse at center, rgba(223,42,42,0.14) 0%, transparent 70%)",
-          }}
-        />
-
+      <section style={{ padding: "40px 24px 96px" }}>
         <div
           {...revealProps(0)}
           style={{
             ...revealProps(0).style,
-            position: "relative",
-            zIndex: 1,
-            maxWidth: 560,
+            maxWidth: 960,
             margin: "0 auto",
+            borderRadius: 28,
+            padding: "56px 28px",
+            background: `linear-gradient(145deg, ${BRAND} 0%, ${BRAND_DEEP} 100%)`,
+            color: "#fff",
+            textAlign: "center",
+            boxShadow: "0 24px 60px rgba(31,122,58,0.28)",
           }}
         >
           <h2
             style={{
               fontFamily: "var(--font-display)",
-              fontSize: "clamp(26px, 4vw, 40px)",
+              fontSize: "clamp(28px, 3.8vw, 42px)",
               fontWeight: 800,
-              letterSpacing: "-0.02em",
-              marginBottom: 16,
+              letterSpacing: "-0.035em",
+              marginBottom: 12,
             }}
           >
-            Ready to put your sales on autopilot?
+            Put outbound on autopilot
           </h2>
           <p
             style={{
               fontSize: 16,
-              color: "var(--color-text3)",
+              color: "rgba(255,255,255,0.8)",
               lineHeight: 1.7,
-              marginBottom: 8,
+              marginBottom: 28,
+              maxWidth: 460,
+              marginLeft: "auto",
+              marginRight: "auto",
             }}
           >
-            Set up your first agent in under 5 minutes. No credit card required.
+            Request access, connect a channel, and launch your first sequence in minutes.
           </p>
+          <button
+            onClick={openSignup}
+            style={{
+              background: YELLOW,
+              color: INK,
+              border: "none",
+              borderRadius: 999,
+              padding: "14px 28px",
+              fontSize: 15,
+              fontWeight: 700,
+              fontFamily: "var(--font-display)",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            Get started now
+            <IconArrowRight size={16} />
+          </button>
           <div
-            aria-hidden
             style={{
               display: "flex",
               justifyContent: "center",
-              alignItems: "center",
-              gap: 6,
-              color: "var(--color-primary)",
-              marginBottom: 32,
+              gap: 18,
+              marginTop: 22,
+              flexWrap: "wrap",
             }}
           >
-            <SquiggleArrow rotate={90} />
-            <span
-              style={{ fontFamily: "var(--font-hand)", fontSize: 20, fontWeight: 600 }}
-            >
-              seriously, that fast
-            </span>
-          </div>
-
-          {/* Inline signup form */}
-          <div
-            className="card"
-            style={{
-              borderRadius: 20,
-              padding: 32,
-              boxShadow: "var(--shadow-lg)",
-              textAlign: "left",
-            }}
-          >
-            <p
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                marginBottom: 20,
-                color: "var(--color-text)",
-              }}
-            >
-              Request Workspace Setup & Onboarding
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <input
-                readOnly
-                onFocus={openSignup}
-                placeholder="Your full name"
-                className="form-input"
-                style={{ cursor: "text" }}
-              />
-              <input
-                readOnly
-                onFocus={openSignup}
-                placeholder="you@company.com"
-                className="form-input"
-                style={{ cursor: "text" }}
-              />
-              <Button
-                variant="primary"
-                style={{ width: "100%" }}
-                rightIcon={<IconArrowRight size={15} />}
-                onClick={openSignup}
+            {["No credit card", "Setup in 5 min", "Cancel anytime"].map((t) => (
+              <span
+                key={t}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 12.5,
+                  color: "rgba(255,255,255,0.75)",
+                }}
               >
-                Request Setup & Consultation →
-              </Button>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-                marginTop: 16,
-                flexWrap: "wrap",
-              }}
-            >
-              {["No credit card", "Setup in 5 min", "Cancel anytime"].map(
-                (t) => (
-                  <span
-                    key={t}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 5,
-                      fontSize: 11.5,
-                      color: "var(--color-text3)",
-                    }}
-                  >
-                    <IconCheck
-                      size={12}
-                      style={{ color: "#10b981", flexShrink: 0 }}
-                    />{" "}
-                    {t}
-                  </span>
-                ),
-              )}
-            </div>
+                <IconCheck size={13} />
+                {t}
+              </span>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ── FOOTER ── */}
       <footer
         style={{
-          padding: "24px 48px",
-          borderTop: "1px solid var(--color-bg4)",
+          padding: "28px 24px 40px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "wrap",
           gap: 12,
+          maxWidth: 960,
+          margin: "0 auto",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: "#df2a2a",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            Sales<span style={{ color: "#df2a2a" }}>Agent</span>
-          </span>
-        </div>
-        <p style={{ fontSize: 12, color: "var(--color-text3)" }}>
-          © {new Date().getFullYear()} SalesAgent · AI-powered sales outreach
+        <SalesOsLogo height={24} />
+        <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>
+          © {new Date().getFullYear()} SalesOS
         </p>
         <button
           onClick={openLogin}
-          className="link-underline"
           style={{
             fontSize: 12,
-            fontWeight: 600,
-            color: "#df2a2a",
+            fontWeight: 700,
+            color: BRAND,
             background: "none",
             border: "none",
             cursor: "pointer",
           }}
         >
-          Log in →
+          Log in
         </button>
       </footer>
     </div>

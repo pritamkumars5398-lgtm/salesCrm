@@ -70,8 +70,18 @@ export default function LiveListenButton({ callId, live }: Props) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't start listening");
 
-      const proto = window.location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${window.location.host}/ws/listen?token=${encodeURIComponent(data.token)}`);
+      // Prefer the public API host (ngrok → :4000). /ws/* is not rewritten by Next.
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+      let wsUrl: string;
+      if (apiBase) {
+        const u = new URL(apiBase);
+        const proto = u.protocol === "https:" ? "wss" : "ws";
+        wsUrl = `${proto}://${u.host}/ws/listen?token=${encodeURIComponent(data.token)}`;
+      } else {
+        const proto = window.location.protocol === "https:" ? "wss" : "ws";
+        wsUrl = `${proto}://${window.location.host}/ws/listen?token=${encodeURIComponent(data.token)}`;
+      }
+      const ws = new WebSocket(wsUrl);
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 

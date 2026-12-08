@@ -40,7 +40,7 @@ async function realWaveform(url: string): Promise<number[]> {
  * as it plays, and moving with the voice while it plays. Click the wave to jump.
  * `src` must be same-origin (/api/voice/recording) so the browser can read the sound.
  */
-export default function WaveAudioPlayer({ src, downloadUrl, accent = "#df2a2a" }: { src: string; downloadUrl?: string; accent?: string }) {
+export default function WaveAudioPlayer({ src, downloadUrl, accent = "var(--color-primary)" }: { src: string; downloadUrl?: string; accent?: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const barsRef = useRef<(HTMLSpanElement | null)[]>([]);
   const ctxRef = useRef<{ ctx: AudioContext; analyser: AnalyserNode } | null>(null);

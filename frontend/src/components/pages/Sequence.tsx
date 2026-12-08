@@ -96,8 +96,8 @@ export default function Sequence() {
       <div className="w-full max-w-[720px] mx-auto px-5 sm:px-8 py-7 pb-28 flex flex-col gap-5">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <span className="flex items-center justify-center shrink-0" style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(223,42,42,0.1)" }}>
-            <IconRoute size={20} style={{ color: "#df2a2a" }} />
+          <span className="flex items-center justify-center shrink-0" style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(31,122,58,0.1)" }}>
+            <IconRoute size={20} style={{ color: "var(--color-primary)" }} />
           </span>
           <div>
             <h2 className="text-[20px] font-bold text-text m-0">Follow-up plan</h2>
@@ -114,7 +114,7 @@ export default function Sequence() {
                 key={t.name}
                 type="button"
                 onClick={() => { setSteps(t.steps); setSequenceName(t.name); showToast(`"${t.name}" loaded — press Save to use it`); }}
-                className="flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border border-bg4 bg-bg2 cursor-pointer text-left hover:border-[#df2a2a]"
+                className="flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border border-bg4 bg-bg2 cursor-pointer text-left hover:border-[var(--color-primary)]"
               >
                 <span className="text-[13px] font-semibold text-text">{t.name}</span>
                 <span className="flex items-center gap-1 text-[11.5px] text-text3">
@@ -181,7 +181,7 @@ export default function Sequence() {
             onClick={saveSequence}
             disabled={saving || !dirty}
             className="flex items-center justify-center gap-2 px-5 py-2 rounded-lg text-[13px] font-semibold text-white border-none cursor-pointer disabled:opacity-50"
-            style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}
+            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
           >
             <IconDeviceFloppy size={15} /> {saving ? "Saving…" : "Save plan"}
           </button>

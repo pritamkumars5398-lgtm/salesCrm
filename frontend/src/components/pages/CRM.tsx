@@ -419,7 +419,7 @@ export default function CRM() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--color-text2)" }}>Missing Contact Info</label>
                   <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--color-text)", cursor: "pointer" }}>
-                    <input type="checkbox" checked={missingContact} onChange={(e) => setMissingContact(e.target.checked)} className="accent-[#df2a2a] cursor-pointer" />
+                    <input type="checkbox" checked={missingContact} onChange={(e) => setMissingContact(e.target.checked)} className="accent-[var(--color-primary)] cursor-pointer" />
                     Show leads with no email AND no phone
                   </label>
                 </div>
@@ -458,10 +458,10 @@ export default function CRM() {
                 key={key}
                 className="rounded-[14px] p-3 border min-w-0 transition-all duration-200 flex flex-col"
                 style={{
-                  background: isDraggingOver ? "rgba(223,42,42,0.04)" : "var(--color-bg2)",
-                  borderColor: isDraggingOver ? "#df2a2a" : "rgba(0,0,0,0.1)",
+                  background: isDraggingOver ? "rgba(31,122,58,0.04)" : "var(--color-bg2)",
+                  borderColor: isDraggingOver ? "var(--color-primary)" : "rgba(0,0,0,0.1)",
                   minHeight: 0,
-                  boxShadow: isDraggingOver ? "0 0 14px rgba(223,42,42,0.12)" : "none",
+                  boxShadow: isDraggingOver ? "0 0 14px rgba(31,122,58,0.12)" : "none",
                   ...(key === "recent"
                     ? {
                         position: "sticky",
@@ -543,7 +543,7 @@ export default function CRM() {
                             }}
                             title="Open Conversation"
                             onMouseEnter={(e) => {
-                              e.currentTarget.style.color = "#df2a2a";
+                              e.currentTarget.style.color = "var(--color-primary)";
                               e.currentTarget.style.backgroundColor = "var(--color-bg4)";
                             }}
                             onMouseLeave={(e) => {
@@ -690,7 +690,7 @@ export default function CRM() {
             <h3 style={{ fontSize: 16, fontWeight: 800, margin: "0 0 8px 0" }}>Update Pipeline Stage</h3>
             <p style={{ fontSize: 13, color: "var(--color-text3)", margin: "0 0 20px 0", lineHeight: 1.4 }}>
               Move <strong>{moveModal.lead.fullName}</strong> to{" "}
-              <strong style={{ color: "#df2a2a" }}>
+              <strong style={{ color: "var(--color-primary)" }}>
                 {stageLabels[moveModal.targetStage] ?? STAGES.find((s) => s.key === moveModal.targetStage)?.label}
               </strong>
             </p>
@@ -743,13 +743,13 @@ export default function CRM() {
                   flex: 1,
                   padding: "10px 0",
                   borderRadius: 10,
-                  background: "linear-gradient(135deg, #df2a2a, #f24444)",
+                  background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))",
                   color: "#fff",
                   fontSize: 12.5,
                   fontWeight: 700,
                   border: "none",
                   cursor: "pointer",
-                  boxShadow: "0 4px 12px rgba(223,42,42,0.25)",
+                  boxShadow: "0 4px 12px rgba(31,122,58,0.25)",
                 }}
               >
                 Confirm
@@ -779,7 +779,7 @@ export default function CRM() {
             }}
             onMouseDown={(event) => event.stopPropagation()}
           >
-            <div style={{ width: 38, height: 38, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(223,42,42,0.1)", color: "#df2a2a", marginBottom: 14 }}>
+            <div style={{ width: 38, height: 38, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(31,122,58,0.1)", color: "var(--color-primary)", marginBottom: 14 }}>
               <IconTrash size={19} />
             </div>
             <h3 id="delete-lead-title" style={{ fontSize: 16, fontWeight: 800, margin: "0 0 8px" }}>Move lead to Deleted?</h3>
@@ -795,7 +795,7 @@ export default function CRM() {
               </button>
               <button
                 onClick={() => { const lead = deleteConfirmLead; setDeleteConfirmLead(null); deleteLead(lead); }}
-                style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "linear-gradient(135deg, #df2a2a, #f24444)", color: "#fff", fontSize: 12.5, fontWeight: 700, border: "none", cursor: "pointer", boxShadow: "0 4px 12px rgba(223,42,42,0.25)" }}
+                style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))", color: "#fff", fontSize: 12.5, fontWeight: 700, border: "none", cursor: "pointer", boxShadow: "0 4px 12px rgba(31,122,58,0.25)" }}
               >
                 Move to Deleted
               </button>

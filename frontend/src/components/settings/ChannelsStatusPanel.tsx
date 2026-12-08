@@ -31,7 +31,7 @@ const ICONS: Record<ChannelStatus["key"], { Icon: React.ElementType; color: stri
   email: { Icon: IconMail, color: "#4dabf7" },
   sms: { Icon: IconMessage, color: "#cc99ff" },
   calendly: { Icon: IconCalendar, color: "#006ff3" },
-  leadSources: { Icon: IconDatabase, color: "#df2a2a" },
+  leadSources: { Icon: IconDatabase, color: "var(--color-primary)" },
 };
 
 const STATE_STYLE: Record<ChannelState, { label: string; color: string; bg: string; Icon: React.ElementType }> = {

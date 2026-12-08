@@ -82,8 +82,8 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
     title: "AI Brain",
     description: "Language model & API credentials",
     Icon: IconBrain,
-    iconBg: "rgba(223,42,42,0.1)",
-    iconColor: "#df2a2a",
+    iconBg: "rgba(31,122,58,0.1)",
+    iconColor: "var(--color-primary)",
     fields: [
       { label: "Provider", key: "llmProvider", placeholder: "", options: ["Groq (Llama 3)", "GPT-4o (OpenAI)", "Claude (Anthropic)", "Gemini 1.5 Pro"], hint: "Model used for all AI responses" },
       { label: "LLM API Key (Groq/OpenAI)", key: "llmApiKey", type: "password", placeholder: "Enter your Groq or OpenAI API key...", hint: "Stored encrypted, never exposed" },

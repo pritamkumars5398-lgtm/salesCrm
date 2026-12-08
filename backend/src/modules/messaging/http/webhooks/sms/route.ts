@@ -153,7 +153,7 @@ export async function POST(req: Request) {
     // ==========================================
     if (lead.agentEnabled !== false) {
       console.log(`[SMS Webhook] Triggering handleAgentReply for incoming message...`);
-      const { handleAgentReply } = await import("@/lib/agent-reply");
+      const { handleAgentReply } = await import("@/shared/lib/agent-reply");
       // Fire and forget so we don't block the webhook response
       handleAgentReply(lead, agentId as string, text, "sms").catch((err) => {
         console.error("[SMS Webhook] handleAgentReply error:", err);

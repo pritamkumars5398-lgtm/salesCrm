@@ -140,21 +140,51 @@ export async function GET(req: Request) {
         },
       },
     ]),
-    // Daily totals — always unfiltered so the chips reflect absolute day counts
+    // Today / yesterday totals — always unfiltered so the header chips show the day, not the list filter
     Call.aggregate([
       { $match: baseMatch },
       {
         $group: {
           _id: null,
-          todayCalls:     { $sum: { $cond: [{ $gte: ["$createdAt", todayStart] }, 1, 0] } },
-          yesterdayCalls: { $sum: { $cond: [{ $and: [{ $gte: ["$createdAt", yesterdayStart] }, { $lt: ["$createdAt", todayStart] }] }, 1, 0] } },
+          todayCalls: {
+            $sum: { $cond: [{ $gte: ["$createdAt", todayStart] }, 1, 0] },
+          },
+          todayAnswered: {
+            $sum: {
+              $cond: [
+                { $and: [{ $gte: ["$createdAt", todayStart] }, { $eq: ["$status", "completed"] }] },
+                1,
+                0,
+              ],
+            },
+          },
+          todayTalkSec: {
+            $sum: {
+              $cond: [{ $gte: ["$createdAt", todayStart] }, { $ifNull: ["$durationSec", 0] }, 0],
+            },
+          },
+          yesterdayCalls: {
+            $sum: {
+              $cond: [
+                { $and: [{ $gte: ["$createdAt", yesterdayStart] }, { $lt: ["$createdAt", todayStart] }] },
+                1,
+                0,
+              ],
+            },
+          },
         },
       },
     ]),
   ]);
 
-  const daily = dailyAgg[0] ?? { todayCalls: 0, yesterdayCalls: 0 };
-  const stats = { ...(statsAgg[0] ?? { calls: 0, answered: 0, live: 0, talkSec: 0, interested: 0, callback: 0, notInterested: 0 }), todayCalls: daily.todayCalls, yesterdayCalls: daily.yesterdayCalls };
+  const daily = dailyAgg[0] ?? { todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, yesterdayCalls: 0 };
+  const stats = {
+    ...(statsAgg[0] ?? { calls: 0, answered: 0, live: 0, talkSec: 0, interested: 0, callback: 0, notInterested: 0 }),
+    todayCalls: daily.todayCalls,
+    todayAnswered: daily.todayAnswered,
+    todayTalkSec: daily.todayTalkSec,
+    yesterdayCalls: daily.yesterdayCalls,
+  };
   delete (stats as { _id?: unknown })._id;
   // live lead calls vs. how many may run at once — the "Call selected" queue fills free lines from this
   const slots = await callSlots(agentId);

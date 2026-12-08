@@ -6,6 +6,10 @@ interface DeliverWhatsAppParams {
   phone?: string;
   text: string;
   messageIndex: number;
+  /** Meta Cloud API first-message template (outside the 24h window). */
+  templateName?: string;
+  templateLanguage?: string;
+  templateParams?: string[];
   updateMessageMeta: (leadId: string, channel: Channel, messageIndex: number, meta: Record<string, unknown>) => void;
   setConversations: (leadId: string, convos: Conversation[]) => void;
   showToast: (msg: string, type?: "success" | "error") => void;
@@ -29,6 +33,9 @@ export async function deliverWhatsAppMessage({
   phone,
   text,
   messageIndex,
+  templateName,
+  templateLanguage,
+  templateParams,
   updateMessageMeta,
   setConversations,
   showToast,
@@ -55,7 +62,18 @@ export async function deliverWhatsAppMessage({
     const waSendRes = await fetch("/api/whatsapp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ agentId, to: phone, text }),
+      body: JSON.stringify({
+        agentId,
+        to: phone,
+        text,
+        ...(templateName
+          ? {
+              templateName,
+              templateLanguage: templateLanguage || "en_US",
+              templateParams: templateParams || [],
+            }
+          : {}),
+      }),
     });
     const data = await waSendRes.json().catch(() => ({}));
     if (!waSendRes.ok) {
@@ -64,8 +82,12 @@ export async function deliverWhatsAppMessage({
       await markStatus({ deliveryStatus: "failed", error });
       return;
     }
-    showToast(`WhatsApp message sent to ${phone}`);
-    await markStatus({ deliveryStatus: "sent", error: "" });
+    showToast(templateName ? `Template "${templateName}" sent to ${phone}` : `WhatsApp message sent to ${phone}`);
+    await markStatus({
+      deliveryStatus: "sent",
+      error: "",
+      ...(templateName ? { templateName, templateLanguage: templateLanguage || "en_US" } : {}),
+    });
   } catch {
     const error = "WhatsApp send failed";
     showToast(error, "error");

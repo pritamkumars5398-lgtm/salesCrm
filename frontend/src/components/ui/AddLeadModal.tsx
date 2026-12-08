@@ -11,6 +11,7 @@ import type { Channel } from "@/store/types";
 import { isComingSoonChannel } from "@/lib/constants/coming-soon";
 import { useEffect } from "react";
 import * as XLSX from "xlsx";
+import FormField from "@/components/ui/FormField";
 
 interface Props {
   open: boolean;
@@ -462,49 +463,33 @@ export default function AddLeadModal({ open, onClose }: Props) {
           {importMode === "manual" && (
             <div className="flex flex-col gap-3.5">
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>First name</label>
-                  <input className="form-input" placeholder="Rahul" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Last name</label>
-                  <input className="form-input" placeholder="Sharma" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
-                </div>
+                <FormField label="First name" placeholder="Rahul" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
+                <FormField label="Last name" placeholder="Sharma" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Job title</label>
-                  <input className="form-input" placeholder="CTO" value={form.jobTitle} onChange={(e) => set("jobTitle", e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Company</label>
-                  <input className="form-input" placeholder="TechCorp India" value={form.company} onChange={(e) => set("company", e.target.value)} />
-                </div>
+                <FormField label="Job title" placeholder="CTO" value={form.jobTitle} onChange={(e) => set("jobTitle", e.target.value)} />
+                <FormField label="Company" placeholder="TechCorp India" value={form.company} onChange={(e) => set("company", e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Email</label>
-                  <input className="form-input" type="email" placeholder="rahul@techcorp.in" value={form.email} onChange={(e) => set("email", e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Website</label>
-                  <input className="form-input" placeholder="https://techcorp.in" value={form.website} onChange={(e) => set("website", e.target.value)} />
-                </div>
+                <FormField label="Email" type="email" placeholder="rahul@techcorp.in" value={form.email} onChange={(e) => set("email", e.target.value)} />
+                <FormField label="Website" placeholder="https://techcorp.in" value={form.website} onChange={(e) => set("website", e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Phone / WhatsApp</label>
-                  <div className="form-input !p-0 flex items-stretch focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-bg2)] transition-all">
-                    <div className="relative h-full flex items-center" style={{ borderRight: "1px solid rgba(0,0,0,0.08)" }}>
+                <FormField
+                  label="Phone / WhatsApp"
+                  placeholder="9876543210"
+                  value={form.phone}
+                  onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))}
+                  prefix={
+                    <div className="relative flex items-center h-full">
                       <button
                         type="button"
-                        className="bg-[var(--color-bg3)] hover:bg-[var(--color-bg4)] border-none h-full py-[6px] pl-2 pr-1 text-[12px] font-medium outline-none text-[var(--color-text)] cursor-pointer transition-colors flex items-center gap-1 rounded-l-[4px]"
+                        className="border-none bg-transparent py-0 pl-0 pr-0.5 text-[12px] font-medium outline-none text-[var(--color-text)] cursor-pointer flex items-center gap-1"
                         onClick={() => setShowCountryDropdown(!showCountryDropdown)}
                       >
-                        {COUNTRY_CODES.find(c => c.code === form.countryCode)?.label || form.countryCode}
+                        {COUNTRY_CODES.find((c) => c.code === form.countryCode)?.label || form.countryCode}
                         <span className="text-[9px] opacity-60">▼</span>
                       </button>
-                      
                       {showCountryDropdown && (
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setShowCountryDropdown(false)} />
@@ -513,7 +498,7 @@ export default function AddLeadModal({ open, onClose }: Props) {
                               <button
                                 key={country.code}
                                 type="button"
-                                className="w-full text-left px-3 py-1.5 text-[12px] hover:bg-[var(--color-bg2)] text-[var(--color-text)] flex items-center justify-between"
+                                className="w-full text-left px-3 py-1.5 text-[12px] hover:bg-[var(--color-bg2)] text-[var(--color-text)] flex items-center justify-between border-none bg-transparent cursor-pointer"
                                 onClick={() => {
                                   set("countryCode", country.code);
                                   setShowCountryDropdown(false);
@@ -527,34 +512,33 @@ export default function AddLeadModal({ open, onClose }: Props) {
                         </>
                       )}
                     </div>
-                    <input
-                      className="bg-transparent border-none px-2.5 flex-1 outline-none min-w-0 text-[12.5px] text-[var(--color-text)]"
-                      placeholder="9876543210"
-                      value={form.phone}
-                      onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Source</label>
-                  <select className="form-input" value={form.source} onChange={(e) => set("source", e.target.value)}>
-                    {["Manual","LinkedIn","Google Maps","Apify","Referral"].map((s) => <option key={s} value={s}>{sourceLabel(s)}</option>)}
-                  </select>
-                </div>
+                  }
+                />
+                <FormField
+                  as="select"
+                  label="Source"
+                  value={form.source}
+                  onChange={(e) => set("source", e.target.value)}
+                >
+                  {["Manual", "LinkedIn", "Google Maps", "Apify", "Referral"].map((s) => (
+                    <option key={s} value={s}>{sourceLabel(s)}</option>
+                  ))}
+                </FormField>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Channels</label>
-                <div className="flex gap-2">
+              <div className="form-field">
+                <span className="form-field__label">Channels</span>
+                <div className="flex gap-2 flex-wrap">
                   {CHANNELS.map((ch) => (
                     <button
                       key={ch}
+                      type="button"
                       disabled={isComingSoonChannel(ch)}
                       title={isComingSoonChannel(ch) ? "SMS is coming soon" : undefined}
                       onClick={() => toggleChannel(ch)}
-                      className={`px-3 py-1.5 rounded-lg text-[12px] font-medium border transition-colors capitalize ${isComingSoonChannel(ch) ? "cursor-default opacity-50" : "cursor-pointer"}`}
+                      className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium border transition-colors capitalize ${isComingSoonChannel(ch) ? "cursor-default opacity-50" : "cursor-pointer"}`}
                       style={{
-                        borderColor: form.channels.includes(ch) ? "#6c63ff" : "rgba(0,0,0,0.1)",
-                        background: form.channels.includes(ch) ? "rgba(223,42,42,0.12)" : "var(--color-bg3)",
+                        borderColor: form.channels.includes(ch) ? "rgba(31,122,58,0.35)" : "var(--color-bg4)",
+                        background: form.channels.includes(ch) ? "rgba(31,122,58,0.12)" : "var(--color-bg3)",
                         color: form.channels.includes(ch) ? "var(--color-accent2)" : "var(--color-text2)",
                       }}
                     >
@@ -569,22 +553,14 @@ export default function AddLeadModal({ open, onClose }: Props) {
           {/* 2. AI Lead Extractor Mode */}
           {importMode === "ai" && !showPreview && (
             <div className="flex flex-col gap-3">
-              <label className="text-[12px] font-medium" style={{ color: "var(--color-text2)" }}>
-                Paste raw lead details, email chain, or LinkedIn info here:
-              </label>
-              <textarea
+              <FormField
+                as="textarea"
+                label="Paste raw lead details, email chain, or LinkedIn info here:"
                 value={pastedText}
                 onChange={(e) => setPastedText(e.target.value)}
                 placeholder="e.g. Hi, this is Rajesh Sen, Lead Developer at CodeX (+91 9876543210, rajesh@codex.in). Also spoke with Anita Desai who is Product Head at CodeX (anita@codex.in)..."
                 rows={8}
                 disabled={parsing}
-                className="w-full p-3 rounded-xl border text-[13px] outline-none"
-                style={{
-                  background: "transparent",
-                  borderColor: "rgba(0,0,0,0.12)",
-                  color: "var(--color-text)",
-                  fontFamily: "var(--font-sans)",
-                }}
               />
               <button
                 onClick={handleAIParse}

@@ -174,7 +174,7 @@ export default function LeadFieldsPanel({ readOnly }: Props) {
                 onClick={addField}
                 disabled={busy || !label.trim()}
                 className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}
+                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
               >
                 Add field
               </button>
@@ -204,7 +204,7 @@ export default function LeadFieldsPanel({ readOnly }: Props) {
         </div>
         {!readOnly && (
           <div className="flex justify-end">
-            <button onClick={saveLabels} className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}>
+            <button onClick={saveLabels} className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}>
               Save stage names
             </button>
           </div>

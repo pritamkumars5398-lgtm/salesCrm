@@ -3,13 +3,13 @@ import { crmFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  IconUser, IconMail, IconLock, IconLogout, IconCheck, IconBuildingSkyscraper,
+  IconUser, IconLock, IconLogout, IconCheck, IconBuildingSkyscraper,
   IconShield,
 } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 
 function avatarColor(name: string) {
-  const colors = ["#df2a2a", "#0891b2", "#059669", "#d97706", "#dc2626", "#7c3aed", "#db2777"];
+  const colors = ["var(--color-primary)", "#0891b2", "#059669", "#d97706", "#dc2626", "#7c3aed", "#db2777"];
   const i = name.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % colors.length;
   return colors[i];
 }
@@ -25,7 +25,7 @@ function getInitials(name: string) {
 
 export default function Profile() {
   const router = useRouter();
-  const { userName, userEmail, logout, setPage, showToast, askConfirm } = useAppStore();
+  const { userName, userEmail, logout, showToast, askConfirm } = useAppStore();
 
   const [name, setName]         = useState(userName);
   const [email]                 = useState(userEmail);
@@ -75,66 +75,64 @@ export default function Profile() {
 
   const inputStyle: React.CSSProperties = {
     width: "100%",
-    padding: "10px 14px",
-    borderRadius: 10,
+    padding: "7px 10px",
+    borderRadius: 8,
     border: "1px solid var(--color-bg4)",
     background: "var(--color-bg)",
     color: "var(--color-text)",
-    fontSize: 13,
+    fontSize: 12.5,
     outline: "none",
     boxSizing: "border-box",
   };
 
   const labelStyle: React.CSSProperties = {
-    fontSize: 12,
-    fontWeight: 600,
+    fontSize: 11.5,
+    fontWeight: 500,
     color: "var(--color-text2)",
     display: "block",
-    marginBottom: 6,
+    marginBottom: 4,
   };
 
   return (
     <div className="flex h-full" style={{ background: "var(--color-bg)" }}>
-      <div className="flex-1 overflow-y-auto" style={{ padding: "48px 48px 64px" }}>
-        <div style={{ maxWidth: 560 }}>
+      <div className="flex-1 overflow-y-auto" style={{ padding: "20px 24px 32px" }}>
+        <div style={{ maxWidth: 520 }}>
 
           {/* Avatar + name header */}
           <div
             style={{
-              display: "flex", alignItems: "center", gap: 20,
-              padding: "28px 28px",
-              borderRadius: 18,
+              display: "flex", alignItems: "center", gap: 12,
+              padding: "12px 14px",
+              borderRadius: 12,
               background: "var(--color-bg2)",
               border: "1px solid var(--color-bg4)",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-              marginBottom: 24,
+              marginBottom: 12,
             }}
           >
             <div
               style={{
-                width: 64, height: 64, borderRadius: "50%",
+                width: 40, height: 40, borderRadius: "50%",
                 background: bg,
                 display: "flex", alignItems: "center", justifyContent: "center",
-                color: "#fff", fontSize: 22, fontWeight: 800,
+                color: "#fff", fontSize: 14, fontWeight: 700,
                 flexShrink: 0,
-                boxShadow: `0 4px 16px ${bg}55`,
               }}
             >
               {initials}
             </div>
-            <div>
-              <p style={{ fontSize: 18, fontWeight: 800, color: "var(--color-text)", margin: 0, letterSpacing: "-0.02em" }}>
+            <div className="min-w-0">
+              <p style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0, lineHeight: 1.2 }}>
                 {userName || "User"}
               </p>
-              <p style={{ fontSize: 13, color: "var(--color-text3)", margin: "4px 0 0" }}>
+              <p style={{ fontSize: 12, color: "var(--color-text3)", margin: "2px 0 0", lineHeight: 1.2 }}>
                 {userEmail}
               </p>
               <span
                 style={{
-                  display: "inline-block", marginTop: 8,
-                  padding: "2px 10px", borderRadius: 99,
+                  display: "inline-block", marginTop: 4,
+                  padding: "1px 8px", borderRadius: 99,
                   background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.25)",
-                  fontSize: 11, fontWeight: 600, color: "#059669",
+                  fontSize: 10, fontWeight: 500, color: "#059669",
                 }}
               >
                 Active account
@@ -144,7 +142,7 @@ export default function Profile() {
 
           {/* Personal info */}
           <Section Icon={IconUser} title="Personal information" desc="Update your name and email address">
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
                 <label style={labelStyle}>Full name</label>
                 <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
@@ -159,7 +157,7 @@ export default function Profile() {
 
           {/* Password */}
           <Section Icon={IconLock} title="Password" desc="Change your login password">
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
                 <label style={labelStyle}>Current password</label>
                 <input style={inputStyle} type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} placeholder="••••••••" />
@@ -174,7 +172,7 @@ export default function Profile() {
 
           {/* Workspace */}
           <Section Icon={IconBuildingSkyscraper} title="Workspace" desc="Your current plan and usage">
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {[
                 { label: "Plan",     value: "Free" },
                 { label: "Agents",   value: "1 of 3 used" },
@@ -185,12 +183,12 @@ export default function Profile() {
                   key={row.label}
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "space-between",
-                    padding: "10px 14px", borderRadius: 10,
+                    padding: "7px 10px", borderRadius: 8,
                     background: "var(--color-bg3)",
                   }}
                 >
-                  <span style={{ fontSize: 13, color: "var(--color-text2)" }}>{row.label}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>{row.value}</span>
+                  <span style={{ fontSize: 12, color: "var(--color-text2)" }}>{row.label}</span>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text)" }}>{row.value}</span>
                 </div>
               ))}
             </div>
@@ -198,40 +196,39 @@ export default function Profile() {
 
           {/* Danger zone */}
           <Section Icon={IconShield} title="Account" desc="Session and account actions" danger>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div
+            <div
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+                padding: "8px 10px", borderRadius: 8,
+                background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.15)",
+              }}
+            >
+              <div className="min-w-0">
+                <p style={{ fontSize: 12.5, fontWeight: 500, color: "var(--color-text)", margin: 0 }}>Log out</p>
+                <p style={{ fontSize: 11, color: "var(--color-text3)", margin: "1px 0 0" }}>End your current session</p>
+              </div>
+              <button
+                onClick={async () => {
+                  const ok = await askConfirm({
+                    title: "Log out?",
+                    message: "You'll need to sign in again to get back in.",
+                    confirmLabel: "Log out",
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  logout();
+                  router.push("/");
+                }}
                 style={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between",
-                  padding: "12px 16px", borderRadius: 12,
-                  background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.15)",
+                  display: "flex", alignItems: "center", gap: 5,
+                  padding: "6px 12px", borderRadius: 8,
+                  background: "#ef4444", color: "#fff",
+                  fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer",
+                  flexShrink: 0,
                 }}
               >
-                <div>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>Log out</p>
-                  <p style={{ fontSize: 12, color: "var(--color-text3)", margin: "3px 0 0" }}>End your current session</p>
-                </div>
-                <button
-                  onClick={async () => {
-                    const ok = await askConfirm({
-                      title: "Log out?",
-                      message: "You'll need to sign in again to get back in.",
-                      confirmLabel: "Log out",
-                      danger: true,
-                    });
-                    if (!ok) return;
-                    logout();
-                    router.push("/");
-                  }}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 7,
-                    padding: "8px 16px", borderRadius: 9,
-                    background: "#ef4444", color: "#fff",
-                    fontSize: 12, fontWeight: 700, border: "none", cursor: "pointer",
-                  }}
-                >
-                  <IconLogout size={14} /> Log out
-                </button>
-              </div>
+                <IconLogout size={13} /> Log out
+              </button>
             </div>
           </Section>
 
@@ -253,59 +250,55 @@ function Section({
   return (
     <div
       style={{
-        borderRadius: 16,
+        borderRadius: 12,
         background: "var(--color-bg2)",
         border: danger ? "1px solid rgba(239,68,68,0.2)" : "1px solid var(--color-bg4)",
         overflow: "hidden",
-        marginBottom: 16,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+        marginBottom: 10,
       }}
     >
-      {/* Section header */}
       <div
         style={{
-          padding: "16px 22px",
+          padding: "10px 14px",
           borderBottom: "1px solid var(--color-bg4)",
-          display: "flex", alignItems: "center", gap: 12,
+          display: "flex", alignItems: "center", gap: 8,
           background: danger ? "rgba(239,68,68,0.03)" : undefined,
         }}
       >
         <span
           style={{
-            width: 34, height: 34, borderRadius: 9,
-            background: danger ? "rgba(239,68,68,0.1)" : "rgba(223,42,42,0.08)",
+            width: 26, height: 26, borderRadius: 7,
+            background: danger ? "rgba(239,68,68,0.1)" : "rgba(31,122,58,0.08)",
             display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
           }}
         >
-          <Icon size={16} style={{ color: danger ? "#ef4444" : "#df2a2a" }} />
+          <Icon size={13} style={{ color: danger ? "#ef4444" : "var(--color-primary)" }} />
         </span>
-        <div>
-          <p style={{ fontSize: 13.5, fontWeight: 700, color: "var(--color-text)", margin: 0 }}>{title}</p>
-          <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: "2px 0 0" }}>{desc}</p>
+        <div className="min-w-0">
+          <p style={{ fontSize: 12.5, fontWeight: 600, color: "var(--color-text)", margin: 0, lineHeight: 1.2 }}>{title}</p>
+          <p style={{ fontSize: 11, color: "var(--color-text3)", margin: "1px 0 0", lineHeight: 1.2 }}>{desc}</p>
         </div>
       </div>
-      {/* Body */}
-      <div style={{ padding: "20px 22px" }}>{children}</div>
+      <div style={{ padding: "12px 14px" }}>{children}</div>
     </div>
   );
 }
 
 function SaveRow({ saved, onSave, label = "Save changes" }: { saved: boolean; onSave: () => void; label?: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
       {saved ? (
-        <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, color: "#059669" }}>
-          <IconCheck size={13} /> Saved
+        <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 500, color: "#059669" }}>
+          <IconCheck size={12} /> Saved
         </span>
       ) : <span />}
       <button
         onClick={onSave}
         style={{
-          padding: "8px 20px", borderRadius: 10,
-          background: "linear-gradient(135deg, #df2a2a, #f24444)",
-          color: "#fff", fontSize: 13, fontWeight: 700,
+          padding: "6px 14px", borderRadius: 8,
+          background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))",
+          color: "#fff", fontSize: 12, fontWeight: 600,
           border: "none", cursor: "pointer",
-          boxShadow: "0 4px 12px rgba(223,42,42,0.25)",
         }}
       >
         {label}

@@ -116,16 +116,19 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
   addLeadOpen: false,
   setAddLeadOpen: (addLeadOpen) => set({ addLeadOpen }),
 
-  theme: "system",
+  theme: "light",
   setTheme: (theme) => {
     applyTheme(theme);
     try {
-      if (theme === "system") localStorage.removeItem(THEME_STORAGE_KEY);
-      else localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // private mode / storage disabled — the theme still applies for this session
     }
     set({ theme });
   },
-  initTheme: () => set({ theme: readStoredTheme() }),
+  initTheme: () => {
+    const theme = readStoredTheme();
+    applyTheme(theme);
+    set({ theme });
+  },
 });

@@ -101,6 +101,7 @@ export default function Button({
   return (
     <button
       {...rest}
+      data-rubber=""
       disabled={disabled || loading}
       className={`${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
       style={{ ...VARIANT_STYLE[variant], ...SIZE_STYLE[size], ...style }}

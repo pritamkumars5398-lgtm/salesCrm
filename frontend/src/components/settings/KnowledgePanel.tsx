@@ -133,7 +133,7 @@ export default function KnowledgePanel({ readOnly }: Props) {
                 onClick={save}
                 disabled={busy || !title.trim() || !content.trim() || content.length > MAX_CHARS}
                 className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}
+                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
               >
                 Save
               </button>

@@ -47,6 +47,7 @@ export default function Card({
   return (
     <div
       {...rest}
+      data-rubber=""
       className={`${VARIANT_CLASS[variant]} ${className}`}
       style={{
         ...VARIANT_EXTRA_STYLE[variant],
@@ -59,7 +60,6 @@ export default function Card({
           ? (e) => {
               (e.currentTarget as HTMLDivElement).style.boxShadow =
                 "0 8px 24px rgba(0,0,0,0.1)";
-              (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)";
             }
           : undefined
       }
@@ -67,7 +67,6 @@ export default function Card({
         hover
           ? (e) => {
               (e.currentTarget as HTMLDivElement).style.boxShadow = "";
-              (e.currentTarget as HTMLDivElement).style.transform = "";
             }
           : undefined
       }

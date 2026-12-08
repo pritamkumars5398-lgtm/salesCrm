@@ -40,13 +40,15 @@ interface Stats {
   callback: number;
   notInterested: number;
   todayCalls: number;
+  todayAnswered: number;
+  todayTalkSec: number;
   yesterdayCalls: number;
 }
 
 const EMPTY_STATS: Stats = {
   calls: 0, answered: 0, live: 0, talkSec: 0,
   interested: 0, callback: 0, notInterested: 0,
-  todayCalls: 0, yesterdayCalls: 0,
+  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, yesterdayCalls: 0,
 };
 
 const FILTERS = [
@@ -360,19 +362,25 @@ export default function VoiceInbox() {
 
   if (!activeAgent) return null;
 
-  const answerRate = stats.calls ? Math.round((stats.answered / stats.calls) * 100) : 0;
+  const todayCalls = stats.todayCalls ?? 0;
+  const todayAnswered = stats.todayAnswered ?? 0;
+  const todayTalkSec = stats.todayTalkSec ?? 0;
+  const todayAnswerRate = todayCalls ? Math.round((todayAnswered / todayCalls) * 100) : 0;
 
   return (
     <div className="flex flex-col h-full" style={{ background: "var(--color-bg)" }}>
-      {/* Header: stats + filters */}
+      {/* Header: today's stats + filters */}
       <div className="flex items-center gap-2 px-4 border-b flex-shrink-0 overflow-x-auto" style={{ borderColor: "var(--color-bg4)", height: 52 }}>
         <span className="flex items-center gap-1.5 text-[12.5px] font-semibold px-3 rounded-[9px] flex-shrink-0" style={{ height: 34, background: `${ACCENT}1f`, color: ACCENT }}>
           <IconPhone size={15} /> Voice calls
         </span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: ACCENT }}>
+          Today
+        </span>
         {[
-          { label: "Calls", val: String(stats.calls) },
-          { label: "Answered", val: `${stats.answered}${stats.calls ? ` (${answerRate}%)` : ""}` },
-          { label: "Talk time", val: fmtTalkTime(stats.talkSec) },
+          { label: "Calls", val: String(todayCalls) },
+          { label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
+          { label: "Talk time", val: fmtTalkTime(todayTalkSec) },
         ].map(({ label, val }) => (
           <span key={label} className="text-[11.5px] px-2.5 py-1 rounded-md flex-shrink-0" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>
             {label} <b style={{ color: "var(--color-text)" }}>{val}</b>

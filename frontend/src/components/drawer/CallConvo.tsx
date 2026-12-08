@@ -382,7 +382,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
                           className="max-w-[85%] px-3 py-2 rounded-xl text-[12.5px] leading-[1.5] border"
                           style={
                             t.role === "agent"
-                              ? { background: "rgba(223,42,42,0.12)", color: "var(--color-accent2)", borderColor: "rgba(223,42,42,0.2)" }
+                              ? { background: "rgba(31,122,58,0.12)", color: "var(--color-accent2)", borderColor: "rgba(31,122,58,0.2)" }
                               : { background: "var(--color-bg)", color: "var(--color-text)", borderColor: "rgba(0,0,0,0.1)" }
                           }
                         >

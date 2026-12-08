@@ -64,7 +64,7 @@ function parseLocations(v: Record<string, string>): Location[] {
 const Card = ({ step, title, sub, children }: { step: number; title: string; sub: string; children: React.ReactNode }) => (
   <section className="rounded-2xl border border-bg4 bg-bg2 p-5 flex flex-col gap-4">
     <div className="flex items-start gap-3">
-      <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0" style={{ background: "rgba(223,42,42,0.1)", color: "#df2a2a" }}>{step}</span>
+      <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0" style={{ background: "rgba(31,122,58,0.1)", color: "var(--color-primary)" }}>{step}</span>
       <div>
         <h3 className="text-[15px] font-bold text-text m-0">{title}</h3>
         <p className="text-[12.5px] text-text3 m-0 mt-0.5">{sub}</p>
@@ -356,7 +356,7 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
             onClick={save}
             disabled={saving || !dirtyKeys.length}
             className="px-5 py-2 rounded-lg text-[13px] font-bold text-white border-none cursor-pointer disabled:opacity-40"
-            style={{ background: "linear-gradient(135deg,#df2a2a,#f24444)" }}
+            style={{ background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))" }}
           >
             {saving ? "Saving…" : "Save"}
           </button>

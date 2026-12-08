@@ -251,7 +251,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
           {speaking ? <IconPlayerStop size={14} /> : <IconPlayerPlay size={14} />} {speaking ? "Stop" : "Hear the greeting"}
         </button>
         <button onClick={save} disabled={!dirty || saving} className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50"
-          style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}>
+          style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}>
           {saving && <IconLoader2 size={14} className="animate-spin" />} Save voice & brain
         </button>
       </div>

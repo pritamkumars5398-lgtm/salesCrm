@@ -33,9 +33,9 @@ export default function ThemeToggle() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Change theme"
         title="Change theme"
-        className="flex items-center justify-center rounded-lg p-1.5 text-text3 transition-colors hover:bg-bg3 hover:text-text"
+        className="flex items-center justify-center rounded-full p-1 text-text3 transition-colors hover:bg-bg3 hover:text-text"
       >
-        <Active size={18} />
+        <Active size={14} stroke={1.75} />
       </button>
 
       {open && (

@@ -527,7 +527,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                   onClick={save}
                   disabled={saving || loading}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-bold text-white cursor-pointer disabled:opacity-50 border-none"
-                  style={{ background: "linear-gradient(135deg,#df2a2a,#f24444)" }}
+                  style={{ background: "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))" }}
                 >
                   <IconCheck size={15} /> {saving ? "Saving…" : `Save ${current.title}`}
                 </button>

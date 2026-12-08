@@ -11,17 +11,28 @@ import { authorizeWorkspace } from "@/shared/auth/access-next";
 export async function POST(req: Request) {
   try {
     await connectDB();
-    const { agentId: requestedAgentId, to, text } = await req.json() as {
+    const {
+      agentId: requestedAgentId,
+      to,
+      text,
+      templateName,
+      templateLanguage,
+      templateParams,
+    } = await req.json() as {
       agentId?: string;
       to?: string;
       text?: string;
+      templateName?: string;
+      templateLanguage?: string;
+      templateParams?: string[];
     };
     const access = await authorizeWorkspace(req, requestedAgentId);
     if (!access.ok) return access.response;
     const agentId = access.agentId;
 
-    if (!to || !text) {
-      return NextResponse.json({ error: "to and text required" }, { status: 400 });
+    const usingTemplate = !!(templateName && String(templateName).trim());
+    if (!to || (!text && !usingTemplate)) {
+      return NextResponse.json({ error: "to and text (or templateName) required" }, { status: 400 });
     }
 
     const canSend = await checkUsageLimit(agentId, "messagesSent", 1);
@@ -101,6 +112,37 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: `Twilio API error: ${err.message}` }, { status: 500 });
       }
     } else if (provider === "Meta Cloud API") {
+      if (usingTemplate) {
+        const params = Array.isArray(templateParams) ? templateParams.map((p) => String(p ?? "")) : [];
+        const payload = {
+          messaging_product: "whatsapp",
+          to: cleanTo,
+          type: "template",
+          template: {
+            name: String(templateName).trim(),
+            language: { code: (templateLanguage || "en_US").trim() || "en_US" },
+            ...(params.length > 0
+              ? {
+                  components: [
+                    {
+                      type: "body",
+                      parameters: params.map((t) => ({ type: "text", text: t || "-" })),
+                    },
+                  ],
+                }
+              : {}),
+          },
+        };
+        console.log("[WhatsApp] Sending template to Meta:", payload);
+        response = await fetch(`https://graph.facebook.com/v20.0/${sessionId}/messages`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+      } else {
       const isMediaUrl = text.startsWith("http") && /\.(jpeg|jpg|gif|png|webp|pdf|doc|docx)/i.test(text);
       const payload = isMediaUrl ? {
         messaging_product: "whatsapp",
@@ -129,7 +171,14 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify(payload),
       });
+      }
     } else {
+      if (usingTemplate) {
+        return NextResponse.json(
+          { error: "WhatsApp templates are only supported with Meta Cloud API. Switch provider in Settings → WhatsApp." },
+          { status: 400 }
+        );
+      }
       const isMediaUrl = text.startsWith("http") && /\.(jpeg|jpg|gif|png|webp|pdf|doc|docx)/i.test(text);
       const isDoc = /\.(pdf|doc|docx)/i.test(text);
       const payload = isMediaUrl ? {

@@ -146,7 +146,7 @@ export default function LeadAttributesSection({ lead }: Props) {
               onClick={async () => { if (await save({ customFields: values }, "Details saved")) setEditing(false); }}
               disabled={saving}
               className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white"
-              style={{ background: "linear-gradient(135deg, #df2a2a, #f24444)" }}
+              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
             >
               Save
             </button>

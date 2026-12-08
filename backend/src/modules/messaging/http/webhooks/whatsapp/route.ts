@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       if (!agentId) {
         return new Response("Missing agentId parameter", { status: 400 });
       }
-      const { Setting } = await import("@/lib/models/Setting");
+      const { Setting } = await import("@/infrastructure/db/models/Setting");
       const setting = await Setting.findOne({ agentId, key: "waVerifyToken" });
       const expectedToken = setting?.value;
       if (expectedToken && token === expectedToken) {
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
         const { searchParams } = new URL(req.url);
         let agentId = searchParams.get("agentId");
         if (!agentId && payload.sessionId) {
-          const { Setting } = await import("@/lib/models/Setting");
+          const { Setting } = await import("@/infrastructure/db/models/Setting");
           const setting = await Setting.findOne({ key: "waSessionId", value: payload.sessionId }).lean();
           if (setting) agentId = setting.agentId.toString();
         }
@@ -114,7 +114,7 @@ export async function POST(req: Request) {
         const { searchParams } = new URL(req.url);
         let agentId = searchParams.get("agentId");
         if (!agentId && payload.AccountSid) {
-          const { Setting } = await import("@/lib/models/Setting");
+          const { Setting } = await import("@/infrastructure/db/models/Setting");
           const setting = await Setting.findOne({ key: "waSessionId", value: payload.AccountSid }).lean();
           if (setting) agentId = setting.agentId.toString();
         }
@@ -356,7 +356,7 @@ export async function POST(req: Request) {
     // ==========================================
     if (lead.agentEnabled !== false) {
       console.log(`[WhatsApp Webhook] Triggering handleAgentReply for incoming message...`);
-      const { handleAgentReply } = await import("@/lib/agent-reply");
+      const { handleAgentReply } = await import("@/shared/lib/agent-reply");
       // Fire and forget so we don't block the webhook response
       handleAgentReply(lead, agentId as string, text, "whatsapp").catch((err) => {
         console.error("[WhatsApp Webhook] handleAgentReply error:", err);

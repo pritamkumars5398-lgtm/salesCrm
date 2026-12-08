@@ -8,9 +8,9 @@ export const COLORS = {
   text: "#111111",
   text2: "#495057",
   text3: "#868e96",
-  accent: "#df2a2a",
-  accent2: "#f24444",
-  accentBg: "rgba(223,42,42,0.12)",
+  accent: "var(--color-primary)",
+  accent2: "var(--color-primary-light)",
+  accentBg: "rgba(31,122,58,0.12)",
   green: "#22c97a",
   greenBg: "rgba(34,201,122,0.1)",
   amber: "#f5a623",
@@ -29,9 +29,9 @@ export const FONTS = {
 } as const;
 
 export const RADIUS = {
-  sm: "8px",
-  md: "10px",
-  lg: "14px",
+  sm: "10px",
+  md: "14px",
+  lg: "18px",
 } as const;
 
 export const STATUS_COLORS: Record<string, { pill: string; label: string }> = {

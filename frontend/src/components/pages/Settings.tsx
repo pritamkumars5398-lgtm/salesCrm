@@ -513,17 +513,17 @@ export default function Settings() {
           style={{
             padding: "8px 10px",
             borderRadius: 10,
-            background: isChannelsActive ? "rgba(223,42,42,0.08)" : "transparent",
+            background: isChannelsActive ? "rgba(31,122,58,0.08)" : "transparent",
             border: "none",
             cursor: "pointer",
             marginBottom: "4px"
           }}
         >
-          <span className="shrink-0 flex items-center justify-center" style={{ width: 30, height: 30, borderRadius: 8, background: isChannelsActive ? "rgba(223,42,42,0.12)" : "var(--color-bg3)" }}>
-            <IconPhone size={15} style={{ color: isChannelsActive ? "#df2a2a" : "var(--color-text3)" }} />
+          <span className="shrink-0 flex items-center justify-center" style={{ width: 30, height: 30, borderRadius: 8, background: isChannelsActive ? "rgba(31,122,58,0.12)" : "var(--color-bg3)" }}>
+            <IconPhone size={15} style={{ color: isChannelsActive ? "var(--color-primary)" : "var(--color-text3)" }} />
           </span>
           <div className="min-w-0">
-            <p className="text-[12.5px] font-semibold leading-none truncate" style={{ color: isChannelsActive ? "#df2a2a" : "var(--color-text)" }}>Channels & status</p>
+            <p className="text-[12.5px] font-semibold leading-none truncate" style={{ color: isChannelsActive ? "var(--color-primary)" : "var(--color-text)" }}>Channels & status</p>
             <p className="text-[10.5px] leading-tight mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>Active channels & live preview</p>
           </div>
         </button>

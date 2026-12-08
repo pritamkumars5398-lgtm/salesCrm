@@ -69,7 +69,7 @@ export async function openRazorpayCheckout(
       name: order.name,
       description: order.description,
       prefill: order.prefill,
-      theme: { color: "#df2a2a" },
+      theme: { color: "var(--color-primary)" },
       handler: (resp: RazorpaySuccess) => {
         settled = true;
         resolve(resp);

@@ -637,7 +637,7 @@ export default function Leads({ onAddLead }: Props) {
                   gap: 4,
                   padding: "4px 10px",
                   borderRadius: 8,
-                  border: isActive ? "1px solid rgba(223,42,42,0.15)" : "1px solid transparent",
+                  border: isActive ? "1px solid rgba(31,122,58,0.15)" : "1px solid transparent",
                   background: isActive ? "var(--color-primary-subtle)" : "transparent",
                   color: isActive ? "var(--color-primary-light)" : "var(--color-text3)",
                   fontSize: 12,
@@ -654,7 +654,7 @@ export default function Leads({ onAddLead }: Props) {
                     fontWeight: 700,
                     padding: "1px 5px",
                     borderRadius: 99,
-                    background: isActive ? "rgba(223,42,42,0.12)" : "var(--color-bg3)",
+                    background: isActive ? "rgba(31,122,58,0.12)" : "var(--color-bg3)",
                     color: isActive ? "var(--color-primary-light)" : "var(--color-text4)",
                     fontFamily: "var(--font-mono)",
                   }}
@@ -1020,7 +1020,7 @@ export default function Leads({ onAddLead }: Props) {
                     color: trashView ? "var(--color-primary-light)" : undefined,
                     background: trashView ? "var(--color-primary-subtle)" : undefined,
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = trashView ? "rgba(223,42,42,0.15)" : "var(--color-bg3)"}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = trashView ? "rgba(31,122,58,0.15)" : "var(--color-bg3)"}
                   onMouseLeave={(e) => e.currentTarget.style.backgroundColor = trashView ? "var(--color-primary-subtle)" : "transparent"}
                 >
                   <IconTrash size={13} /> {trashView ? "Viewing Active" : "Viewing Trash"}
@@ -1050,7 +1050,7 @@ export default function Leads({ onAddLead }: Props) {
             padding: "10px 16px",
             marginBottom: 8,
             background: "var(--color-primary-subtle)",
-            border: "1px solid rgba(223,42,42,0.2)",
+            border: "1px solid rgba(31,122,58,0.2)",
             borderRadius: "var(--radius-xl) var(--radius-xl) 0 0",
             animation: "slideDown 150ms ease both",
           }}
@@ -1061,7 +1061,7 @@ export default function Leads({ onAddLead }: Props) {
               height: 22,
               borderRadius: "var(--radius-md)",
               background: "var(--color-primary-subtle)",
-              border: "1px solid rgba(223,42,42,0.3)",
+              border: "1px solid rgba(31,122,58,0.3)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -1124,7 +1124,7 @@ export default function Leads({ onAddLead }: Props) {
       {/* Only the rows scroll; header, toolbar and pagination stay in place. */}
       <div className="card" style={{ padding: 0, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div className="table-scroll" style={{ overflow: "auto", flex: 1, minHeight: 0 }}>
-        <table className="data-table min-w-[1100px]">
+        <table className="data-table" style={{ minWidth: 1180, tableLayout: "fixed" }}>
           <thead>
             <tr>
               <th className="px-3 py-2.5 text-left" style={{ width: 40 }}>
@@ -1147,15 +1147,27 @@ export default function Leads({ onAddLead }: Props) {
               <th className="px-3 py-2.5 text-left text-[11px] font-semibold tracking-widest uppercase whitespace-nowrap" style={{ color: "var(--color-text3)", width: 40 }}>
                 Sr
               </th>
-              {["Name", ...OPTIONAL_COLUMNS.filter(show)].map((h) => (
+              {["Name", ...OPTIONAL_COLUMNS.filter(show)].map((h) => {
+                const widthByCol: Record<string, number | undefined> = {
+                  Name: 220,
+                  Company: 160,
+                  Location: 180,
+                  Source: 120,
+                  Channels: 140,
+                  Status: 170,
+                  Added: 110,
+                  Action: 140,
+                };
+                return (
                 <th
                   key={h}
                   className="px-3 py-2.5 text-left text-[11px] font-semibold tracking-widest uppercase whitespace-nowrap"
-                  style={{ color: "var(--color-text3)" }}
+                  style={{ color: "var(--color-text3)", minWidth: widthByCol[h], width: widthByCol[h] }}
                 >
                   {h}
                 </th>
-              ))}
+              );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -1183,7 +1195,7 @@ export default function Leads({ onAddLead }: Props) {
                 style={{
                   background: lead.outreachStatus === "sending"
                     ? "var(--color-primary-subtle)"
-                    : selected.has(lead._id) ? "rgba(223,42,42,0.06)" : undefined,
+                    : selected.has(lead._id) ? "rgba(31,122,58,0.06)" : undefined,
                 }}
               >
                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -1232,26 +1244,27 @@ export default function Leads({ onAddLead }: Props) {
                 </td>
                 )}
                 {show("Location") && (
-                <td className="px-3 py-2">
-                  <div className="text-[12px] font-medium text-text3">
-                    {lead.location ? (
-                      <span className="flex items-center gap-1 text-[12px] font-normal text-text2 max-w-[170px]" title={lead.location}>
-                        <IconMapPin size={12} className="shrink-0 text-text3" />
-                        <span className="truncate">{lead.location}</span>
-                      </span>
-                    ) : (
-                      <span className="text-text3 font-normal">—</span>
-                    )}
-                  </div>
+                <td className="px-3 py-2" style={{ maxWidth: 180 }}>
+                  {lead.location ? (
+                    <span className="flex items-center gap-1 min-w-0 text-[12px]" style={{ color: "var(--color-text2)" }} title={lead.location}>
+                      <IconMapPin size={12} className="shrink-0" style={{ color: "var(--color-text3)" }} />
+                      <span className="truncate">{lead.location}</span>
+                    </span>
+                  ) : (
+                    <span style={{ color: "var(--color-text3)", fontSize: 12 }}>—</span>
+                  )}
                 </td>
                 )}
                 {show("Source") && (
-                <td className="px-3 py-2"><SourceBadge source={lead.source} llmProvider={lead.llmProvider} /></td>
+                <td className="px-3 py-2 whitespace-nowrap"><SourceBadge source={lead.source} llmProvider={lead.llmProvider} /></td>
                 )}
                 {show("Channels") && (
                 <td className="px-3 py-2">
-                  <div className="flex items-center gap-2 whitespace-nowrap">
-                    <div className="flex gap-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1 shrink-0">
+                      {(lead.channels ?? []).length === 0 && (
+                        <span style={{ color: "var(--color-text3)", fontSize: 12 }}>—</span>
+                      )}
                       {(lead.channels ?? []).map((ch) => {
                         const cfg = CHANNEL_ICONS[ch];
                         if (!cfg) return null;
@@ -1263,28 +1276,25 @@ export default function Leads({ onAddLead }: Props) {
                       })}
                     </div>
                     {sequence && sequence.steps && sequence.steps.length > 0 && (
-                      <div className="flex items-center gap-1" title="Outreach Sequence channels">
-                        <span className="text-[9px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-bg3 dark:bg-slate-800 text-text3 border border-bg4 dark:border-slate-700">
-                          Seq:
-                        </span>
-                        <div className="flex gap-0.5 items-center">
-                          {sequence.steps.map((step: any, idx: number) => {
-                            const cfg = CHANNEL_ICONS[step.channel];
-                            if (!cfg) return null;
-                            const isWhatsApp = step.channel === "whatsapp";
-                            return (
-                              <span 
-                                key={idx} 
-                                className="inline-flex items-center" 
-                                title={`Step ${step.order}: ${step.channel} (Day ${step.dayOffset})`}
-                                style={{ color: isWhatsApp ? "#22c97a" : "var(--color-text3)" }}
-                              >
-                                <cfg.Icon size={10} />
-                                {idx < sequence.steps.length - 1 && <span className="mx-0.5 text-[9px] text-text3">→</span>}
-                              </span>
-                            );
-                          })}
-                        </div>
+                      <div
+                        className="flex items-center gap-0.5 pl-1.5 ml-0.5 border-l shrink-0"
+                        style={{ borderColor: "var(--color-bg4)" }}
+                        title={`Sequence: ${sequence.steps.map((s: { channel: string; order?: number; dayOffset?: number }) => s.channel).join(" → ")}`}
+                      >
+                        {sequence.steps.map((step: { channel: string; order?: number; dayOffset?: number }, idx: number) => {
+                          const cfg = CHANNEL_ICONS[step.channel];
+                          if (!cfg) return null;
+                          return (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center"
+                              style={{ color: step.channel === "whatsapp" ? "#22c97a" : "var(--color-text3)", opacity: 0.85 }}
+                            >
+                              <cfg.Icon size={11} />
+                              {idx < sequence.steps.length - 1 && <span className="mx-0.5 text-[9px]" style={{ color: "var(--color-text4)" }}>→</span>}
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1292,23 +1302,23 @@ export default function Leads({ onAddLead }: Props) {
                 )}
                 {show("Status") && (
                 <td className="px-3 py-2">
-                  <div className="flex flex-col items-start gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5 max-w-[180px]">
                     <StatusPill status={lead.status} />
                     {lead.outreachStatus === "sending" && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse"
-                        style={{ background: "rgba(223,42,42,0.12)", color: "#df2a2a", border: "1px solid rgba(223,42,42,0.3)" }}>
-                        ● Sending…
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full animate-pulse whitespace-nowrap"
+                        style={{ background: "rgba(31,122,58,0.12)", color: "var(--color-primary)", border: "1px solid rgba(31,122,58,0.3)" }}>
+                        Sending…
                       </span>
                     )}
                     {lead.outreachStatus === "pending" && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
                         style={{ background: "rgba(245,166,35,0.1)", color: "#f5a623", border: "1px solid rgba(245,166,35,0.3)" }}>
                         Queued
                       </span>
                     )}
                     {lead.outreachStatus === "sent" && (
                       <span
-                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
                         style={{ background: "rgba(34,201,122,0.1)", color: "#22c97a", border: "1px solid rgba(34,201,122,0.3)" }}
                         title={lead.lastContactedAt ? `Outreached ${new Date(lead.lastContactedAt).toLocaleString("en-IN")}` : "Outreached"}
                       >
@@ -1317,7 +1327,7 @@ export default function Leads({ onAddLead }: Props) {
                     )}
                     {lead.outreachStatus === "failed" && (
                       <span
-                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-full cursor-help"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full cursor-help whitespace-nowrap"
                         style={{ background: "rgba(255,107,107,0.1)", color: "#ff6b6b", border: "1px solid rgba(255,107,107,0.3)" }}
                         title={lead.lastOutreachError || "Send failed — will retry on the next run"}
                       >
@@ -1330,14 +1340,12 @@ export default function Leads({ onAddLead }: Props) {
                 {show("Added") && (
                 <td className="px-3 py-2 whitespace-nowrap">
                   {lead.createdAt ? (
-                    <div>
-                      <div className="text-[12px] font-medium" style={{ color: "var(--color-text2)" }}>
-                        {new Date(lead.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-                      </div>
-                      <div className="text-[11px] mt-0.5" style={{ color: "var(--color-text3)" }}>
+                    <span className="text-[12px]" style={{ color: "var(--color-text2)" }} title={new Date(lead.createdAt).toLocaleString("en-IN")}>
+                      {new Date(lead.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      <span className="ml-1" style={{ color: "var(--color-text3)" }}>
                         {new Date(lead.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
                   ) : (
                     <span style={{ color: "var(--color-text3)", fontSize: 11 }}>—</span>
                   )}
@@ -1345,7 +1353,7 @@ export default function Leads({ onAddLead }: Props) {
                 )}
                 {show("Action") && (
                 <td className="px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex gap-1.5 items-center flex-nowrap">
+                  <div className="flex gap-1 items-center flex-nowrap justify-end">
                     {trashView ? (
                       <>
                         <button
@@ -1376,7 +1384,7 @@ export default function Leads({ onAddLead }: Props) {
                           className="inline-flex items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap transition-all duration-150"
                           style={{
                             width: 30, height: 30, padding: 0,
-                            background: noContact ? "var(--color-bg3)" : "linear-gradient(135deg,#df2a2a,#f24444)",
+                            background: noContact ? "var(--color-bg3)" : "linear-gradient(135deg,var(--color-primary),var(--color-primary-light))",
                             color: noContact ? "var(--color-text3)" : "#fff",
                             border: noContact ? "1px solid var(--color-bg4)" : "none",
                             cursor: noContact ? "not-allowed" : "pointer",

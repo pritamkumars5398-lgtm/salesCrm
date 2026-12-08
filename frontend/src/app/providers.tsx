@@ -12,5 +12,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const initTheme = useAppStore((s) => s.initTheme);
   useEffect(() => { initTheme(); }, [initTheme]);
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  );
 }

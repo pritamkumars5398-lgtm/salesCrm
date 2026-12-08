@@ -3,7 +3,8 @@ import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, useRef } from "react";
 import {
   IconRobot, IconBrandWhatsapp, IconMail, IconMessage, IconSend,
-  IconAlertCircle, IconCalendarCheck, IconRefresh, IconLoader2, IconPaperclip, IconPhoto
+  IconAlertCircle, IconCalendarCheck, IconRefresh, IconLoader2, IconPaperclip, IconPhoto,
+  IconTemplate, IconX,
 } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import type { Channel, Lead } from "@/store/types";
@@ -12,6 +13,25 @@ import WAConvo from "@/components/drawer/WAConvo";
 import { deliverWhatsAppMessage } from "@/lib/api/whatsapp-client";
 import EmailConvo from "@/components/drawer/EmailConvo";
 import SMSConvo from "@/components/drawer/SMSConvo";
+
+interface WaTemplate {
+  id: string;
+  name: string;
+  status: string;
+  language: string;
+  category: string;
+  headerText?: string;
+  bodyText?: string;
+  footerText?: string;
+  paramCount: number;
+}
+
+function fillTemplatePreview(body: string, params: string[]) {
+  return body.replace(/\{\{(\d+)\}\}/g, (_, n) => {
+    const idx = Number(n) - 1;
+    return params[idx]?.trim() || `{{${n}}}`;
+  });
+}
 
 const REPLY_HINTS: Record<string, { icon: React.ElementType; color: string; label: string }> = {
   whatsapp: { icon: IconBrandWhatsapp, color: "#22c97a", label: "Sending via WhatsApp" },
@@ -51,6 +71,14 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isLocked, setIsLocked] = useState(false);
+
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [waTemplates, setWaTemplates] = useState<WaTemplate[]>([]);
+  const [waTemplatesLoading, setWaTemplatesLoading] = useState(false);
+  const [waTemplatesError, setWaTemplatesError] = useState("");
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const [templateParams, setTemplateParams] = useState<string[]>([]);
+  const [sendingTemplate, setSendingTemplate] = useState(false);
 
   useEffect(() => {
     if (!activeAgent || !channel) return;
@@ -254,6 +282,119 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     }
   }
 
+  async function openTemplatePicker() {
+    if (!activeAgent || channel !== "whatsapp") return;
+    setShowTemplates(true);
+    setWaTemplatesLoading(true);
+    setWaTemplatesError("");
+    try {
+      const res = await crmFetch(`/api/whatsapp/templates?agentId=${activeAgent._id}`);
+      const data = await res.json().catch(() => ({}));
+      const list = Array.isArray(data.templates) ? (data.templates as WaTemplate[]) : [];
+      setWaTemplates(list);
+      if (data.error) setWaTemplatesError(String(data.error));
+      else if (!list.length) setWaTemplatesError("No Meta templates found. Add an approved template in Meta Business Manager.");
+    } catch {
+      setWaTemplatesError("Couldn't load templates.");
+      setWaTemplates([]);
+    } finally {
+      setWaTemplatesLoading(false);
+    }
+  }
+
+  function pickTemplate(t: WaTemplate) {
+    if (t.status !== "APPROVED") return;
+    const already = selectedTemplate === t.name;
+    setSelectedTemplate(already ? "" : t.name);
+    if (already) {
+      setTemplateParams([]);
+      return;
+    }
+    // Sensible defaults for first-time outreach variables
+    const defaults = Array.from({ length: t.paramCount }, (_, i) => {
+      if (i === 0) return lead.fullName?.split(" ")[0] || lead.company || "";
+      if (i === 1) return lead.company || activeAgent?.name || "";
+      return "";
+    });
+    setTemplateParams(defaults);
+  }
+
+  async function sendSelectedTemplate() {
+    if (!activeAgent || !lead || sendingTemplate || isLocked) return;
+    const tpl = waTemplates.find((t) => t.name === selectedTemplate);
+    if (!tpl) {
+      showToast("Pick a template first", "error");
+      return;
+    }
+    if (!lead.phone) {
+      showToast("Lead has no phone number", "error");
+      return;
+    }
+    const params = Array.from({ length: tpl.paramCount }, (_, i) => templateParams[i] ?? "");
+    if (params.some((p) => !String(p).trim())) {
+      showToast("Fill every template variable before sending", "error");
+      return;
+    }
+
+    const preview = fillTemplatePreview(tpl.bodyText || tpl.name, params);
+    const content = preview || `[Template: ${tpl.name}]`;
+
+    setSendingTemplate(true);
+    appendMessage(lead._id, "whatsapp", {
+      role: "agent",
+      content,
+      timestamp: new Date().toISOString(),
+      meta: { templateName: tpl.name, deliveryStatus: "sending" },
+    });
+
+    try {
+      const res = await crmFetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId: lead._id,
+          agentId: activeAgent._id,
+          channel: "whatsapp",
+          role: "agent",
+          content,
+        }),
+      });
+
+      let savedIndex = -1;
+      if (res.ok) {
+        const savedConvo = await res.json().catch(() => null);
+        savedIndex = Array.isArray(savedConvo?.messages) ? savedConvo.messages.length - 1 : -1;
+        const convoRes = await crmFetch(`/api/conversations?leadId=${lead._id}`);
+        if (convoRes.ok) setConversations(lead._id, await convoRes.json());
+        const leadRes = await crmFetch(`/api/leads/${lead._id}`);
+        if (leadRes.ok) updateLead(lead._id, await leadRes.json());
+        onSent?.();
+      }
+
+      await deliverWhatsAppMessage({
+        agentId: activeAgent._id,
+        leadId: lead._id,
+        phone: lead.phone,
+        text: content,
+        messageIndex: savedIndex,
+        templateName: tpl.name,
+        templateLanguage: tpl.language,
+        templateParams: params,
+        updateMessageMeta,
+        setConversations,
+        showToast,
+      });
+
+      setShowTemplates(false);
+      setSelectedTemplate("");
+      setTemplateParams([]);
+    } catch {
+      showToast("Failed to send template", "error");
+    } finally {
+      setSendingTemplate(false);
+    }
+  }
+
   async function sendReply(customText?: string) {
     const textToSubmit = customText || replyText;
     if (!textToSubmit.trim() || !lead || !activeAgent || sending) return;
@@ -342,9 +483,26 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
 
   const convos = conversations[lead._id] ?? [];
   const currentConvo = convos.find((c) => c.channel === channel);
+  const waMessages = currentConvo?.messages ?? [];
+  const isFirstWhatsApp = channel === "whatsapp" && waMessages.length === 0;
+  const activeWaTemplate = waTemplates.find((t) => t.name === selectedTemplate) ?? null;
   const hint = REPLY_HINTS[channel] ?? REPLY_HINTS.whatsapp;
 
+  function closeTemplatePopup() {
+    setShowTemplates(false);
+    setSelectedTemplate("");
+    setTemplateParams([]);
+  }
+
+  useEffect(() => {
+    if (!showTemplates) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeTemplatePopup(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showTemplates]);
+
   return (
+    <>
     <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
       {/* Topbar */}
       <div className="flex items-center gap-2 px-4 py-2.5 flex-shrink-0 border-b" style={{ borderColor: "var(--color-bg4)" }}>
@@ -452,6 +610,25 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
           <div className="flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 mb-2 text-[11.5px] border border-dashed w-full" style={{ background: "rgba(255,107,107,0.05)", borderColor: "rgba(255,107,107,0.2)", color: "#ff6b6b" }}>
             <IconAlertCircle size={14} />
             Agent paused — you are replying manually
+          </div>
+        )}
+
+        {channel === "whatsapp" && isFirstWhatsApp && sendAs === "agent" && !showTemplates && (
+          <div className="flex items-start gap-2 rounded-[8px] px-3 py-2 mb-2 text-[11.5px] border w-full" style={{ background: "rgba(34,201,122,0.06)", borderColor: "rgba(34,201,122,0.25)", color: "var(--color-text2)" }}>
+            <IconBrandWhatsapp size={15} className="mt-0.5 flex-shrink-0" style={{ color: "#22c97a" }} />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold" style={{ color: "var(--color-text)" }}>First WhatsApp message</div>
+              <div className="mt-0.5">Meta only allows free-form chat after the lead replies. Start with an approved template.</div>
+            </div>
+            <button
+              type="button"
+              onClick={openTemplatePicker}
+              disabled={isLocked || sending || sendingTemplate}
+              className="flex-shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold border-none cursor-pointer"
+              style={{ background: "#22c97a", color: "#fff" }}
+            >
+              Choose template
+            </button>
           </div>
         )}
 
@@ -585,6 +762,21 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
               <>
                 <button
                   type="button"
+                  onClick={() => (showTemplates ? setShowTemplates(false) : openTemplatePicker())}
+                  disabled={sending || sendingTemplate || isLocked || sendAs !== "agent"}
+                  className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors border"
+                  style={{
+                    borderColor: showTemplates ? "rgba(34,201,122,0.45)" : "var(--color-bg4)",
+                    background: showTemplates ? "rgba(34,201,122,0.12)" : "var(--color-bg3)",
+                    color: showTemplates ? "#22c97a" : "var(--color-text3)",
+                    cursor: (sending || sendingTemplate || isLocked || sendAs !== "agent") ? "not-allowed" : "pointer",
+                  }}
+                  title="Send approved first-message template"
+                >
+                  <IconTemplate size={15} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading || sending}
                   className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors border"
@@ -593,7 +785,6 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                 >
                   {uploading ? <IconLoader2 size={15} className="animate-spin" /> : <IconPaperclip size={15} />}
                 </button>
-
               </>
             )}
             <button
@@ -619,5 +810,163 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         </div>
       </div>
     </div>
+
+    {channel === "whatsapp" && showTemplates && (
+      <div
+        className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
+        style={{ background: "rgba(0,0,0,0.55)" }}
+        onClick={closeTemplatePopup}
+        role="presentation"
+      >
+        <div
+          className="w-full max-w-[440px] rounded-2xl border shadow-2xl flex flex-col"
+          style={{
+            background: "var(--color-bg2)",
+            borderColor: "var(--color-bg4)",
+            height: "min(84vh, 640px)",
+            maxHeight: "84vh",
+          }}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send first-time WhatsApp template"
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg3)" }}>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[13.5px] font-semibold" style={{ color: "var(--color-text)" }}>
+                <IconTemplate size={16} style={{ color: "#22c97a" }} />
+                First-time template
+              </div>
+              <div className="text-[11.5px] mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>
+                To {lead.fullName}{lead.phone ? ` · ${lead.phone}` : ""}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeTemplatePopup}
+              className="p-1.5 rounded-md border-none bg-transparent cursor-pointer"
+              style={{ color: "var(--color-text3)" }}
+              aria-label="Close"
+            >
+              <IconX size={16} />
+            </button>
+          </div>
+
+          <div className="px-4 py-2 text-[11.5px] border-b shrink-0" style={{ borderColor: "var(--color-bg4)", color: "var(--color-text3)", background: "rgba(34,201,122,0.05)" }}>
+            Meta requires an approved template for the first message. After the lead replies, you can chat freely.
+          </div>
+
+          <div className="flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col gap-2 min-h-0">
+            {waTemplatesLoading && (
+              <div className="flex items-center gap-2 text-[12px] px-1 py-6 justify-center" style={{ color: "var(--color-text3)" }}>
+                <IconLoader2 size={16} className="animate-spin" /> Loading Meta templates…
+              </div>
+            )}
+            {!waTemplatesLoading && waTemplatesError && (
+              <p className="text-[12px] m-0 px-1 py-4 text-center" style={{ color: "#ff6b6b" }}>{waTemplatesError}</p>
+            )}
+            {!waTemplatesLoading && waTemplates.map((t) => {
+              const approved = t.status === "APPROVED";
+              const picked = selectedTemplate === t.name;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  disabled={!approved || sendingTemplate}
+                  onClick={() => pickTemplate(t)}
+                  className="text-left p-3 rounded-xl border transition-colors disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                  style={{
+                    background: picked ? "rgba(34,201,122,0.1)" : "var(--color-bg3)",
+                    borderColor: picked ? "rgba(34,201,122,0.5)" : "var(--color-bg4)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold truncate" style={{ color: "var(--color-text)" }}>{t.name}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: "var(--color-bg2)", color: "var(--color-text3)" }}>{t.language}</span>
+                      <span
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                        style={{
+                          background: approved ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.12)",
+                          color: approved ? "#10b981" : "#f59e0b",
+                        }}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                  </div>
+                  {t.bodyText && (
+                    <p className="text-[11.5px] m-0 mt-1.5 line-clamp-2 whitespace-pre-wrap" style={{ color: "var(--color-text3)" }}>{t.bodyText}</p>
+                  )}
+                </button>
+              );
+            })}
+
+            {activeWaTemplate && (
+              <div className="mt-1 flex flex-col gap-2 shrink-0">
+                {activeWaTemplate.paramCount > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11.5px] font-semibold" style={{ color: "var(--color-text2)" }}>Template variables</span>
+                    {Array.from({ length: activeWaTemplate.paramCount }, (_, idx) => (
+                      <input
+                        key={idx}
+                        value={templateParams[idx] ?? ""}
+                        onChange={(e) => {
+                          const next = [...templateParams];
+                          next[idx] = e.target.value;
+                          setTemplateParams(next);
+                        }}
+                        placeholder={`{{${idx + 1}}}`}
+                        className="w-full rounded-lg px-3 py-2 text-[12.5px] outline-none border"
+                        style={{ background: "var(--color-bg)", borderColor: "var(--color-bg4)", color: "var(--color-text)" }}
+                      />
+                    ))}
+                  </div>
+                )}
+                {activeWaTemplate.bodyText && (
+                  <div
+                    className="rounded-lg px-3 py-2.5 text-[12px] whitespace-pre-wrap overflow-y-auto"
+                    style={{
+                      background: "var(--color-bg)",
+                      color: "var(--color-text2)",
+                      border: "1px solid var(--color-bg4)",
+                      maxHeight: 140,
+                    }}
+                  >
+                    {fillTemplatePreview(activeWaTemplate.bodyText, templateParams)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Always-visible action bar — never pushed off-screen by long templates */}
+          <div
+            className="px-4 py-3 flex gap-2 border-t shrink-0"
+            style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg3)" }}
+          >
+            <button
+              type="button"
+              onClick={closeTemplatePopup}
+              className="flex-1 py-2.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer"
+              style={{ background: "var(--color-bg)", borderColor: "var(--color-bg4)", color: "var(--color-text2)" }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={sendSelectedTemplate}
+              disabled={sendingTemplate || isLocked || !activeWaTemplate}
+              className="flex-[1.4] py-2.5 rounded-xl text-[12.5px] font-bold border-none cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: sendingTemplate || isLocked || !activeWaTemplate ? "var(--color-bg4)" : "#22c97a", color: "#fff" }}
+            >
+              {sendingTemplate ? <IconLoader2 size={15} className="animate-spin" /> : <IconSend size={15} />}
+              {sendingTemplate ? "Sending…" : activeWaTemplate ? "Send template" : "Pick a template"}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

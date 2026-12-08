@@ -40,19 +40,19 @@ const OUTREACH_CHANNELS = [
 
 function SectionLabel({ children, collapsed }: { children: React.ReactNode; collapsed?: boolean }) {
   if (collapsed) {
-    return <div style={{ height: 1, background: "var(--color-bg4)", margin: "10px 8px 6px" }} />;
+    return <div style={{ height: 1, background: "var(--color-bg4)", margin: "7px 8px 4px" }} />;
   }
   return (
     <p
       style={{
-        fontSize: 10,
-        fontWeight: 700,
+        fontSize: 9.5,
+        fontWeight: 500,
         textTransform: "uppercase",
-        letterSpacing: "0.1em",
+        letterSpacing: "0.08em",
         color: "var(--color-text4)",
-        padding: "0 12px",
-        marginTop: 12,
-        marginBottom: 2,
+        padding: "0 10px",
+        marginTop: 8,
+        marginBottom: 1,
       }}
     >
       {children}
@@ -84,8 +84,8 @@ function NavItem({
       onClick={onClick}
       className={`nav-item ${active ? "active" : ""}`}
       style={{
-        marginBottom: 1,
-        padding: collapsed ? "4px 0" : "4px 10px",
+        marginBottom: 0,
+        padding: collapsed ? "3px 0" : "3px 8px",
         justifyContent: collapsed ? "center" : undefined,
         display: "flex",
         alignItems: "center",
@@ -96,8 +96,8 @@ function NavItem({
     >
       <span
         style={{
-          width: 24,
-          height: 24,
+          width: 22,
+          height: 22,
           borderRadius: "var(--radius-md)",
           background: active ? "var(--color-primary-subtle)" : "transparent",
           display: "flex",
@@ -107,7 +107,7 @@ function NavItem({
           transition: "background var(--transition-fast)",
         }}
       >
-        <Icon size={15} />
+        <Icon size={14} />
       </span>
       {!collapsed && (
         <>
@@ -133,11 +133,11 @@ function CountBadge({ count, color }: { count: number; color?: string }) {
     <span
       style={{
         fontSize: 10,
-        fontWeight: 700,
+        fontWeight: 500,
         padding: "1px 6px",
         borderRadius: "var(--radius-full)",
         background: color ? `${color}22` : "var(--color-bg4)",
-        color: color ?? "var(--color-text3)",
+        color: color ?? "var(--color-text2)",
         fontFamily: "var(--font-mono)",
         lineHeight: 1.6,
       }}
@@ -253,9 +253,9 @@ export default function Sidebar() {
           width: sidebarWidth,
           minWidth: isMobile ? 0 : sidebarWidth,
           height: "100vh",
-          background: "var(--color-bg2)",
-          backdropFilter: "blur(16px)",
-          borderRight: "1px solid var(--color-bg4)",
+          background: isMobile ? "var(--color-bg2)" : "transparent",
+          backdropFilter: isMobile ? "blur(16px)" : undefined,
+          borderRight: isMobile ? "1px solid var(--color-bg4)" : "none",
           display: "flex",
           flexDirection: "column",
           flexShrink: 0,
@@ -267,12 +267,13 @@ export default function Sidebar() {
           bottom: isMobile ? 0 : undefined,
           transform: isMobile ? (sidebarOpenMobile ? "translateX(0)" : "translateX(-100%)") : "none",
           transition: "width 0.2s ease, min-width 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+          padding: isMobile ? 0 : "6px 0 6px 8px",
         }}
       >
       <div
         style={{
-          padding: collapsed ? "0" : "0 16px",
-          height: 54,
+          padding: collapsed ? "0" : "0 12px",
+          height: 44,
           borderBottom: "1px solid var(--color-bg4)",
           display: "flex",
           alignItems: "center",
@@ -330,7 +331,7 @@ export default function Sidebar() {
       </div>
 
       {/* ── Scrollable Content ── */}
-      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "8px 8px 0" }}>
+      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "4px 6px 0" }}>
 
         {currentPage === "superadmin" ? (
           <>
@@ -365,14 +366,14 @@ export default function Sidebar() {
               return (
                 <div
                   style={{
-                    margin: "4px 4px 0",
-                    padding: "8px 10px",
+                    margin: "2px 2px 0",
+                    padding: "6px 8px",
                     borderRadius: "var(--radius-lg)",
                     background: "var(--color-primary-subtle)",
-                    border: "1px solid rgba(223,42,42,0.15)",
+                    border: "1px solid rgba(31,122,58,0.15)",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     {/* Status dot */}
                     <span style={{ position: "relative", display: "inline-flex" }}>
                       {activeAgent.status === "active" && (
@@ -422,7 +423,7 @@ export default function Sidebar() {
                         fontWeight: 700,
                         padding: "1px 6px",
                         borderRadius: "var(--radius-full)",
-                        background: "rgba(223,42,42,0.12)",
+                        background: "rgba(31,122,58,0.12)",
                         color: "var(--color-primary-light)",
                         fontFamily: "var(--font-mono)",
                       }}
@@ -433,14 +434,14 @@ export default function Sidebar() {
 
                   {/* Outreach progress bar */}
                   {hasOutreach && (
-                    <div style={{ marginTop: 6 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                    <div style={{ marginTop: 4 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
                         <span style={{ fontSize: 9.5, fontWeight: 600, color: "var(--color-green)" }}>
                           {outreachPct >= 100 ? "✓ Outreach done" : `${inOutreachCount} in outreach`}
                         </span>
                         <span style={{ fontSize: 9.5, color: "var(--color-text3)" }}>{outreachPct}%</span>
                       </div>
-                      <div style={{ height: 3, borderRadius: 99, background: "rgba(223,42,42,0.15)", overflow: "hidden" }}>
+                      <div style={{ height: 3, borderRadius: 99, background: "rgba(31,122,58,0.15)", overflow: "hidden" }}>
                         <div
                           style={{
                             height: "100%",
@@ -516,7 +517,7 @@ export default function Sidebar() {
 
             {/* ── Outreach Channels ── */}
             <SectionLabel collapsed={collapsed}>Channels</SectionLabel>
-            <div style={{ padding: "0 4px", display: "flex", flexDirection: "column", gap: 2, marginBottom: 4 }}>
+            <div style={{ padding: "0 2px", display: "flex", flexDirection: "column", gap: 1, marginBottom: 2 }}>
               {OUTREACH_CHANNELS.map(({ key, label, Icon, color, bg, enabledKey, valueKey }) => {
                 const soon    = isComingSoonChannel(key);
                 const enabled = !soon && outreach[enabledKey] !== "false";
@@ -538,11 +539,12 @@ export default function Sidebar() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: collapsed ? "center" : undefined,
-                      gap: collapsed ? 0 : 8,
-                      padding: collapsed ? "4px 0" : "4px 10px",
-                      borderRadius: "var(--radius-lg)",
-                      background: isActive ? "var(--color-primary-subtle)" : enabled ? bg : "transparent",
-                      opacity: soon ? 0.6 : enabled ? 1 : 0.45,
+                      gap: collapsed ? 0 : 6,
+                      padding: collapsed ? "3px 0" : "3px 8px",
+                      borderRadius: "var(--radius-md)",
+                      // Keep channels light: tint only when selected, not a full colored pill
+                      background: isActive ? "var(--color-primary-subtle)" : "transparent",
+                      opacity: soon ? 0.55 : enabled ? 1 : 0.45,
                       transition: "opacity var(--transition-fast), background var(--transition-fast)",
                       border: "none",
                       width: "100%",
@@ -559,26 +561,26 @@ export default function Sidebar() {
                   >
                     <span
                       style={{
-                        width: 24,
-                        height: 24,
+                        width: 20,
+                        height: 20,
                         borderRadius: "var(--radius-md)",
-                        background: enabled ? `${bg}` : "var(--color-bg3)",
+                        background: enabled ? "var(--color-bg3)" : "transparent",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                         flexShrink: 0,
                       }}
                     >
-                      <Icon size={13} style={{ color: enabled ? color : "var(--color-text4)" }} />
+                      <Icon size={12} style={{ color: enabled ? color : "var(--color-text4)", opacity: enabled ? 0.9 : 1 }} />
                     </span>
                     {!collapsed && (
                       <>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <p style={{ fontSize: 12, fontWeight: 600, color: "var(--color-text2)", margin: 0, lineHeight: 1.2 }}>
+                          <p style={{ fontSize: 11.5, fontWeight: 500, color: "var(--color-text)", margin: 0, lineHeight: 1.15 }}>
                             {label}
                           </p>
                           <p
-                            style={{ fontSize: 10, color: enabled && value ? color : "var(--color-text4)", margin: "1px 0 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                            style={{ fontSize: 9.5, color: "var(--color-text3)", margin: 0, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                             title={value}
                           >
                             {soon ? COMING_SOON_LABEL : enabled && value ? value : enabled ? "Not configured" : "Disabled"}
@@ -586,11 +588,12 @@ export default function Sidebar() {
                         </div>
                         {!soon && <span
                           style={{
-                            width: 6,
-                            height: 6,
+                            width: 5,
+                            height: 5,
                             borderRadius: "50%",
                             background: enabled ? "var(--color-green)" : "var(--color-bg5)",
                             flexShrink: 0,
+                            opacity: enabled ? 0.85 : 1,
                           }}
                         />}
                       </>
@@ -622,11 +625,11 @@ export default function Sidebar() {
                     <span
                       style={{
                         fontSize: 10,
-                        fontWeight: 700,
+                        fontWeight: 500,
                         padding: "1px 6px",
                         borderRadius: "var(--radius-full)",
                         background: nearLimit ? "var(--color-red-bg)" : "var(--color-bg4)",
-                        color: nearLimit ? "var(--color-red)" : "var(--color-text3)",
+                        color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
                       }}
                     >
                       {PLANS[miniUsage.planId].name}
@@ -645,27 +648,27 @@ export default function Sidebar() {
       {miniUsage && !collapsed && (
         <div
           style={{
-            padding: "12px",
+            padding: "8px",
             borderTop: "1px solid var(--color-bg4)",
             flexShrink: 0,
           }}
         >
           <div
             style={{
-              padding: "10px 12px",
+              padding: "8px 10px",
               borderRadius: "var(--radius-lg)",
               background: "var(--color-bg3)",
               border: "1px solid var(--color-bg4)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-              <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--color-text3)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+              <span style={{ fontSize: 10, fontWeight: 400, color: "var(--color-text3)" }}>
                 Monthly quota
               </span>
               <span
                 style={{
                   fontSize: 10.5,
-                  fontWeight: 700,
+                  fontWeight: 500,
                   color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
                   fontFamily: "var(--font-mono)",
                 }}

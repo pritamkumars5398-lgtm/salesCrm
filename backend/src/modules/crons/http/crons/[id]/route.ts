@@ -52,7 +52,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   let resetCount = 0;
 
   if (resetLeads && job) {
-    const { Lead } = await import("@/lib/models/Lead");
+    const { Lead } = await import("@/infrastructure/db/models/Lead");
     const result = await Lead.updateMany(
       { agentId: job.agentId, status: "in_outreach" },
       { $set: { status: "new", pipelineStage: "new" } }

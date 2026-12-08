@@ -10,7 +10,7 @@ export const FEATURE_ICON: Record<TopUpField, { Icon: React.ElementType; color: 
   messagesSent: { Icon: IconBrandWhatsapp, color: "#22c97a" },
   smsSent: { Icon: IconMessage, color: "#cc99ff" },
   emailsSent: { Icon: IconMail, color: "#4dabf7" },
-  leadsScraped: { Icon: IconUsers, color: "#df2a2a" },
+  leadsScraped: { Icon: IconUsers, color: "var(--color-primary)" },
   assistantTokens: { Icon: IconSparkles, color: "#8b5cf6" },
 };
 
@@ -56,12 +56,12 @@ export default function TopUpPacks({ credits, canBuy, only, onBought }: {
                   type="button"
                   disabled={!canBuy || !!busy}
                   onClick={() => buy(p.id)}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-bg4 bg-bg3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[#df2a2a]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-bg4 bg-bg3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
                 >
                   <span className="flex items-center gap-1.5 text-[13px] font-semibold text-text">
                     <IconPlus size={13} /> {p.units.toLocaleString("en-IN")} {FEATURE_LABEL[field].unit}
                   </span>
-                  <span className="text-[13px] font-bold" style={{ color: "#df2a2a" }}>
+                  <span className="text-[13px] font-bold" style={{ color: "var(--color-primary)" }}>
                     {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
                   </span>
                 </button>

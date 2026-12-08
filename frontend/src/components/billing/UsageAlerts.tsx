@@ -130,7 +130,7 @@ export default function UsageAlerts() {
         <span className="text-text3">· resets {resetDay(data.month)}</span>
       </span>
       {canTopUp(worst.field) && (
-        <button type="button" onClick={() => setPopup(worst)} className="shrink-0 px-2.5 py-1 rounded-md text-[12px] font-bold text-white border-none cursor-pointer" style={{ background: "#df2a2a" }}>
+        <button type="button" onClick={() => setPopup(worst)} className="shrink-0 px-2.5 py-1 rounded-md text-[12px] font-bold text-white border-none cursor-pointer" style={{ background: "var(--color-primary)" }}>
           Top up
         </button>
       )}

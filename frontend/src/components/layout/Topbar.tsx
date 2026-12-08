@@ -202,15 +202,15 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 6,
-                padding: "5px 10px",
+                gap: 4,
+                padding: "3px 8px",
                 borderRadius: "var(--radius-full)",
                 border: `1px solid ${isPublished ? "rgba(16,185,129,0.25)" : "rgba(148,163,184,0.3)"}`,
                 background: isPublished ? "var(--color-green-bg)" : "var(--color-bg3)",
                 color: isPublished ? "var(--color-green)" : "var(--color-text3)",
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.02em",
+                fontSize: 10.5,
+                fontWeight: 500,
+                letterSpacing: "0.01em",
                 cursor: "pointer",
                 transition: "all var(--transition-fast)",
                 userSelect: "none",
@@ -243,7 +243,8 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
               </span>
               {isPublished ? "Published" : "Draft"}
               <IconChevronDown
-                size={12}
+                size={11}
+                stroke={1.75}
                 style={{
                   transition: "transform 200ms ease",
                   transform: statusMenuOpen ? "rotate(180deg)" : "rotate(0deg)",
@@ -382,13 +383,13 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             onClick={() => router.push("/admin")}
             title="Open the superadmin panel"
             style={{
-              display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px",
-              borderRadius: "var(--radius-lg)", background: "rgba(245,158,11,0.12)",
+              display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px",
+              borderRadius: "var(--radius-full)", background: "rgba(245,158,11,0.12)",
               border: "1px solid rgba(245,158,11,0.35)", color: "#f59e0b",
-              fontSize: 12.5, fontWeight: 600, cursor: "pointer",
+              fontSize: 11, fontWeight: 500, cursor: "pointer",
             }}
           >
-            <IconShield size={14} />
+            <IconShield size={12} stroke={1.75} />
             <span className="hidden sm:inline">Admin</span>
           </button>
         )}
@@ -398,19 +399,19 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
-            padding: "6px 14px",
-            borderRadius: "var(--radius-lg)",
+            gap: 4,
+            padding: "3px 9px",
+            borderRadius: "var(--radius-full)",
             background: assistantOpen ? "rgba(139,92,246,0.22)" : "linear-gradient(135deg, rgba(139,92,246,0.16), rgba(108,99,255,0.16))",
             border: "1px solid rgba(139,92,246,0.35)",
             color: "#a78bfa",
-            fontSize: 12.5,
-            fontWeight: 600,
+            fontSize: 11,
+            fontWeight: 500,
             cursor: "pointer",
             transition: "all var(--transition-fast)",
           }}
         >
-          <IconSparkles size={14} />
+          <IconSparkles size={12} stroke={1.75} />
           <span className="hidden sm:inline">Ask AI</span>
         </button>
 
@@ -420,17 +421,17 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
-            padding: "6px 14px",
-            borderRadius: "var(--radius-lg)",
+            gap: 4,
+            padding: "3px 9px",
+            borderRadius: "var(--radius-full)",
             background: "var(--color-bg2)",
             border: "1px solid var(--color-bg4)",
             color: "var(--color-text2)",
-            fontSize: 12.5,
-            fontWeight: 600,
+            fontSize: 11,
+            fontWeight: 500,
             cursor: "pointer",
             transition: "all var(--transition-fast)",
-            boxShadow: "var(--shadow-xs)",
+            boxShadow: "none",
           }}
           onMouseEnter={(e) => {
             (e.currentTarget as HTMLButtonElement).style.background = "var(--color-bg3)";
@@ -441,7 +442,7 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--color-bg4)";
           }}
         >
-          <IconPlus size={14} />
+          <IconPlus size={12} stroke={1.75} />
           <span className="hidden sm:inline">Add lead</span>
         </button>
 
@@ -452,27 +453,27 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
-            padding: "6px 14px",
-            borderRadius: "var(--radius-lg)",
+            gap: 4,
+            padding: "3px 10px",
+            borderRadius: "var(--radius-full)",
             background: isSyncLocked ? "var(--color-red)" : "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))",
             border: "none",
             color: "#fff",
-            fontSize: 12.5,
-            fontWeight: 600,
+            fontSize: 11,
+            fontWeight: 500,
             cursor: (syncing || isSyncLocked) ? "not-allowed" : "pointer",
             opacity: (syncing || isSyncLocked) ? 0.75 : 1,
             transition: "all var(--transition-fast)",
-            boxShadow: (syncing || isSyncLocked) ? "none" : "var(--shadow-primary)",
+            boxShadow: "none",
           }}
           onMouseEnter={(e) => {
-            if (!syncing) (e.currentTarget as HTMLButtonElement).style.boxShadow = "var(--shadow-primary-lg)";
+            if (!syncing && !isSyncLocked) (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
           }}
           onMouseLeave={(e) => {
-            if (!syncing) (e.currentTarget as HTMLButtonElement).style.boxShadow = "var(--shadow-primary)";
+            if (!syncing && !isSyncLocked) (e.currentTarget as HTMLButtonElement).style.opacity = "1";
           }}
         >
-          <IconRefresh size={14} className={syncing ? "animate-spin" : ""} />
+          <IconRefresh size={12} stroke={1.75} className={syncing ? "animate-spin" : ""} />
           <span className="hidden sm:inline">{isSyncLocked ? "Limit Exceeded" : (syncing ? "Syncing…" : "Sync Sources")}</span>
           <span className="sm:hidden">{isSyncLocked ? "Locked" : (syncing ? "…" : "Sync")}</span>
         </button>
@@ -485,15 +486,15 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
           title={`${userName} — View profile`}
           aria-label={`Profile: ${userName}`}
           style={{
-            width: 32,
-            height: 32,
+            width: 24,
+            height: 24,
             borderRadius: "50%",
             background: bgColor,
-            border: currentPage === "profile" ? `2px solid ${bgColor}` : "2px solid transparent",
-            boxShadow: currentPage === "profile" ? `0 0 0 2px ${bgColor}44` : "none",
+            border: currentPage === "profile" ? `1.5px solid ${bgColor}` : "1.5px solid transparent",
+            boxShadow: currentPage === "profile" ? `0 0 0 1.5px ${bgColor}44` : "none",
             color: "#fff",
-            fontSize: 12,
-            fontWeight: 700,
+            fontSize: 10,
+            fontWeight: 600,
             cursor: "pointer",
             display: "flex",
             alignItems: "center",
@@ -501,8 +502,8 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
             transition: "box-shadow var(--transition-fast), border-color var(--transition-fast)",
             flexShrink: 0,
           }}
-          onMouseEnter={(e) => ((e.currentTarget as HTMLButtonElement).style.boxShadow = `0 0 0 3px ${bgColor}44`)}
-          onMouseLeave={(e) => ((e.currentTarget as HTMLButtonElement).style.boxShadow = currentPage === "profile" ? `0 0 0 2px ${bgColor}44` : "none")}
+          onMouseEnter={(e) => ((e.currentTarget as HTMLButtonElement).style.boxShadow = `0 0 0 2px ${bgColor}44`)}
+          onMouseLeave={(e) => ((e.currentTarget as HTMLButtonElement).style.boxShadow = currentPage === "profile" ? `0 0 0 1.5px ${bgColor}44` : "none")}
         >
           {initials}
         </button>

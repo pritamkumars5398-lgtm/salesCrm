@@ -52,7 +52,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "starter",
     name: "Starter",
     priceINR: 999,
-    color: "#df2a2a",
+    color: "var(--color-primary)",
     limits: {
       leadsPerMonth: 200,
       messagesPerMonth: 500,

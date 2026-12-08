@@ -404,11 +404,11 @@ export default function Plans() {
       {/* Revenue context — the platform's own numbers, not for customers */}
       {isSuperadmin && <div style={{
         marginTop: 32, padding: "18px 20px",
-        background: "rgba(223,42,42,0.05)",
-        border: "1px solid rgba(223,42,42,0.15)",
+        background: "rgba(31,122,58,0.05)",
+        border: "1px solid rgba(31,122,58,0.15)",
         borderRadius: 12,
       }}>
-        <p style={{ fontSize: 12.5, fontWeight: 700, color: "#df2a2a", margin: "0 0 8px" }}>
+        <p style={{ fontSize: 12.5, fontWeight: 700, color: "var(--color-primary)", margin: "0 0 8px" }}>
           SalesAgent Economics (your SaaS math)
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>

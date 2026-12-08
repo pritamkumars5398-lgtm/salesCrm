@@ -7,11 +7,11 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | SalesAgent",
-    default: "SalesAgent — AI-Powered Sales Outreach",
+    template: "%s | SalesOS",
+    default: "SalesOS — AI-Powered Sales Outreach",
   },
   description:
-    "Automate your outbound sales across Email, WhatsApp, SMS, and Voice with AI. SalesAgent builds personalized campaigns, tracks replies, and books meetings — 24/7.",
+    "Automate your outbound sales across Email, WhatsApp, SMS, and Voice with AI. SalesOS builds personalized campaigns, tracks replies, and books meetings 24/7.",
   keywords: [
     "AI sales automation",
     "sales outreach",
@@ -20,15 +20,15 @@ export const metadata: Metadata = {
     "email automation",
     "lead management",
   ],
-  authors: [{ name: "SalesAgent" }],
-  creator: "SalesAgent",
+  authors: [{ name: "SalesOS" }],
+  creator: "SalesOS",
   openGraph: {
     type: "website",
     locale: "en_US",
-    title: "SalesAgent — AI-Powered Sales Outreach",
+    title: "SalesOS — AI-Powered Sales Outreach",
     description:
       "Automate your outbound sales across Email, WhatsApp, SMS, and Voice with AI.",
-    siteName: "SalesAgent",
+    siteName: "SalesOS",
   },
 };
 
@@ -36,8 +36,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fcfcfc" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f7f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b120e" },
   ],
 };
 

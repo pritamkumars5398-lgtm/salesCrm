@@ -13,7 +13,7 @@ const card = "flex flex-col gap-3 rounded-xl border border-bg4 bg-bg2 p-4";
 const title = "text-[14px] font-semibold text-text";
 const hint = "text-[12px] leading-relaxed text-text3";
 const primaryBtn = "rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50";
-const primaryBg = { background: "linear-gradient(135deg, #df2a2a, #f24444)" };
+const primaryBg = { background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" };
 
 export default function TeamPanel() {
   const router = useRouter();

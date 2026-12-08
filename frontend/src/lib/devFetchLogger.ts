@@ -14,7 +14,7 @@ if (
 
     console.log(
       `%c[API Request] %c${method} %c${url}`,
-      "color: #df2a2a; font-weight: bold;",
+      "color: var(--color-primary); font-weight: bold;",
       "color: #3b82f6; font-weight: bold;",
       "color: #94a3b8;"
     );
@@ -36,7 +36,7 @@ if (
 
       console.log(
         `%c[API Response] %c${method} %c${url} %c${response.status} (${duration}ms)`,
-        "color: #df2a2a; font-weight: bold;",
+        "color: var(--color-primary); font-weight: bold;",
         "color: #3b82f6; font-weight: bold;",
         "color: #94a3b8;",
         statusColor

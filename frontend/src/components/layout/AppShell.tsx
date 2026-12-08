@@ -16,6 +16,7 @@ import AddLeadModal from "@/components/ui/AddLeadModal";
 import SyncPanel from "@/components/ui/SyncPanel";
 import SyncPreviewModal from "@/components/sync/SyncPreviewModal";
 import AssistantPanel from "@/components/assistant/AssistantPanel";
+import DashboardLoader from "@/components/ui/DashboardLoader";
 import type { Agent, OrganizationSummary } from "@/store/types";
 import "@/lib/devFetchLogger";
 import "@/lib/session-guard";
@@ -181,26 +182,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!mounted) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          height: "100vh",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "var(--color-bg)",
-          color: "var(--color-text)",
-          fontFamily: "var(--font-sans)",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
-          <div className="live-dot" style={{ transform: "scale(1.5)" }} />
-          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text3)", letterSpacing: "0.02em" }}>
-            Loading SalesAgent...
-          </div>
-        </div>
-      </div>
-    );
+    return <DashboardLoader />;
   }
 
   if (agents.length === 0) {
@@ -221,10 +203,23 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div
+      className="flex h-screen overflow-hidden"
+      style={{ background: "var(--color-bg)" }}
+    >
       <Sidebar />
 
-      <div className="flex flex-col flex-1 overflow-hidden">
+      <div
+        className="flex flex-col flex-1 overflow-hidden"
+        style={{
+          margin: "10px 10px 10px 0",
+          borderRadius: "var(--radius-2xl)",
+          background: "var(--color-bg2)",
+          border: "1px solid var(--color-bg4)",
+          boxShadow: "var(--shadow-md)",
+          minWidth: 0,
+        }}
+      >
         <Topbar onAddLead={() => setAddLeadOpen(true)} onSyncApify={handleSyncApify} syncing={syncing} />
         <UsageAlerts />
 
