@@ -1,0 +1,93 @@
+name: Deploy Sales CRM to VPS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-salescrm
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+
+  deploy-backend:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VPS_USER: root
+      VPS_PORT: 22
+      VPS_PATH: /var/www/salesos-backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate secrets
+        run: |
+          [ -n "${{ secrets.VPS_HOST }}" ] && [ -n "${{ secrets.VPS_SSH_KEY }}" ]
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+      - name: Sync, Build & Restart Backend
+        run: |
+          rsync -avz --delete \
+            --exclude node_modules --exclude dist --exclude .env --exclude .env.local --exclude .git \
+            -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT" \
+            backend/ "$VPS_USER@${{ secrets.VPS_HOST }}:$VPS_PATH/"
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" "$VPS_USER@${{ secrets.VPS_HOST }}" \
+            "cd $VPS_PATH && npm install --no-audit --no-fund && npm run build && cp -r src/realtime dist/realtime && pm2 restart salesos-backend"
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+  deploy-frontend:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VPS_USER: root
+      VPS_PORT: 22
+      VPS_PATH: /var/www/salesos-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate secrets
+        run: |
+          [ -n "${{ secrets.VPS_HOST }}" ] && [ -n "${{ secrets.VPS_SSH_KEY }}" ]
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+      - name: Sync, Build & Restart Frontend
+        run: |
+          rsync -avz --delete \
+            --exclude node_modules --exclude .next --exclude .next-bridge --exclude .env --exclude .env.local --exclude .env.production --exclude .git \
+            -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT" \
+            frontend/ "$VPS_USER@${{ secrets.VPS_HOST }}:$VPS_PATH/"
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" "$VPS_USER@${{ secrets.VPS_HOST }}" \
+            "cd $VPS_PATH && npm install --no-audit --no-fund && npm run build && pm2 restart salesos-frontend"
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
