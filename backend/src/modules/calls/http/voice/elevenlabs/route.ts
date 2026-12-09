@@ -3,12 +3,12 @@ import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
-import { getSettingsMap } from "@/modules/settings/application/settings.service";
+import { getElevenTuning, getSettingsMap } from "@/modules/settings/application/settings.service";
 import { platformEnv } from "@/modules/settings/application/platform-credentials";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
 import { isMaskedValue } from "@/shared/lib/secret-settings";
 import {
-  checkElevenLabs, createElevenLabsAgent, fixElevenLabsAgent,
+  checkElevenLabs, createElevenLabsAgent, fixElevenLabsAgent, syncAgentTuning,
 } from "@/modules/calls/application/elevenlabs.service";
 
 /**
@@ -45,17 +45,19 @@ export async function POST(req: Request) {
     ));
   };
   const keyToSave: Record<string, string> = typedKey && typedKey !== saved.voiceApiKey ? { voiceApiKey: typedKey } : {};
+  const tuning = await getElevenTuning(agentId);
 
   if (action === "select") {
     if (!elevenAgentId) return NextResponse.json({ error: "Pick an agent first." }, { status: 400 });
     await save({ ...keyToSave, elevenLabsAgentId: elevenAgentId });
+    await syncAgentTuning(apiKey, elevenAgentId, tuning);
   } else if (action === "fix") {
     if (!elevenAgentId) return NextResponse.json({ error: "No ElevenLabs agent selected." }, { status: 400 });
-    const r = await fixElevenLabsAgent(apiKey, elevenAgentId, callLanguage);
+    const r = await fixElevenLabsAgent(apiKey, elevenAgentId, callLanguage, tuning);
     if (!r.ok) return NextResponse.json({ error: `ElevenLabs: ${r.error}` }, { status: 502 });
     await save({ ...keyToSave, elevenLabsAgentId: elevenAgentId });
   } else if (action === "create") {
-    const r = await createElevenLabsAgent(apiKey, `${saved.agentName || "CRM"} - phone agent`, callLanguage);
+    const r = await createElevenLabsAgent(apiKey, `${saved.agentName || "CRM"} - phone agent`, callLanguage, undefined, tuning);
     if (!r.ok || !r.agentId) return NextResponse.json({ error: `ElevenLabs: ${r.error}` }, { status: 502 });
     elevenAgentId = r.agentId;
     await save({ ...keyToSave, elevenLabsAgentId: elevenAgentId });

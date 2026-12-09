@@ -1,5 +1,6 @@
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { platformEnv } from "@/modules/settings/application/platform-credentials";
+import { DEFAULT_ELEVEN_TUNING, type ElevenTuning } from "@/modules/calls/application/elevenlabs.service";
 
 /** Load a set of settings keys for an agent as a plain map. */
 export async function getSettingsMap(agentId: string, keys: string[]): Promise<Record<string, string>> {
@@ -121,6 +122,55 @@ export async function getWhatsAppConfig(agentId: string): Promise<WhatsAppConfig
     sessionId: m.waSessionId,
     twilioPhoneNumber: m.twilioPhoneNumber,
   };
+}
+
+const TUNING_KEYS = ["elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity"] as const;
+
+function numOr(raw: string | undefined, fallback: number, lo: number, hi: number): number {
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+}
+
+/** Workspace ElevenLabs voice & brain tuning stored in MongoDB, falling back to DEFAULT_ELEVEN_TUNING. */
+export async function getElevenTuning(agentId: string): Promise<ElevenTuning> {
+  const m = await getSettingsMap(agentId, [...TUNING_KEYS]);
+  return {
+    llm: m.elevenLlm || DEFAULT_ELEVEN_TUNING.llm,
+    temperature: numOr(m.elevenTemperature, DEFAULT_ELEVEN_TUNING.temperature, 0, 1),
+    ttsModel: m.elevenTtsModel || DEFAULT_ELEVEN_TUNING.ttsModel,
+    speed: numOr(m.elevenSpeed, DEFAULT_ELEVEN_TUNING.speed, 0.7, 1.2),
+    stability: numOr(m.elevenStability, DEFAULT_ELEVEN_TUNING.stability, 0, 1),
+    similarity: numOr(m.elevenSimilarity, DEFAULT_ELEVEN_TUNING.similarity, 0, 1),
+  };
+}
+
+/** Save per-workspace ElevenLabs voice & brain tuning in MongoDB so switching accounts keeps it. */
+export async function saveElevenTuning(agentId: string, patch: Partial<ElevenTuning>): Promise<ElevenTuning> {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const pairs: [string, string][] = [];
+  if (typeof patch.llm === "string" && patch.llm.trim()) pairs.push(["elevenLlm", patch.llm.trim()]);
+  if (typeof patch.temperature === "number" && Number.isFinite(patch.temperature)) {
+    pairs.push(["elevenTemperature", String(clamp(patch.temperature, 0, 1))]);
+  }
+  if (typeof patch.ttsModel === "string" && patch.ttsModel.trim()) pairs.push(["elevenTtsModel", patch.ttsModel.trim()]);
+  if (typeof patch.speed === "number" && Number.isFinite(patch.speed)) {
+    pairs.push(["elevenSpeed", String(clamp(patch.speed, 0.7, 1.2))]);
+  }
+  if (typeof patch.stability === "number" && Number.isFinite(patch.stability)) {
+    pairs.push(["elevenStability", String(clamp(patch.stability, 0, 1))]);
+  }
+  if (typeof patch.similarity === "number" && Number.isFinite(patch.similarity)) {
+    pairs.push(["elevenSimilarity", String(clamp(patch.similarity, 0, 1))]);
+  }
+  if (pairs.length) {
+    await Setting.bulkWrite(
+      pairs.map(([key, value]) => ({
+        updateOne: { filter: { agentId, key }, update: { $set: { value } }, upsert: true },
+      })),
+    );
+  }
+  return getElevenTuning(agentId);
 }
 
 /** Public base URL for webhooks / callbacks (ngrok in local dev). */

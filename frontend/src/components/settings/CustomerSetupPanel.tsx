@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { IconCheck, IconSend, IconSettings, IconX } from "@tabler/icons-react";
 import { ADMIN_SETUP_SECTIONS } from "@/lib/constants/admin-settings";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
+import ElevenLabsSetupPanel from "@/components/settings/ElevenLabsSetupPanel";
+import ElevenLabsVoiceStudio from "@/components/settings/ElevenLabsVoiceStudio";
+import VoicePicker, { type VoiceOption as LibraryVoiceOption } from "@/components/settings/VoicePicker";
 import { useAppStore } from "@/store/useAppStore";
 import { GEMINI_VOICES } from "@/lib/constants/gemini-voices";
 
@@ -71,6 +74,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
   const [saving, setSaving] = useState(false);
   const [applyToAll, setApplyToAll] = useState(false);
   const [healthKey, setHealthKey] = useState(0);
+  const [voiceStudioKey, setVoiceStudioKey] = useState(0);
   const [testTo, setTestTo] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -178,6 +182,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
       setStored(fresh);
       setDraft({});
       setHealthKey((k) => k + 1);
+      setVoiceStudioKey((k) => k + 1);
       closeDrawer();
       showToast(`${current.title} saved${targets.length > 1 ? ` for ${targets.length} workspaces` : ""}`);
     } catch (err) {
@@ -193,6 +198,8 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
         : openSection === "email" ? "email"
           : openSection === "calls" || openSection === "voice" ? "voice"
             : null;
+  const activeVoiceProvider = draft.voiceProvider ?? stored.voiceProvider ?? "ElevenLabs";
+  const isElevenLabsVoice = openSection === "voice" && activeVoiceProvider !== "Google Gemini" && activeVoiceProvider !== "Gemini";
 
   const activeTemplate = waTemplates.find((t) => t.name === selectedTemplate) ?? null;
 
@@ -433,6 +440,41 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                 </div>
               )}
 
+              {!loading && isElevenLabsVoice && (
+                <div className="mt-5 flex flex-col gap-4">
+                  <ElevenLabsSetupPanel
+                    agentId={agentId}
+                    apiKey={draft.voiceApiKey ?? ""}
+                    onAgentIdChange={(id) => setDraft((d) => ({ ...d, elevenLabsAgentId: id }))}
+                    onSynced={async () => {
+                      try {
+                        const fresh = await crmFetch(`/api/settings?agentId=${agentId}`).then((r) => r.json());
+                        if (fresh && typeof fresh === "object" && !fresh.error) setStored(fresh);
+                        setDraft((d) => {
+                          const next = { ...d };
+                          delete next.voiceApiKey;
+                          delete next.elevenLabsAgentId;
+                          return next;
+                        });
+                      } catch { /* ignore */ }
+                      setHealthKey((k) => k + 1);
+                      setVoiceStudioKey((k) => k + 1);
+                    }}
+                  />
+                  <ElevenLabsVoiceStudio
+                    key={`${agentId}-${voiceStudioKey}`}
+                    agentId={agentId}
+                    greeting={stored.callGreeting || ""}
+                    hideVoicePicker
+                    voiceIdOverride={value("voiceId") || undefined}
+                    onSaved={(voiceId) => {
+                      setStored((s) => ({ ...s, voiceId }));
+                      setHealthKey((k) => k + 1);
+                    }}
+                  />
+                </div>
+              )}
+
               {!loading && testChannel && (
                 <div className="mt-5 pt-4 border-t border-bg4 flex flex-col gap-2">
                   <span className="text-[12px] font-semibold text-text2">
@@ -564,18 +606,21 @@ function VoicesField({ agentId, provider, raw, onChange, reloadKey, defaultId, o
   defaultId?: string;
   onDefault?: (id: string) => void;
 }) {
+  const showToast = useAppStore((s) => s.showToast);
   const list = parseVoices(raw);
   const chosen = new Set(list.map((v) => v.id));
   const isGemini = provider === "Google Gemini" || provider === "Gemini";
   const [account, setAccount] = useState<AccountVoice[] | null>(null);
   const [extraId, setExtraId] = useState("");
+  const [showLibrary, setShowLibrary] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     if (isGemini) return;
     setAccount(null);
-    crmFetch(`/api/superadmin/voices?agentId=${agentId}&r=${reloads}`)
+    crmFetch(`/api/superadmin/voices?agentId=${agentId}&r=${reloads}${reloads > 0 ? "&fresh=1" : ""}`)
       .then((r) => r.json())
       .then((d) => setAccount(d.voices ?? []))
       .catch(() => setAccount([]));
@@ -587,6 +632,31 @@ function VoicesField({ agentId, provider, raw, onChange, reloadKey, defaultId, o
   const shortName = (n: string) => n.split(/\s+-\s+/)[0].trim();
   const toggle = (v: AccountVoice, on: boolean) =>
     onChange(JSON.stringify(on ? [...list, { id: v.id, name: shortName(v.name) }] : list.filter((x) => x.id !== v.id)));
+
+  async function handleAddLibraryVoice(v: LibraryVoiceOption) {
+    if (!v.publicOwnerId) return;
+    setAddingId(v.voiceId);
+    try {
+      const res = await crmFetch("/api/superadmin/voices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, voiceId: v.voiceId, publicOwnerId: v.publicOwnerId, voiceName: v.name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't add voice");
+      if (Array.isArray(data.voices)) setAccount(data.voices);
+      const addedId = data.id || v.voiceId;
+      const addedName = shortName(data.name || v.name);
+      if (!chosen.has(addedId)) {
+        onChange(JSON.stringify([...list, { id: addedId, name: addedName }]));
+      }
+      showToast(`Added "${addedName}" and enabled it for this client.`, "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Couldn't add voice", "error");
+    } finally {
+      setAddingId(null);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -632,18 +702,43 @@ function VoicesField({ agentId, provider, raw, onChange, reloadKey, defaultId, o
         ))}
       </div>
       {!isGemini && (
-        <div className="flex items-center gap-2">
-          <input className="form-input text-[12.5px] flex-1" placeholder="Add another voice: voiceId | Name" value={extraId} onChange={(e) => setExtraId(e.target.value)} />
-          <button
-            type="button"
-            className="px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-bg3 border border-bg4 text-text cursor-pointer"
-            onClick={() => {
-              const [id, name] = extraId.split("|").map((x) => x.trim());
-              if (!id || chosen.has(id)) return;
-              onChange(JSON.stringify([...list, { id, name: name || id }]));
-              setExtraId("");
-            }}
-          >Add</button>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLibrary((v) => !v)}
+              className="text-[12px] font-semibold text-purple-400 hover:text-purple-300 underline bg-transparent border-none cursor-pointer p-0 text-left"
+            >
+              {showLibrary ? "Hide Indian & Hindi voices (Pro / Library)" : "★ Browse Indian & Hindi voices (Pro / Library)"}
+            </button>
+          </div>
+          {showLibrary && (
+            <div className="rounded-xl border border-bg4 bg-bg2 p-3">
+              <VoicePicker
+                libraryOnly
+                agentId={agentId}
+                accountVoices={[]}
+                selectedId={defaultId || ""}
+                addedIds={chosen}
+                actionLabel="Add"
+                busyId={addingId}
+                onSelect={handleAddLibraryVoice}
+              />
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <input className="form-input text-[12.5px] flex-1" placeholder="Add another voice: voiceId | Name" value={extraId} onChange={(e) => setExtraId(e.target.value)} />
+            <button
+              type="button"
+              className="px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-bg3 border border-bg4 text-text cursor-pointer"
+              onClick={() => {
+                const [id, name] = extraId.split("|").map((x) => x.trim());
+                if (!id || chosen.has(id)) return;
+                onChange(JSON.stringify([...list, { id, name: name || id }]));
+                setExtraId("");
+              }}
+            >Add</button>
+          </div>
         </div>
       )}
       {list.filter((v) => !all.some((a) => a.id === v.id)).map((v) => (

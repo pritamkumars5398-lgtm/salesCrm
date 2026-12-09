@@ -6,7 +6,8 @@ import { resolveGroqModel } from "@/infrastructure/providers/llm.provider";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { canUsePlatformCredentials } from "@/modules/settings/application/platform-credentials";
 import { isMaskedValue, isSecretSettingKey, maskSecretValue } from "@/shared/lib/secret-settings";
-import { getPublicAppUrl } from "@/modules/settings/application/settings.service";
+import { getElevenTuning, getPublicAppUrl } from "@/modules/settings/application/settings.service";
+import { syncAgentTuning } from "@/modules/calls/application/elevenlabs.service";
 import { DEFAULT_PIPELINE_LABELS } from "@/shared/lib/constants/business-templates";
 import { clearChannelStatusCache } from "@/modules/settings/application/channel-status.service";
 import { HIDDEN_FROM_CUSTOMER_KEYS, isAdminOnlyKey } from "@/shared/lib/constants/admin-settings";
@@ -203,18 +204,23 @@ export async function POST(req: Request) {
   if (ops.length) await Setting.bulkWrite(ops);
   if (ops.length) clearChannelStatusCache(agentId);
 
-  // If voiceId changed for an ElevenLabs agent, sync directly to the ElevenLabs ConvAI agent
-  if (incoming.voiceId) {
-    const provider = incoming.voiceProvider || currentSettings.voiceProvider;
-    if (provider === "ElevenLabs") {
-      const apiKey = incoming.voiceApiKey || currentSettings.voiceApiKey || process.env.ELEVENLABS_API_KEY;
-      const elevenAgentId = incoming.elevenLabsAgentId || currentSettings.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
-      if (apiKey && elevenAgentId) {
+  // If voiceId or ElevenLabs agent/key changed for an ElevenLabs workspace, sync voice & DB tuning to ElevenLabs
+  const provider = incoming.voiceProvider || currentSettings.voiceProvider || "ElevenLabs";
+  if (provider === "ElevenLabs" && (incoming.voiceId || incoming.elevenLabsAgentId || incoming.voiceApiKey)) {
+    const apiKey = incoming.voiceApiKey || currentSettings.voiceApiKey || process.env.ELEVENLABS_API_KEY;
+    const elevenAgentId = incoming.elevenLabsAgentId || currentSettings.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
+    if (apiKey && elevenAgentId) {
+      if (incoming.voiceId) {
         fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(elevenAgentId)}`, {
           method: "PATCH",
           headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
           body: JSON.stringify({ conversation_config: { tts: { voice_id: incoming.voiceId } } }),
         }).catch((e) => console.error("[Settings] ElevenLabs voice sync error:", e));
+      }
+      if (incoming.elevenLabsAgentId || incoming.voiceApiKey) {
+        getElevenTuning(agentId)
+          .then((tuning) => syncAgentTuning(apiKey, elevenAgentId, tuning))
+          .catch((e) => console.error("[Settings] ElevenLabs tuning sync error:", e));
       }
     }
   }

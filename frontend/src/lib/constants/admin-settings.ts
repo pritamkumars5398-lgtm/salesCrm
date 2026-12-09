@@ -30,6 +30,7 @@ export const ADMIN_ONLY_KEYS = new Set<string>([
   "llmEnabled", "calendlyEnabled",
   "calProvider", "calApiKey",
   "allowedVoices",
+  "elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity",
 ]);
 
 /**
@@ -40,6 +41,7 @@ export const ADMIN_ONLY_KEYS = new Set<string>([
 export const HIDDEN_FROM_CUSTOMER_KEYS = new Set<string>([
   "llmProvider", "llmModel",
   "callProvider", "sttProvider", "plivoAuthId", "elevenLabsAgentId", "geminiVoiceModel",
+  "elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity",
   "emailProvider", "smtpHost", "smtpPort", "smtpUser", "imapHost", "imapPort", "imapUser",
   "waProvider", "waSessionId", "twilioPhoneNumber",
   "smsProvider", "smsAccountSid",
