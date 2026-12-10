@@ -4,7 +4,7 @@ import { connectDB } from "@/infrastructure/db/connection";
 import { Agent } from "@/infrastructure/db/models/Agent";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
-import { getVoiceConfig } from "@/modules/settings/application/settings.service";
+import { getElevenTuning, getVoiceConfig, saveElevenTuning } from "@/modules/settings/application/settings.service";
 import {
   TTS_MODELS, getAgentVoiceSetup, listAccountVoices, listAgentLlms, searchLibraryVoices, speakSample, updateAgentVoiceSetup,
 } from "@/modules/calls/application/elevenlabs.service";
@@ -41,11 +41,21 @@ export async function GET(req: Request) {
       });
       return NextResponse.json({ voices });
     }
-    const [setup, llms, voices] = await Promise.all([
+    const [liveSetup, tuning, llms, voices] = await Promise.all([
       getAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId),
+      getElevenTuning(ctx.access.agentId),
       listAgentLlms(ctx.apiKey),
       listAccountVoices(ctx.apiKey).catch(() => []),
     ]);
+    const approxEq = (a: number, b: number) => Math.abs(a - b) < 0.005;
+    const needsSync =
+      liveSetup.llm !== tuning.llm ||
+      !approxEq(liveSetup.temperature, tuning.temperature) ||
+      liveSetup.ttsModel !== tuning.ttsModel ||
+      !approxEq(liveSetup.speed, tuning.speed) ||
+      !approxEq(liveSetup.stability, tuning.stability) ||
+      !approxEq(liveSetup.similarity, tuning.similarity);
+    const setup = { ...liveSetup, ...tuning };
     // The same ElevenLabs agent can serve several workspaces - a change affects all of them.
     let sharedWith: string[] = [];
     if (ctx.access.organizationId) {
@@ -53,7 +63,7 @@ export async function GET(req: Request) {
       const using = await Setting.find({ agentId: { $in: siblings.map((s) => s._id) }, key: "elevenLabsAgentId", value: ctx.elevenAgentId }).select("agentId").lean();
       sharedWith = siblings.filter((s) => using.some((u) => String(u.agentId) === String(s._id))).map((s) => s.name);
     }
-    return NextResponse.json({ setup, llms, ttsModels: TTS_MODELS, voices, sharedWith });
+    return NextResponse.json({ setup, needsSync, llms, ttsModels: TTS_MODELS, voices, sharedWith });
   } catch (err) {
     return fail(err);
   }
@@ -85,7 +95,7 @@ export async function PUT(req: Request) {
   const ctx = await context(req, body.agentId);
   if ("error" in ctx) return ctx.error;
   try {
-    const setup = await updateAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId, {
+    const patch = {
       llm: typeof body.llm === "string" ? body.llm : undefined,
       temperature: body.temperature === undefined ? undefined : Number(body.temperature),
       voiceId: typeof body.voiceId === "string" ? body.voiceId : undefined,
@@ -95,10 +105,19 @@ export async function PUT(req: Request) {
       speed: body.speed === undefined ? undefined : Number(body.speed),
       stability: body.stability === undefined ? undefined : Number(body.stability),
       similarity: body.similarity === undefined ? undefined : Number(body.similarity),
+    };
+    const setup = await updateAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId, patch);
+    await saveElevenTuning(ctx.access.agentId, {
+      llm: setup.llm,
+      temperature: setup.temperature,
+      ttsModel: setup.ttsModel,
+      speed: setup.speed,
+      stability: setup.stability,
+      similarity: setup.similarity,
     });
     // Keep the CRM's own voice setting in step (used by the voice preview elsewhere).
     if (setup.voiceId) await Setting.updateOne({ agentId: ctx.access.agentId, key: "voiceId" }, { $set: { value: setup.voiceId } }, { upsert: true });
-    return NextResponse.json({ setup });
+    return NextResponse.json({ setup, needsSync: false });
   } catch (err) {
     return fail(err);
   }

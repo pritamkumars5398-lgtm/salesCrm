@@ -43,3 +43,6 @@ next-env.d.ts
 *.pyc
 __pycache__/
 webhook.log
+
+# local ElevenLabs keys & agent IDs
+elevenlabs-keys.txt

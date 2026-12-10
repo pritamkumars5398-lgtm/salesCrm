@@ -19,6 +19,8 @@ interface Props {
   apiKey: string;
   /** keep the form's Agent ID field in sync after select/create */
   onAgentIdChange: (id: string) => void;
+  /** notified after select/fix/create persists settings on the server */
+  onSynced?: (elevenAgentId: string) => void;
 }
 
 const PERMISSIONS: { key: keyof CheckResult["permissions"]; label: string; why: string }[] = [
@@ -38,7 +40,7 @@ function Row({ ok, children }: { ok: boolean | null; children: React.ReactNode }
   );
 }
 
-export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange }: Props) {
+export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange, onSynced }: Props) {
   const [result, setResult] = useState<CheckResult | null>(null);
   const [busy, setBusy] = useState<null | "check" | "select" | "fix" | "create">(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,10 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "ElevenLabs check failed");
       setResult(data);
-      if (action !== "check" && data.elevenAgentId) onAgentIdChange(data.elevenAgentId);
+      if (action !== "check") {
+        if (data.elevenAgentId) onAgentIdChange(data.elevenAgentId);
+        onSynced?.(data.elevenAgentId || "");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "ElevenLabs check failed");
     } finally {
@@ -70,7 +75,7 @@ export default function ElevenLabsSetupPanel({ agentId, apiKey, onAgentIdChange 
   const canManageAgents = result?.keyValid && result.permissions.convai_read !== false && result.permissions.convai_write !== false;
 
   return (
-    <div className="mt-8 rounded-2xl border overflow-hidden" style={{ borderColor: "rgba(204,153,255,0.25)", background: "rgba(204,153,255,0.04)" }}>
+    <div className="rounded-2xl border overflow-hidden" style={{ borderColor: "rgba(204,153,255,0.25)", background: "rgba(204,153,255,0.04)" }}>
       <div className="flex items-center gap-2.5 px-5 py-3.5 border-b" style={{ borderColor: "rgba(204,153,255,0.15)", background: "rgba(204,153,255,0.06)" }}>
         <IconTool size={15} style={{ color: "#cc99ff" }} />
         <span className="text-[13px] font-semibold" style={{ color: "var(--color-text)" }}>ElevenLabs setup check</span>

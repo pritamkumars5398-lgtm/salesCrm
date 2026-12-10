@@ -24,12 +24,18 @@ type AccountVoices = Awaited<ReturnType<typeof listAccountVoices>>;
 const voiceCache = global._accountVoiceCache ?? new Map<string, { at: number; voices: AccountVoices }>();
 global._accountVoiceCache = voiceCache;
 
+/** Drop cached account voices for an API key after adding a library voice. */
+export function clearAccountVoiceCache(apiKey?: string) {
+  if (apiKey) voiceCache.delete(apiKey);
+  else voiceCache.clear();
+}
+
 /** The voices in the workspace's ElevenLabs account (cached), or [] when there's no key. */
-export async function getAccountVoices(agentId: string): Promise<AccountVoices> {
+export async function getAccountVoices(agentId: string, fresh = false): Promise<AccountVoices> {
   const { elevenLabsApiKey: key } = await getVoiceConfig(agentId);
   if (!key) return [];
   const hit = voiceCache.get(key);
-  if (hit && Date.now() - hit.at < LIST_CACHE_MS) return hit.voices;
+  if (!fresh && hit && Date.now() - hit.at < LIST_CACHE_MS) return hit.voices;
   try {
     const voices = await listAccountVoices(key);
     voiceCache.set(key, { at: Date.now(), voices });

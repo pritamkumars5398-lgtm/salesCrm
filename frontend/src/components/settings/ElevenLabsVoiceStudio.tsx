@@ -22,6 +22,12 @@ interface Props {
   agentId: string;
   /** the workspace's call greeting, played back in the chosen voice */
   greeting: string;
+  /** notified when voice/brain settings are saved on the ElevenLabs agent */
+  onSaved?: (voiceId: string) => void;
+  /** hide the voice picker when a parent panel (CustomerSetupPanel) already manages voices above */
+  hideVoicePicker?: boolean;
+  /** override the preview voiceId when controlled from above */
+  voiceIdOverride?: string;
 }
 
 const RECOMMENDED = new Set(["gemini-3.5-flash", "gpt-5.4-mini", "claude-haiku-5-5", "gpt-4o-mini"]);
@@ -34,17 +40,40 @@ function providerOf(id: string) {
 }
 
 function Slider({ label, hint, value, min, max, step, onChange }: { label: string; hint: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  const nudge = (dir: -1 | 1) => {
+    const next = Math.min(max, Math.max(min, Math.round((value + dir * step) * 100) / 100));
+    onChange(next);
+  };
   return (
-    <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-[12px] font-semibold text-text2">{label}<span className="font-mono text-text3">{value.toFixed(2)}</span></span>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-text2">
+        <span>{label}</span>
+        <span className="inline-flex items-center gap-1 font-mono text-text3">
+          <button
+            type="button"
+            onClick={() => nudge(-1)}
+            disabled={value <= min}
+            aria-label={`Decrease ${label}`}
+            className="flex h-5 w-5 items-center justify-center rounded border border-bg4 bg-bg3 text-[12px] leading-none text-text2 disabled:opacity-40 cursor-pointer"
+          >−</button>
+          <span className="min-w-[36px] text-center">{value.toFixed(2)}</span>
+          <button
+            type="button"
+            onClick={() => nudge(1)}
+            disabled={value >= max}
+            aria-label={`Increase ${label}`}
+            className="flex h-5 w-5 items-center justify-center rounded border border-bg4 bg-bg3 text-[12px] leading-none text-text2 disabled:opacity-40 cursor-pointer"
+          >+</button>
+        </span>
+      </div>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <span className="text-[11px] text-text3">{hint}</span>
-    </label>
+    </div>
   );
 }
 
 /** Settings → Voice Calls: pick the agent's brain (LLM) and voice, hear samples, tune and save. */
-export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
+export default function ElevenLabsVoiceStudio({ agentId, greeting, onSaved, hideVoicePicker = false, voiceIdOverride }: Props) {
   const showToast = useAppStore((s) => s.showToast);
   const askConfirm = useAppStore((s) => s.askConfirm);
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -55,6 +84,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
   const [accountVoices, setAccountVoices] = useState<VoiceOption[]>([]);
   const [sharedWith, setSharedWith] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [needsSync, setNeedsSync] = useState(false);
   const [saving, setSaving] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const player = useRef<HTMLAudioElement | null>(null);
@@ -69,6 +99,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
         if (cancelled) return;
         setSetup(data.setup);
         setDraft(data.setup);
+        setNeedsSync(Boolean(data.needsSync));
         setLlms(data.llms);
         setTtsModels(data.ttsModels);
         setAccountVoices(data.voices);
@@ -83,7 +114,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
   if (error) return <p className="text-[12px] text-red-500">{error}</p>;
   if (!setup || !draft) return <p className="text-[12px] text-text3">Loading the agent&apos;s voice & brain…</p>;
 
-  const voiceId = voice?.voiceId ?? draft.voiceId;
+  const voiceId = voice?.voiceId ?? (voiceIdOverride || draft.voiceId);
   const voiceName = voice?.name ?? draft.voiceName;
   const dirty = !!voice || draft.llm !== setup.llm || draft.ttsModel !== setup.ttsModel || draft.speed !== setup.speed
     || draft.stability !== setup.stability || draft.similarity !== setup.similarity || draft.temperature !== setup.temperature;
@@ -147,8 +178,10 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       if (!res.ok) throw new Error(data.error || "Couldn't save");
       setSetup(data.setup);
       setDraft(data.setup);
+      setNeedsSync(false);
       setVoice(null);
-      showToast("Saved on the ElevenLabs agent - the next call uses it.", "success");
+      if (data.setup?.voiceId) onSaved?.(data.setup.voiceId);
+      showToast("Saved in DB and synced to the ElevenLabs agent - the next call uses it.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't save", "error");
     } finally {
@@ -180,7 +213,9 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       if (!res.ok) throw new Error(data.error || "Couldn't save voice");
       setSetup(data.setup);
       setDraft(data.setup);
+      setNeedsSync(false);
       setVoice(null);
+      if (data.setup?.voiceId) onSaved?.(data.setup.voiceId);
       showToast(`Voice changed to "${v.name}" and applied to your agent!`, "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't apply voice", "error");
@@ -200,8 +235,13 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       <div>
         <p className="text-[13.5px] font-bold text-text">Agent voice & brain</p>
         <p className="text-[11.5px] leading-relaxed text-text3">
-          Saved on the ElevenLabs agent itself.{sharedWith.length ? ` Also used by: ${sharedWith.join(", ")}.` : ""}
+          Saved per workspace in DB & synced to the ElevenLabs agent.{sharedWith.length ? ` Also used by: ${sharedWith.join(", ")}.` : ""}
         </p>
+        {needsSync && (
+          <p className="mt-1 text-[11px] font-semibold" style={{ color: "#f59e0b" }}>
+            This ElevenLabs agent has different live settings — click Save voice & brain to apply these defaults.
+          </p>
+        )}
       </div>
 
       <label className="flex flex-col gap-1">
@@ -219,13 +259,15 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
 
       <Slider label="Creativity" hint="0 = sticks closely to the script, 0.5 = more natural variety" value={draft.temperature} min={0} max={1} step={0.05} onChange={(v) => setDraft({ ...draft, temperature: v })} />
 
-      <div className="flex flex-col gap-2">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-text2">
-          <IconVolume size={14} /> Voice - now: <span className="text-text font-bold">{voiceName}</span>
-          {saving && <span className="text-emerald-500 animate-pulse text-[11px]">(applying...)</span>}
-        </span>
-        <VoicePicker agentId={agentId} accountVoices={accountVoices} selectedId={voiceId} onSelect={handleSelectVoice} />
-      </div>
+      {!hideVoicePicker && (
+        <div className="flex flex-col gap-2">
+          <span className="flex items-center gap-1.5 text-[12px] font-semibold text-text2">
+            <IconVolume size={14} /> Voice - now: <span className="text-text font-bold">{voiceName}</span>
+            {saving && <span className="text-emerald-500 animate-pulse text-[11px]">(applying...)</span>}
+          </span>
+          <VoicePicker agentId={agentId} accountVoices={accountVoices} selectedId={voiceId} onSelect={handleSelectVoice} />
+        </div>
+      )}
 
       <label className="flex flex-col gap-1">
         <span className="text-[12px] font-semibold text-text2">Voice model</span>
@@ -236,9 +278,9 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       </label>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Slider label="Speed" hint="0.7 slow - 1.2 fast" value={draft.speed} min={0.7} max={1.2} step={0.05} onChange={(v) => setDraft({ ...draft, speed: v })} />
-        <Slider label="Stability" hint="Low = expressive, high = steady" value={draft.stability} min={0} max={1} step={0.05} onChange={(v) => setDraft({ ...draft, stability: v })} />
-        <Slider label="Clarity" hint="How closely it matches the voice" value={draft.similarity} min={0} max={1} step={0.05} onChange={(v) => setDraft({ ...draft, similarity: v })} />
+        <Slider label="Speed" hint="0.7 slow - 1.2 fast" value={draft.speed} min={0.7} max={1.2} step={0.01} onChange={(v) => setDraft({ ...draft, speed: v })} />
+        <Slider label="Stability (Tone/Pitch)" hint="Low = expressive pitch, high = steady" value={draft.stability} min={0} max={1} step={0.01} onChange={(v) => setDraft({ ...draft, stability: v })} />
+        <Slider label="Clarity" hint="How closely it matches the voice" value={draft.similarity} min={0} max={1} step={0.01} onChange={(v) => setDraft({ ...draft, similarity: v })} />
       </div>
 
       <div className="rounded-lg bg-bg3 px-3 py-2 text-[12px] text-text2">
@@ -247,10 +289,10 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting }: Props) {
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button onClick={hearGreeting} className="flex items-center gap-1.5 rounded-lg border border-bg4 px-3 py-2 text-[12.5px] font-semibold text-text2">
+        <button type="button" onClick={hearGreeting} className="flex items-center gap-1.5 rounded-lg border border-bg4 px-3 py-2 text-[12.5px] font-semibold text-text2">
           {speaking ? <IconPlayerStop size={14} /> : <IconPlayerPlay size={14} />} {speaking ? "Stop" : "Hear the greeting"}
         </button>
-        <button onClick={save} disabled={!dirty || saving} className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50"
+        <button type="button" onClick={save} disabled={(!dirty && !needsSync) || saving} className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50"
           style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}>
           {saving && <IconLoader2 size={14} className="animate-spin" />} Save voice & brain
         </button>

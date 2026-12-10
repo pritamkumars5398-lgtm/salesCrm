@@ -219,12 +219,35 @@ export async function checkElevenLabs(apiKey: string, agentId: string, callLangu
   return result;
 }
 
+export interface ElevenTuning {
+  llm: string;
+  temperature: number;
+  ttsModel: string;
+  speed: number;
+  stability: number;
+  similarity: number;
+}
+
+/** Default voice & brain preset applied across all workspaces unless customized in DB. */
+export const DEFAULT_ELEVEN_TUNING: ElevenTuning = {
+  llm: "gemini-3.5-flash-lite",
+  temperature: 0.7,
+  ttsModel: "eleven_turbo_v2_5",
+  speed: 0.96,
+  stability: 0.8,
+  similarity: 0.61,
+};
+
 /**
- * Voice settings that make a phone agent sound like a person: speed 0.9, a calm pace (ElevenLabs allows
- * 0.7-1.2), lower stability for natural variation, and a quicker hand-over when the caller stops.
+ * Voice settings that make a phone agent sound like a person, derived from DEFAULT_ELEVEN_TUNING,
+ * plus quicker hand-over when the caller stops.
  */
 export const NATURAL_SPEECH = {
-  tts: { speed: 0.9, stability: 0.35, similarity_boost: 0.8 },
+  tts: {
+    speed: DEFAULT_ELEVEN_TUNING.speed,
+    stability: DEFAULT_ELEVEN_TUNING.stability,
+    similarity_boost: DEFAULT_ELEVEN_TUNING.similarity,
+  },
   turn: { speculative_turn: true },
 } as const;
 
@@ -270,16 +293,20 @@ export async function enableLanguageSwitching(apiKey: string, agentId: string, c
   return r.status >= 200 && r.status < 300 ? { ok: true } : { ok: false, error: errorInfo(r).message };
 }
 
-function phoneAgentConfig(callLanguage: string) {
+function phoneAgentConfig(callLanguage: string, tuning: ElevenTuning = DEFAULT_ELEVEN_TUNING) {
   const language = elevenLanguageCode(callLanguage);
   const sys = (name: string, description: string) => ({ type: "system", name, description, params: { system_tool_type: name } });
   return {
     conversation_config: {
       ...(language ? { agent: { language } } : {}),
       language_presets: switchPresets(language),
-      // Human-like delivery: a touch faster than default (1.0) and less flat, so pace and pitch
-      // vary like a real caller instead of an even read-out.
-      tts: { agent_output_audio_format: "ulaw_8000", ...NATURAL_SPEECH.tts },
+      tts: {
+        agent_output_audio_format: "ulaw_8000",
+        model_id: tuning.ttsModel,
+        speed: tuning.speed,
+        stability: tuning.stability,
+        similarity_boost: tuning.similarity,
+      },
       asr: { user_input_audio_format: "ulaw_8000" },
       turn: { silence_end_call_timeout: 20, ...NATURAL_SPEECH.turn },
     },
@@ -302,28 +329,41 @@ function phoneAgentConfig(callLanguage: string) {
   };
 }
 
-/** Apply the phone-call essentials to an existing agent (keeps its prompt and voice). */
-export async function fixElevenLabsAgent(apiKey: string, agentId: string, callLanguage: string): Promise<{ ok: boolean; error?: string }> {
-  const cfg = phoneAgentConfig(callLanguage);
+/** Apply the phone-call essentials and voice tuning to an existing agent (keeps its prompt and voice). */
+export async function fixElevenLabsAgent(
+  apiKey: string,
+  agentId: string,
+  callLanguage: string,
+  tuning: ElevenTuning = DEFAULT_ELEVEN_TUNING,
+): Promise<{ ok: boolean; error?: string }> {
+  const cfg = phoneAgentConfig(callLanguage, tuning);
   const [tools, current] = await Promise.all([
     ensureCallTools(apiKey),
     el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`),
   ]);
   const existingIds: string[] = current.data?.conversation_config?.agent?.prompt?.tool_ids ?? [];
   const toolIds = [...new Set([...existingIds, ...Object.values(tools.ids)])];
-  const body = {
+  const makeBody = (includeLlm: boolean) => ({
     conversation_config: {
       ...cfg.conversation_config,
       agent: {
         ...(cfg.conversation_config.agent ?? {}),
         first_message: GREETING_VARIABLE,
         dynamic_variables: { dynamic_variable_placeholders: GREETING_PLACEHOLDERS },
-        prompt: { built_in_tools: cfg.builtInTools, tool_ids: toolIds },
+        prompt: {
+          ...(includeLlm ? { llm: tuning.llm } : {}),
+          temperature: tuning.temperature,
+          built_in_tools: cfg.builtInTools,
+          tool_ids: toolIds,
+        },
       },
     },
     platform_settings: cfg.platform_settings,
-  };
-  const r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, { method: "PATCH", body: JSON.stringify(body) });
+  });
+  let r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, { method: "PATCH", body: JSON.stringify(makeBody(true)) });
+  if (r.status >= 400 && r.status !== 401 && r.status !== 403) {
+    r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, { method: "PATCH", body: JSON.stringify(makeBody(false)) });
+  }
   return r.status >= 200 && r.status < 300 ? { ok: true } : { ok: false, error: errorInfo(r).message };
 }
 
@@ -333,12 +373,14 @@ export async function createElevenLabsAgent(
   name: string,
   callLanguage: string,
   voiceId: string = DEFAULT_VOICE_ID,
+  tuning: ElevenTuning = DEFAULT_ELEVEN_TUNING,
 ): Promise<{ ok: boolean; agentId?: string; error?: string }> {
-  const cfg = phoneAgentConfig(callLanguage);
+  const cfg = phoneAgentConfig(callLanguage, tuning);
   const hindi = cfg.conversation_config.agent?.language === "hi";
   const tools = await ensureCallTools(apiKey);
   const newToolIds = Object.values(tools.ids);
-  const build = (modelId?: string) => ({
+  let voice = voiceId;
+  const build = (modelId?: string, includeLlm = true) => ({
     name,
     conversation_config: {
       ...cfg.conversation_config,
@@ -350,6 +392,8 @@ export async function createElevenLabsAgent(
         },
         prompt: {
           prompt: "You are Priya, a friendly business consultant on a phone call. Keep replies short. The CRM sends full instructions for each call.",
+          ...(includeLlm ? { llm: tuning.llm } : {}),
+          temperature: tuning.temperature,
           built_in_tools: cfg.builtInTools,
           ...(newToolIds.length ? { tool_ids: newToolIds } : {}),
         },
@@ -358,22 +402,24 @@ export async function createElevenLabsAgent(
     },
     platform_settings: cfg.platform_settings,
   });
-  let voice = voiceId;
-  // Hindi needs a multilingual voice model; fall back to the account default if that one isn't offered.
-  let r = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build("eleven_flash_v2_5")) });
-  if (r.status >= 400 && r.status !== 401 && r.status !== 403) {
-    r = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build()) });
-  }
+  const tryCreate = async () => {
+    let res = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build(tuning.ttsModel || "eleven_turbo_v2_5", true)) });
+    if (res.status >= 400 && res.status !== 401 && res.status !== 403) {
+      res = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build(tuning.ttsModel || "eleven_turbo_v2_5", false)) });
+    }
+    if (res.status >= 400 && res.status !== 401 && res.status !== 403) {
+      res = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build(undefined, false)) });
+    }
+    return res;
+  };
+  let r = await tryCreate();
   // A new ElevenLabs account doesn't have our default (library) voice: use one of its built-in voices.
   if (r.status >= 400 && /voice.*not found/i.test(errorInfo(r).message)) {
     const premade = (await listAccountVoices(apiKey).catch(() => [])).filter((v) => v.category === "premade");
     const builtIn = premade.find((v) => v.gender === "female") ?? premade[0]; // the default persona is "Priya"
     if (builtIn) {
       voice = builtIn.voiceId;
-      r = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build("eleven_flash_v2_5")) });
-      if (r.status >= 400 && r.status !== 401 && r.status !== 403) {
-        r = await el(apiKey, "/convai/agents/create", { method: "POST", body: JSON.stringify(build()) });
-      }
+      r = await tryCreate();
     }
   }
   if (r.status >= 200 && r.status < 300 && r.data?.agent_id) return { ok: true, agentId: r.data.agent_id };
@@ -508,6 +554,23 @@ export async function speakSample(apiKey: string, voiceId: string, text: string,
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** Add a shared library voice to the ElevenLabs account if not already present, returning its account voiceId. */
+export async function addLibraryVoiceToAccount(
+  apiKey: string,
+  voiceId: string,
+  publicOwnerId: string,
+  voiceName?: string,
+): Promise<string> {
+  const mine = await el(apiKey, `/voices/${encodeURIComponent(voiceId)}`);
+  if (mine.status === 200) return voiceId;
+  const add = await el(apiKey, `/voices/add/${encodeURIComponent(publicOwnerId)}/${encodeURIComponent(voiceId)}`, {
+    method: "POST",
+    body: JSON.stringify({ new_name: (voiceName || "Library voice").slice(0, 60) }),
+  });
+  if (add.status < 200 || add.status >= 300) elFail(add, "Couldn't add that library voice to your ElevenLabs account");
+  return add.data?.voice_id || voiceId;
+}
+
 /**
  * Save brain + voice on the agent. A library voice is first added to the
  * account (agents can only use the account's own voices).
@@ -522,15 +585,7 @@ export async function updateAgentVoiceSetup(
 ): Promise<AgentVoiceSetup> {
   let voiceId = input.voiceId;
   if (voiceId && input.publicOwnerId) {
-    const mine = await el(apiKey, `/voices/${encodeURIComponent(voiceId)}`);
-    if (mine.status !== 200) {
-      const add = await el(apiKey, `/voices/add/${encodeURIComponent(input.publicOwnerId)}/${encodeURIComponent(voiceId)}`, {
-        method: "POST",
-        body: JSON.stringify({ new_name: (input.voiceName || "Library voice").slice(0, 60) }),
-      });
-      if (add.status < 200 || add.status >= 300) elFail(add, "Couldn't add that library voice to your ElevenLabs account");
-      voiceId = add.data?.voice_id || voiceId;
-    }
+    voiceId = await addLibraryVoiceToAccount(apiKey, voiceId, input.publicOwnerId, input.voiceName);
   }
   const clamp = (v: number | undefined, lo: number, hi: number) => (v === undefined || !Number.isFinite(v) ? undefined : Math.min(hi, Math.max(lo, v)));
   const tts: Record<string, unknown> = {};
@@ -551,4 +606,17 @@ export async function updateAgentVoiceSetup(
   const r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, { method: "PATCH", body: JSON.stringify(body) });
   if (r.status < 200 || r.status >= 300) elFail(r, "ElevenLabs didn't accept the change");
   return getAgentVoiceSetup(apiKey, agentId);
+}
+
+/** Best-effort push of DB/default tuning onto an ElevenLabs agent (falls back without llm if restricted). */
+export async function syncAgentTuning(apiKey: string, agentId: string, tuning: ElevenTuning): Promise<void> {
+  try {
+    await updateAgentVoiceSetup(apiKey, agentId, tuning);
+  } catch {
+    try {
+      const { llm: _llm, ...rest } = tuning;
+      void _llm;
+      await updateAgentVoiceSetup(apiKey, agentId, rest);
+    } catch { /* best effort when switching keys/agents */ }
+  }
 }

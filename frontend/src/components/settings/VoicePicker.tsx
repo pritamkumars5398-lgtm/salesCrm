@@ -23,6 +23,14 @@ interface Props {
   accountVoices: VoiceOption[];
   selectedId: string;
   onSelect: (voice: VoiceOption) => void;
+  /** hide the account tab and show only the Pro/Library search (used inside VoicesField) */
+  libraryOnly?: boolean;
+  /** IDs already added/checked in the client list */
+  addedIds?: Set<string>;
+  /** button label when adding instead of switching immediately */
+  actionLabel?: string;
+  /** ID currently being added */
+  busyId?: string | null;
 }
 
 const LANGUAGES = [
@@ -32,7 +40,10 @@ const LANGUAGES = [
 ];
 
 /** Browse voices, hear each one's sample, pick one. Library voices are added to the account on save. */
-export default function VoicePicker({ agentId, accountVoices, selectedId, onSelect }: Props) {
+export default function VoicePicker({
+  agentId, accountVoices, selectedId, onSelect,
+  libraryOnly = false, addedIds, actionLabel = "Use", busyId = null,
+}: Props) {
   const askConfirm = useAppStore((s) => s.askConfirm);
   const [tab, setTab] = useState<"library" | "account">("library");
   const [language, setLanguage] = useState("hi");
@@ -82,34 +93,36 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
   }
 
   const freeCount = accountVoices.filter((v) => (v.category ? v.category === "premade" : v.freeUsersAllowed !== false)).length;
-  const list = tab === "account" ? accountVoices : library;
+  const list = !libraryOnly && tab === "account" ? accountVoices : library;
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-1 rounded-lg bg-bg3 p-1 text-[12px] font-semibold">
-        {([["account", `⚡ Your voices (${freeCount} Free)`], ["library", "★ Indian & Hindi voices (Pro / Library)"]] as const).map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className="flex-1 rounded-md px-2 py-1.5 transition-colors"
-            style={{ background: tab === k ? "var(--color-bg2)" : "transparent", color: tab === k ? "var(--color-text)" : "var(--color-text3)" }}>
-            {label}
-          </button>
-        ))}
-      </div>
+      {!libraryOnly && (
+        <div className="flex gap-1 rounded-lg bg-bg3 p-1 text-[12px] font-semibold">
+          {([["account", `⚡ Your voices (${freeCount} Free)`], ["library", "★ Indian & Hindi voices (Pro / Library)"]] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} className="flex-1 rounded-md px-2 py-1.5 transition-colors"
+              style={{ background: tab === k ? "var(--color-bg2)" : "transparent", color: tab === k ? "var(--color-text)" : "var(--color-text3)" }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {tab === "library" && (
+      {(libraryOnly || tab === "library") && (
         <div className="flex items-center gap-2 rounded-lg bg-purple-500/10 border border-purple-500/25 px-3 py-2 text-[11.5px] text-purple-300">
           <span className="font-extrabold text-[10px] px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 uppercase tracking-wider shrink-0">PRO ONLY</span>
           <span className="leading-snug">Library voices require an ElevenLabs <b>Paid Plan</b> via API. If on ElevenLabs Free tier, use the <b>⚡ FREE</b> premade voices or <b>Google Gemini (100% Free Indian Hindi)</b>.</span>
         </div>
       )}
 
-      {tab === "account" && (
+      {!libraryOnly && tab === "account" && (
         <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11.5px] text-emerald-300">
           <span className="font-extrabold text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 uppercase tracking-wider shrink-0">⚡ FREE VS PRO</span>
           <span>Voices with <b>⚡ FREE</b> work on free accounts. Voices with <b>★ PRO</b> require an ElevenLabs paid plan.</span>
         </div>
       )}
 
-      {tab === "library" && (
+      {(libraryOnly || tab === "library") && (
         <div className="flex flex-wrap gap-2">
           <select className="form-input w-auto py-1.5 text-[12px]" value={language} onChange={(e) => setLanguage(e.target.value)}>
             {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
@@ -132,12 +145,13 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
       <div className="max-h-[300px] overflow-y-auto rounded-xl border border-bg4">
         {list.length === 0 && !loading && <p className="p-3 text-[12px] text-text3">No voices found.</p>}
         {list.map((v) => {
-          const selected = v.voiceId === selectedId;
+          const selected = v.voiceId === selectedId || !!addedIds?.has(v.voiceId);
+          const busy = busyId === v.voiceId;
           const isFree = v.category ? v.category === "premade" : (v.source === "account" && v.freeUsersAllowed !== false);
           return (
             <div key={`${v.source}-${v.voiceId}`} className="flex items-center gap-2 border-b border-bg4 px-3 py-2 last:border-0"
               style={{ background: selected ? "var(--color-primary-subtle)" : "transparent" }}>
-              <button onClick={() => toggle(v)} disabled={!v.previewUrl} aria-label={`Play ${v.name}`}
+              <button type="button" onClick={() => toggle(v)} disabled={!v.previewUrl} aria-label={`Play ${v.name}`}
                 className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-bg3 text-text2 disabled:opacity-40">
                 {playingId === v.voiceId ? <IconPlayerStop size={14} /> : <IconPlayerPlay size={14} />}
               </button>
@@ -157,20 +171,21 @@ export default function VoicePicker({ agentId, accountVoices, selectedId, onSele
                 <p className="truncate text-[11px] text-text3">{[v.gender, v.age, v.accent, v.description].filter(Boolean).join(" · ")}</p>
               </div>
               <button
+                type="button"
                 onClick={async () => {
                   if (!isFree) {
                     const ok = await askConfirm({
-                      title: `Use "${v.name}" anyway?`,
+                      title: `${actionLabel} "${v.name}" anyway?`,
                       message: "This voice needs a paid ElevenLabs plan - on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie - or use Google Gemini.",
-                      confirmLabel: "Use this voice",
+                      confirmLabel: `${actionLabel} this voice`,
                     });
                     if (!ok) return;
                   }
                   onSelect(v);
                 }}
-                disabled={selected}
+                disabled={selected || busy}
                 className="flex items-center gap-1 whitespace-nowrap rounded-md border border-bg4 px-2.5 py-1 text-[11.5px] font-semibold text-text2 disabled:border-transparent disabled:text-emerald-500">
-                {selected ? <><IconCheck size={12} /> Selected</> : "Use"}
+                {busy ? "Adding…" : selected ? <><IconCheck size={12} /> {libraryOnly ? "Added" : "Selected"}</> : actionLabel}
               </button>
             </div>
           );
