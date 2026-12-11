@@ -322,13 +322,26 @@ export async function sendCallWhatsAppDetails(
   callId: string,
   topic: string,
   source: "during_call" | "after_call",
-): Promise<{ ok: boolean; alreadySent?: boolean; channel?: CallDetailsChannel; error?: string }> {
+): Promise<{
+  ok: boolean;
+  alreadySent?: boolean;
+  channel?: CallDetailsChannel;
+  /** True when a Meta template was used and the rich details were also emailed. */
+  alsoEmailed?: boolean;
+  error?: string;
+}> {
   const call = await Call.findById(callId);
   if (!call) return { ok: false, error: "Call not found" };
-  if (call.whatsappSentAt) return { ok: true, alreadySent: true, channel: "whatsapp" };
+  if (call.whatsappSentAt) {
+    return {
+      ok: true,
+      alreadySent: true,
+      channel: "whatsapp",
+      alsoEmailed: !!call.emailSentAt,
+    };
+  }
   // Details already went out on email (prior WhatsApp failure / fallback) — don't claim WhatsApp.
-  if (call.emailSentAt) return { ok: true, alreadySent: true, channel: "email" };
-  if (!call.leadId) return { ok: false, error: "Test calls don't send WhatsApp messages." };
+  if (call.emailSentAt) return { ok: true, alreadySent: true, channel: "email" };  if (!call.leadId) return { ok: false, error: "Test calls don't send WhatsApp messages." };
   const lead = await Lead.findById(call.leadId);
   if (!lead) return { ok: false, error: "Lead not found" };
   const agentId = String(call.agentId);
@@ -450,10 +463,14 @@ export async function sendCallWhatsAppDetails(
           "Meta only allows free-form WhatsApp within 24h of the lead messaging you — set Call follow-up template in Settings → WhatsApp, or we email instead.",
         );
       }
-      // Keep body params conservative: many call templates are 0-param intros.
+      // Meta templates cannot carry our custom call text / links. We only ping WhatsApp
+      // with the approved template, then email the real demo details below.
       await sendWhatsAppTemplate(waCfg, target, templateName, templateLang, []);
       sentVia = "template";
-      storedContent = `[Template: ${templateName}] ${message}`;
+      storedContent =
+        `WhatsApp template "${templateName}" sent (Meta approved copy — not the custom call text).\n` +
+        `Full demo details are emailed when an address is on file.\n\n` +
+        `Draft for after they reply:\n${message}`;
       templateMeta = { templateName, templateLanguage: templateLang };
     } else {
       await sendWhatsAppMessage(waCfg, target, message);
@@ -502,8 +519,22 @@ export async function sendCallWhatsAppDetails(
     event: source === "during_call" ? "WhatsApp details sent during call" : "WhatsApp details sent after call",
     detail: storedContent.slice(0, 2000),
   });
+
+  // Template path cannot deliver custom demo links — always email the rich details too.
+  let alsoEmailed = false;
+  if (sentVia === "template") {
+    const emailed = await sendCallEmailDetails(callId, topic);
+    alsoEmailed = !!emailed.ok;
+    if (!emailed.ok && emailed.error) {
+      await Call.updateOne(
+        { _id: call._id },
+        { $set: { whatsappError: `Template sent on WhatsApp, but email failed: ${emailed.error}`.slice(0, 300) } },
+      );
+    }
+  }
+
   emitLeadUpdate(lead._id);
-  return { ok: true, channel: "whatsapp" };
+  return { ok: true, channel: "whatsapp", alsoEmailed };
 }
 
 /**

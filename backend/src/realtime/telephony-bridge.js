@@ -466,13 +466,21 @@ async function handlePlivoStream(plivoWs, req) {
       const r = await res.json().catch(() => ({}));
       if (r.ok) {
         const viaEmail = r.channel === "email";
-        console.log(`[TelephonyBridge] Call details ${r.alreadySent ? "were already sent" : "sent"} via ${viaEmail ? "email" : "WhatsApp"} for call ${callId}`);
+        console.log(`[TelephonyBridge] Call details ${r.alreadySent ? "were already sent" : "sent"} via ${viaEmail ? "email" : "WhatsApp"}${r.alsoEmailed ? "+email" : ""} for call ${callId}`);
         if (viaEmail) {
           return {
             ok: true,
             text: r.alreadySent
               ? "Already emailed the details earlier in this call (WhatsApp could not deliver)."
               : "WhatsApp could not deliver right now, so the details were emailed instead. Tell the lead to check their email (not WhatsApp).",
+          };
+        }
+        if (r.alsoEmailed) {
+          return {
+            ok: true,
+            text: r.alreadySent
+              ? "Already sent earlier in this call (WhatsApp template + email)."
+              : "Sent a WhatsApp notification template, and emailed the full demo details (website, booking link). Tell them to check email for the demo link — WhatsApp only got a short Difmo intro until they reply.",
           };
         }
         return {

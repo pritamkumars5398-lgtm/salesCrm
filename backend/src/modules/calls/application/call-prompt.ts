@@ -221,7 +221,7 @@ export async function buildCallInstructions(
     "- Never mention any other company or client by name, never offer anything we don't sell, and never invent facts about their business or about our product.",
     `- Goal: understand their situation, then ${playbook.callGoal ? playbook.callGoal.charAt(0).toLowerCase() + playbook.callGoal.slice(1) : "offer a short call with our team"}. If they agree, confirm a convenient day and time.`,
     "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time). Never say you sent something unless the tool succeeded.",
-    "- Read the tool result carefully: if it says the details were emailed instead, tell them to check email (not WhatsApp). Only say WhatsApp when the tool confirms WhatsApp.",
+    "- Read the tool result carefully: if it says emailed instead, or WhatsApp template + email, tell them to check email for the demo link. Only say the full details went on WhatsApp when the tool confirms a normal WhatsApp send.",
     `- If send_whatsapp_details fails entirely, offer email. ${lead?.email
       ? `We have ${lead.email} on file: read it back and ask if that is still the right one. If they say yes, call send_email_details with just the topic. If they give a different address, follow the rule below.`
       : "We have no email address for them, so ask for one."}`,
