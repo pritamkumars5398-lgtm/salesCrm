@@ -258,3 +258,87 @@ export async function listPayments() {
     fake: String(p.razorpayOrderId).startsWith("fake_"), failureReason: p.failureReason,
   }));
 }
+
+/**
+ * Every organization's current subscription for the admin Subscriptions page:
+ * plan, status, expiry, list price, and latest paid plan payment.
+ */
+export async function listSubscriptions() {
+  const clients = await listClients();
+  const orgIds = clients.map((c) => new Types.ObjectId(c.id));
+  const paidPlans = await Payment.find({
+    organizationId: { $in: orgIds },
+    status: "paid",
+    kind: { $ne: "topup" },
+  })
+    .sort({ createdAt: -1 })
+    .select("organizationId planId amount createdAt periodEnd razorpayOrderId")
+    .lean();
+
+  const lastByOrg = new Map<string, (typeof paidPlans)[number]>();
+  const paidCountByOrg = new Map<string, number>();
+  const paidTotalByOrg = new Map<string, number>();
+  for (const p of paidPlans) {
+    const id = String(p.organizationId);
+    paidCountByOrg.set(id, (paidCountByOrg.get(id) ?? 0) + 1);
+    paidTotalByOrg.set(id, (paidTotalByOrg.get(id) ?? 0) + (p.amount ?? 0));
+    if (!lastByOrg.has(id)) lastByOrg.set(id, p);
+  }
+
+  const subscriptions = clients.map((c) => {
+    const last = lastByOrg.get(c.id);
+    const catalog = PLANS[c.purchasedPlan] ?? PLANS.free;
+    const daysLeft =
+      c.expiresAt && c.status !== "expired" && c.purchasedPlan !== "free"
+        ? Math.max(0, Math.ceil((new Date(c.expiresAt).getTime() - Date.now()) / DAY_MS))
+        : null;
+    return {
+      id: c.id,
+      client: c.name,
+      owner: c.owner,
+      plan: c.plan,
+      purchasedPlan: c.purchasedPlan,
+      status: c.status,
+      expiresAt: c.expiresAt,
+      daysLeft,
+      priceINR: catalog.priceINR,
+      workspaces: c.workspaces.length,
+      members: c.members,
+      createdAt: c.createdAt,
+      payments: paidCountByOrg.get(c.id) ?? 0,
+      revenueINR: Math.round((paidTotalByOrg.get(c.id) ?? 0) / 100),
+      lastPayment: last
+        ? {
+            planId: last.planId ?? c.purchasedPlan,
+            amountINR: (last.amount ?? 0) / 100,
+            paidAt: last.createdAt,
+            periodEnd: last.periodEnd ?? null,
+            fake: String(last.razorpayOrderId || "").startsWith("fake_"),
+          }
+        : null,
+    };
+  });
+
+  // Active / ending first, then expired, then free; within each group newest first.
+  const rank: Record<ClientStatus, number> = { active: 0, expiring: 1, expired: 2, free: 3 };
+  subscriptions.sort((a, b) => {
+    const d = rank[a.status] - rank[b.status];
+    if (d !== 0) return d;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const count = (s: ClientStatus) => subscriptions.filter((x) => x.status === s).length;
+  return {
+    summary: {
+      total: subscriptions.length,
+      active: count("active"),
+      expiring: count("expiring"),
+      expired: count("expired"),
+      free: count("free"),
+      mrrINR: subscriptions
+        .filter((s) => s.status === "active" || s.status === "expiring")
+        .reduce((sum, s) => sum + (s.priceINR || 0), 0),
+    },
+    subscriptions,
+  };
+}

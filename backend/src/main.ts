@@ -26,6 +26,14 @@ process.env.WS_NO_BUFFER_UTIL = "true";
 
 async function main() {
   await connectDB();
+  // Warm Razorpay / fake-payment settings (admin panel DB overrides .env).
+  try {
+    const { ensurePaymentSettings } = await import("@/modules/billing/application/payment-config.service");
+    const pay = await ensurePaymentSettings();
+    logger.info(`Payments: mode=${pay.mode} source=${pay.source} keys=${pay.keyId ? "set" : "missing"}`);
+  } catch (err) {
+    logger.warn("Payment config warm-up skipped", err);
+  }
 
   const app = createApp();
   const server = http.createServer(app);

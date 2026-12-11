@@ -1,6 +1,6 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IconClock, IconPlus, IconTrash, IconToggleRight, IconToggleLeft,
   IconPlayerPlay, IconRefresh, IconMail, IconRobot, IconChartBar, IconBolt, IconPencil, IconCheck, IconAlertTriangle, IconX,
@@ -135,6 +135,7 @@ export default function Crons() {
   const [editSchedule, setEditSchedule] = useState<ScheduleState>(DEFAULT_SCHEDULE);
   const [deleteTarget, setDeleteTarget] = useState<CronJob | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const didAutoExpand = useRef(false);
 
   const queryClient = useQueryClient();
   const cronsKey = ["crons", activeAgent?._id];
@@ -145,6 +146,16 @@ export default function Crons() {
     enabled: !!activeAgent,
   });
   useEffect(() => { if (data) setCronJobs(data); }, [data, setCronJobs]);
+  // Open history once for the first schedule that already has runs.
+  useEffect(() => {
+    if (!data || !Array.isArray(data) || didAutoExpand.current) return;
+    const withRuns = data.find((j: CronJob) => (j.runCount ?? 0) > 0);
+    if (withRuns) {
+      setExpandedId(withRuns._id);
+      didAutoExpand.current = true;
+    }
+  }, [data]);
+  useEffect(() => { didAutoExpand.current = false; }, [activeAgent?._id]);
   const refreshJobs = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["crons", activeAgent?._id] });
     queryClient.invalidateQueries({ queryKey: ["cron-runs"] });
@@ -460,12 +471,12 @@ export default function Crons() {
                   <actionCfg.Icon size={18} />
                 </div>
 
-                {/* Info - click to see runs and their leads */}
+                {/* Info - click to see run history and results */}
                 <button
                   type="button"
                   onClick={() => setExpandedId(expandedId === job._id ? null : job._id)}
                   className="flex-1 min-w-0 text-left cursor-pointer"
-                  title="Show runs and the leads they contacted"
+                  title="Show run history and results"
                 >
                   <div className="flex items-center gap-2 mb-0.5">
                     <span className="text-[13.5px] font-semibold">{job.name}</span>
@@ -505,9 +516,13 @@ export default function Crons() {
                       </>
                     )}
                   </div>
-                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--color-text3)" }}>
+                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: expandedId === job._id ? "var(--color-primary)" : "var(--color-text3)" }}>
                     {expandedId === job._id ? <IconChevronUp size={12} /> : <IconChevronDown size={12} />}
-                    {expandedId === job._id ? "Hide runs" : "Show runs & leads"}
+                    {expandedId === job._id
+                      ? "Hide history"
+                      : job.runCount > 0
+                        ? `History & results · ${job.runCount} run${job.runCount === 1 ? "" : "s"}`
+                        : "History & results"}
                   </span>
                 </button>
 

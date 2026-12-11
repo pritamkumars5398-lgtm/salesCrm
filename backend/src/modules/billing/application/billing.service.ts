@@ -4,6 +4,10 @@ import { Payment, IPayment } from "@/infrastructure/db/models/Payment";
 import { PLANS, PlanId } from "@/shared/lib/plans";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
 import { findPack } from "@/shared/lib/topups";
+import {
+  ensurePaymentSettings,
+  getPaymentSettingsSync,
+} from "@/modules/billing/application/payment-config.service";
 
 /**
  * Prepaid plans through Razorpay: each payment buys 30 days of a plan. When
@@ -11,6 +15,8 @@ import { findPack } from "@/shared/lib/topups";
  *
  * A payment is applied exactly once, whichever arrives first - the browser's
  * checkout callback (/api/billing/verify) or Razorpay's webhook.
+ *
+ * Mode + keys: Admin panel (DB) overrides .env. Fake mode skips Razorpay.
  */
 
 export const PLAN_PERIOD_DAYS = 30;
@@ -26,21 +32,25 @@ export class BillingError extends Error {
 }
 
 export function isFakePayment(): boolean {
-  const mode = (process.env.PAYMENT_MODE || "").toLowerCase().trim();
-  return mode === "fake" || mode === "mock" || mode === "test";
+  return getPaymentSettingsSync().mode === "fake";
 }
 
 export function razorpayConfig() {
-  const keyId = process.env.RAZORPAY_KEY_ID || "";
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
-  const fake = isFakePayment();
+  const s = getPaymentSettingsSync();
+  const fake = s.mode === "fake";
   return {
-    keyId,
-    keySecret,
-    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",
-    enabled: fake || !!(keyId && keySecret),
+    keyId: s.keyId,
+    keySecret: s.keySecret,
+    webhookSecret: s.webhookSecret,
+    enabled: fake || !!(s.keyId && s.keySecret),
     mode: fake ? ("fake" as const) : ("real" as const),
   };
+}
+
+/** Warm payment settings from DB before checkout / status reads. */
+export async function readyPaymentConfig() {
+  await ensurePaymentSettings();
+  return razorpayConfig();
 }
 
 export async function applyFakeSubscription(organizationId: string, userId: string, planId: PlanId) {

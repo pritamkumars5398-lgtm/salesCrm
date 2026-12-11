@@ -22,6 +22,7 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 import Button from "@/components/ui/Button";
 import SalesOsLogo from "@/components/ui/SalesOsLogo";
 import RubberField from "@/components/ui/RubberField";
+import CallDemoCards from "@/components/landing/CallDemoCards";
 
 const BRAND = "#1f7a3a";
 const BRAND_DEEP = "#176530";
@@ -118,7 +119,7 @@ const PIPELINE_BARS = [
   { label: "Meetings", short: "Meet", h: 216 },
 ];
 
-const NAV_LINKS = ["Features", "Channels", "How it works"];
+const NAV_LINKS = ["Features", "Channels", "Demos", "How it works"];
 const BALL_SIZE = 54;
 const HIT_RADIUS = 110;
 const MAX_PUSH = 96;
@@ -1135,7 +1136,63 @@ export default function Landing({
         </div>
       </section>
 
-      <section id="how-it-works" style={{ padding: "80px 24px", background: "#f4f7f2" }}>
+      <section
+        id="demos"
+        style={{
+          padding: "88px 24px",
+          background:
+            "radial-gradient(900px 420px at 12% -10%, rgba(31,122,58,0.10), transparent 60%), radial-gradient(700px 380px at 92% 110%, rgba(245,166,35,0.10), transparent 55%), #f4f7f2",
+        }}
+      >
+        <div style={{ maxWidth: 980, margin: "0 auto" }}>
+          <p
+            {...revealProps(0)}
+            style={{
+              ...revealProps(0).style,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              textTransform: "uppercase",
+              color: BRAND,
+              marginBottom: 12,
+            }}
+          >
+            Saved calls
+          </p>
+          <h2
+            {...revealProps(0)}
+            style={{
+              ...revealProps(0).style,
+              fontFamily: "var(--font-display)",
+              fontSize: "clamp(26px, 3.4vw, 38px)",
+              fontWeight: 800,
+              letterSpacing: "-0.035em",
+              marginBottom: 12,
+              color: INK,
+            }}
+          >
+            Real interested leads. Saved calls.
+          </h2>
+          <p
+            {...revealProps(1)}
+            style={{
+              ...revealProps(1).style,
+              fontSize: 15,
+              color: "#6b7280",
+              maxWidth: 540,
+              lineHeight: 1.7,
+              marginBottom: 40,
+            }}
+          >
+            Press play on sample AI calls where the lead showed interest — hotels, clinics, schools — the same outcomes your team can save in the inbox.
+          </p>
+          <div {...revealProps(1)} style={revealProps(1).style}>
+            <CallDemoCards />
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" style={{ padding: "80px 24px", background: "#fff" }}>
         <div style={{ maxWidth: 960, margin: "0 auto" }}>
           <p
             {...revealProps(0)}
@@ -1175,7 +1232,7 @@ export default function Landing({
                   ...revealProps(i).style,
                   padding: 24,
                   borderRadius: 20,
-                  background: "#fff",
+                  background: "#f4f7f2",
                   border: "none",
                 }}
               >

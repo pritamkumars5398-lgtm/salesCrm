@@ -305,7 +305,7 @@ export default function Plans() {
         />
       )}
       {billing && !billing.enabled && (
-        <p className="mb-4 text-[12px] text-text3">Online payments aren&apos;t set up yet - add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server&apos;s .env.</p>
+        <p className="mb-4 text-[12px] text-text3">Online payments aren&apos;t set up yet — ask your admin to enable Razorpay under Admin → Payments.</p>
       )}
       {billing?.mode === "fake" && (
         <div style={{
@@ -321,7 +321,7 @@ export default function Plans() {
           gap: 8,
         }}>
           <span>⚡</span>
-          <span><strong>Fake Payment Mode Active (.env):</strong> Clicking any plan will directly activate the 30-day subscription without Razorpay.</span>
+          <span><strong>Fake payment mode:</strong> Choosing a plan activates 30 days instantly (no Razorpay). Switch to Real under Admin → Payments when you&apos;re ready.</span>
         </div>
       )}
 

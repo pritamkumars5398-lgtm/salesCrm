@@ -20,7 +20,31 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const run = access.record;
 
   const campaign = run.campaignId ? await Campaign.findById(run.campaignId).lean() : null;
-  if (!campaign) return NextResponse.json({ run, campaign: null, leads: [] });
+  if (!campaign) {
+    // Call / non-campaign runs store per-lead outcomes on the CronRun itself.
+    const items = Array.isArray(run.items) ? run.items : [];
+    return NextResponse.json({
+      run: {
+        _id: String(run._id),
+        status: run.status,
+        detail: run.detail,
+        startedAt: run.startedAt,
+        finishedAt: run.finishedAt,
+      },
+      campaign: null,
+      leads: items.map((it, idx) => ({
+        _id: it.leadId ? String(it.leadId) : `item-${idx}`,
+        name: it.name || "-",
+        company: "",
+        contact: it.contact || "",
+        state: it.state || "queued",
+        what: it.what || "",
+        channel: it.channel ?? null,
+        at: it.at ?? null,
+        error: it.error || "",
+      })),
+    });
+  }
 
   const [leads, activities] = await Promise.all([
     Lead.find({ _id: { $in: campaign.leadIds } })

@@ -3,7 +3,7 @@ import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconCalculator, IconArrowLeft, IconShield, IconLogout } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconCalculator, IconArrowLeft, IconShield, IconLogout, IconCreditCard } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import ToastContainer from "@/components/ui/Toast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -11,6 +11,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 const MENU = [
   { href: "/admin", label: "Overview", Icon: IconLayoutDashboard },
   { href: "/admin/clients", label: "Clients", Icon: IconBuildingStore },
+  { href: "/admin/subscriptions", label: "Subscriptions", Icon: IconCreditCard },
   { href: "/admin/pricing", label: "Pricing", Icon: IconCalculator },
   { href: "/admin/platform", label: "Platform keys", Icon: IconKey },
   { href: "/admin/payments", label: "Payments", Icon: IconReceipt },

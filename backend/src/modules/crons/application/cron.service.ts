@@ -19,11 +19,24 @@ import {
   waitForCallSlot,
 } from "@/modules/calls/application/call.service";
 
+export interface CronRunItemResult {
+  leadId?: string | null;
+  name: string;
+  contact: string;
+  state: "queued" | "working" | "contacted" | "failed" | "skipped";
+  what: string;
+  channel: string | null;
+  error: string;
+  at?: Date | null;
+}
+
 export interface CronRunResult {
   ok: boolean;
   detail: string;
   /** outreach campaign started by this run, so the UI can show its leads */
   campaignId?: string;
+  /** Per-lead outcomes for call / non-campaign actions (History panel). */
+  items?: CronRunItemResult[];
 }
 
 /** Minimal shape needed to execute a job (works for hydrated and lean docs). */
@@ -46,7 +59,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * manual "Run now" button. Outreach goes through the campaign pipeline so runs
  * are resumable and can never double-send.
  */
-export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise<CronRunResult> {
+export async function executeCronJob(
+  job: CronJobLike,
+  baseUrl: string,
+  opts?: { runId?: string },
+): Promise<CronRunResult> {
   const agentId = String(job.agentId);
   const agent = await Agent.findById(agentId).lean();
   const batchSize = resolveBatchSize(job);
@@ -100,7 +117,7 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
   }
 
   if (job.action === "call_leads") {
-    return dialUncalledLeads(agentId, batchSize);
+    return dialUncalledLeads(agentId, batchSize, opts?.runId);
   }
 
   if (job.action === "pause_agent") {
@@ -128,11 +145,25 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
   return { ok: true, detail: `Action '${job.action}' acknowledged` };
 }
 
+function leadLabel(lead: { fullName?: string; firstName?: string; lastName?: string; company?: string }): string {
+  const name = lead.fullName || `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim();
+  return name || lead.company || "Lead";
+}
+
+async function persistRunProgress(runId: string | undefined, patch: { detail?: string; items?: CronRunItemResult[] }) {
+  if (!runId) return;
+  const $set: Record<string, unknown> = {};
+  if (patch.detail !== undefined) $set.detail = patch.detail.slice(0, 1000);
+  if (patch.items !== undefined) $set.items = patch.items;
+  if (Object.keys($set).length) await CronRun.updateOne({ _id: runId }, { $set });
+}
+
 /**
  * AI-dial up to `batchSize` never-called leads with a phone number.
  * Respects max concurrent calls; stops on setup/plan/infra fatal errors.
+ * Writes per-lead results onto the CronRun so History can show them live.
  */
-async function dialUncalledLeads(agentId: string, batchSize: number): Promise<CronRunResult> {
+async function dialUncalledLeads(agentId: string, batchSize: number, runId?: string): Promise<CronRunResult> {
   const setupErr = await getVoiceSetupError(agentId);
   if (setupErr) return { ok: false, detail: `Voice isn't ready: ${setupErr}` };
 
@@ -157,29 +188,66 @@ async function dialUncalledLeads(agentId: string, batchSize: number): Promise<Cr
     return { ok: true, detail: `No uncalled leads with a phone number (wanted up to ${batchSize}).` };
   }
 
+  const items: CronRunItemResult[] = leads.map((lead) => ({
+    leadId: String(lead._id),
+    name: leadLabel(lead),
+    contact: String(lead.phone || ""),
+    state: "queued",
+    what: "Waiting to dial",
+    channel: "call",
+    error: "",
+    at: null,
+  }));
+  await persistRunProgress(runId, {
+    detail: `Dialing 0/${leads.length}…`,
+    items,
+  });
+
   let placed = 0;
   let failed = 0;
   let skipped = 0;
   const stopRun = { current: false };
 
-  for (const lead of leads) {
+  const summarize = () => {
+    const parts = [
+      `Called ${placed}/${leads.length}`,
+      failed ? `${failed} failed` : null,
+      skipped ? `${skipped} skipped` : null,
+    ].filter(Boolean);
+    return parts.join(" · ");
+  };
+
+  for (let i = 0; i < leads.length; i++) {
+    const lead = leads[i];
     if (stopRun.current) break;
+
+    items[i] = { ...items[i], state: "working", what: "Dialing…", at: new Date() };
+    await persistRunProgress(runId, { detail: `Dialing ${placed + failed + 1}/${leads.length}…`, items });
 
     // Wait for a free concurrent slot (same as Voice inbox bulk dial).
     const slotErr = await waitForCallSlot(agentId);
     if (slotErr) {
-      skipped += leads.length - placed - failed - skipped;
-      return {
-        ok: true,
-        detail: `Called ${placed}/${leads.length} · ${failed} failed · stopped waiting for a free line (${slotErr})`,
-      };
+      for (let j = i; j < leads.length; j++) {
+        if (items[j].state === "queued" || items[j].state === "working") {
+          items[j] = {
+            ...items[j],
+            state: "skipped",
+            what: `Skipped — no free line (${slotErr})`,
+            at: new Date(),
+          };
+          skipped++;
+        }
+      }
+      return { ok: true, detail: `${summarize()} · stopped waiting for a free line (${slotErr})`, items };
     }
 
     // Double-check live count right before dial (race with another runner).
     const slots = await callSlots(agentId);
     if (slots.live >= slots.max) {
       await sleep(4000);
+      items[i] = { ...items[i], state: "skipped", what: "Skipped — lines busy", at: new Date() };
       skipped++;
+      await persistRunProgress(runId, { detail: summarize(), items });
       continue;
     }
 
@@ -187,27 +255,29 @@ async function dialUncalledLeads(agentId: string, batchSize: number): Promise<Cr
     if (!result.ok) {
       failed++;
       const err = result.error || "Call failed";
+      items[i] = { ...items[i], state: "failed", what: "Call failed", error: err, at: new Date() };
+      await persistRunProgress(runId, { detail: summarize(), items });
       if (/limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge isn't running|Monthly AI call/i.test(err)) {
         stopRun.current = true;
-        return {
-          ok: false,
-          detail: `Called ${placed}/${leads.length} · ${failed} failed — stopped: ${err}`,
-        };
+        for (let j = i + 1; j < leads.length; j++) {
+          if (items[j].state === "queued") {
+            items[j] = { ...items[j], state: "skipped", what: `Stopped — ${err}`, at: new Date() };
+            skipped++;
+          }
+        }
+        return { ok: false, detail: `${summarize()} — stopped: ${err}`, items };
       }
       continue;
     }
 
     placed++;
+    items[i] = { ...items[i], state: "contacted", what: "Call placed", error: "", at: new Date() };
+    await persistRunProgress(runId, { detail: summarize(), items });
     // Give the call a moment to connect (or fail fast) before the next dial.
     await sleep(5000);
   }
 
-  const parts = [
-    `Called ${placed}/${leads.length}`,
-    failed ? `${failed} failed` : null,
-    skipped ? `${skipped} skipped` : null,
-  ].filter(Boolean);
-  return { ok: true, detail: parts.join(" · ") };
+  return { ok: true, detail: summarize(), items };
 }
 
 /**
@@ -277,10 +347,10 @@ export async function runCronJob(
   baseUrl: string,
   trigger: "schedule" | "manual",
 ): Promise<CronRunResult> {
-  const run = await CronRun.create({ jobId: job._id, agentId: job.agentId, trigger, status: "running", startedAt: new Date() });
+  const run = await CronRun.create({ jobId: job._id, agentId: job.agentId, trigger, status: "running", startedAt: new Date(), items: [] });
   let result: CronRunResult;
   try {
-    result = await executeCronJob(job, baseUrl);
+    result = await executeCronJob(job, baseUrl, { runId: String(run._id) });
   } catch (err) {
     result = { ok: false, detail: err instanceof Error ? err.message : String(err) };
   }
@@ -289,6 +359,7 @@ export async function runCronJob(
       status: result.ok ? "done" : "failed",
       detail: result.detail.slice(0, 1000),
       campaignId: result.campaignId ?? null,
+      ...(result.items ? { items: result.items } : {}),
       finishedAt: new Date(),
     },
   });
