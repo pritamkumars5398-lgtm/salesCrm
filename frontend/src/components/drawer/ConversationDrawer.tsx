@@ -16,6 +16,7 @@ import CallConvo from "./CallConvo";
 import PracticeChatModal from "@/components/practice/PracticeChatModal";
 import SoonBadge from "@/components/ui/SoonBadge";
 import { isComingSoonChannel } from "@/lib/constants/coming-soon";
+import { whatsappNeedsTemplate, whatsappSessionHint } from "@/lib/whatsapp-session";
 
 const CHANNEL_TABS: { id: Channel; label: string; Icon: React.ElementType; color: string }[] = [
   { id: "whatsapp", label: "WhatsApp", Icon: IconBrandWhatsapp, color: "#22c97a" },
@@ -293,6 +294,14 @@ export default function ConversationDrawer() {
     const content = textToSubmit.trim();
     const role = sendAs;
     const subject = emailSubject.trim();
+
+    if (channel === "whatsapp" && role === "agent") {
+      const msgs = (conversations[lead._id] ?? []).find((c) => c.channel === "whatsapp")?.messages ?? [];
+      if (whatsappNeedsTemplate(msgs)) {
+        showToast(whatsappSessionHint(true), "error");
+        return;
+      }
+    }
 
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);

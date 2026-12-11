@@ -64,6 +64,7 @@ export async function deliverWhatsAppMessage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         agentId,
+        leadId,
         to: phone,
         text,
         ...(templateName

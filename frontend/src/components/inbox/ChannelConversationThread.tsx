@@ -13,6 +13,7 @@ import WAConvo from "@/components/drawer/WAConvo";
 import { deliverWhatsAppMessage } from "@/lib/api/whatsapp-client";
 import EmailConvo from "@/components/drawer/EmailConvo";
 import SMSConvo from "@/components/drawer/SMSConvo";
+import { whatsappNeedsTemplate, whatsappSessionHint } from "@/lib/whatsapp-session";
 
 interface WaTemplate {
   id: string;
@@ -402,6 +403,16 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     const role = sendAs;
     const subject = emailSubject.trim();
 
+    // Meta: free-form agent WhatsApp only after the lead replies (24h window).
+    if (channel === "whatsapp" && role === "agent") {
+      const msgs = (conversations[lead._id] ?? []).find((c) => c.channel === "whatsapp")?.messages ?? [];
+      if (whatsappNeedsTemplate(msgs)) {
+        showToast("Use a WhatsApp template until the lead replies", "error");
+        void openTemplatePicker();
+        return;
+      }
+    }
+
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     isCurrentlyTyping.current = false;
     sendTypingStatus(false);
@@ -484,7 +495,8 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
   const convos = conversations[lead._id] ?? [];
   const currentConvo = convos.find((c) => c.channel === channel);
   const waMessages = currentConvo?.messages ?? [];
-  const isFirstWhatsApp = channel === "whatsapp" && waMessages.length === 0;
+  // Templates required until the lead replies (and again after the 24h Meta window).
+  const needsWaTemplate = channel === "whatsapp" && whatsappNeedsTemplate(waMessages);
   const activeWaTemplate = waTemplates.find((t) => t.name === selectedTemplate) ?? null;
   const hint = REPLY_HINTS[channel] ?? REPLY_HINTS.whatsapp;
 
@@ -563,12 +575,19 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
             leadTyping={leadTyping}
             onRetry={(msg, index) => {
               if (!activeAgent) return;
+              if (whatsappNeedsTemplate(waMessages) && !msg.meta?.templateName) {
+                showToast("Use a WhatsApp template until the lead replies", "error");
+                void openTemplatePicker();
+                return;
+              }
               deliverWhatsAppMessage({
                 agentId: activeAgent._id,
                 leadId: lead._id,
                 phone: lead.phone,
                 text: msg.content,
                 messageIndex: index,
+                templateName: typeof msg.meta?.templateName === "string" ? msg.meta.templateName : undefined,
+                templateLanguage: typeof msg.meta?.templateLanguage === "string" ? msg.meta.templateLanguage : undefined,
                 updateMessageMeta,
                 setConversations,
                 showToast,
@@ -613,12 +632,12 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
           </div>
         )}
 
-        {channel === "whatsapp" && isFirstWhatsApp && sendAs === "agent" && !showTemplates && (
+        {channel === "whatsapp" && needsWaTemplate && sendAs === "agent" && !showTemplates && (
           <div className="flex items-start gap-2 rounded-[8px] px-3 py-2 mb-2 text-[11.5px] border w-full" style={{ background: "rgba(34,201,122,0.06)", borderColor: "rgba(34,201,122,0.25)", color: "var(--color-text2)" }}>
             <IconBrandWhatsapp size={15} className="mt-0.5 flex-shrink-0" style={{ color: "#22c97a" }} />
             <div className="flex-1 min-w-0">
-              <div className="font-semibold" style={{ color: "var(--color-text)" }}>First WhatsApp message</div>
-              <div className="mt-0.5">Meta only allows free-form chat after the lead replies. Start with an approved template.</div>
+              <div className="font-semibold" style={{ color: "var(--color-text)" }}>Template required</div>
+              <div className="mt-0.5">{whatsappSessionHint(true)}</div>
             </div>
             <button
               type="button"
@@ -752,10 +771,16 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                 }, 1500);
               }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
-              disabled={isLocked}
-              placeholder={isLocked ? "Plan limit exceeded. Upgrade to send more messages." : (sendAs === "lead" ? `Reply as ${lead.fullName.split(" ")[0]}...` : "Type a message...")}
+              disabled={isLocked || (channel === "whatsapp" && needsWaTemplate && sendAs === "agent")}
+              placeholder={
+                isLocked
+                  ? "Plan limit exceeded. Upgrade to send more messages."
+                  : channel === "whatsapp" && needsWaTemplate && sendAs === "agent"
+                    ? "Choose a template until the lead replies…"
+                    : (sendAs === "lead" ? `Reply as ${lead.fullName.split(" ")[0]}...` : "Type a message...")
+              }
               rows={1}
-              className={`flex-1 rounded-[8px] px-3 py-2 text-[12px] outline-none resize-none border transition-colors duration-150 font-[family-name:var(--font-sans)] ${isLocked ? 'cursor-not-allowed opacity-50' : ''}`}
+              className={`flex-1 rounded-[8px] px-3 py-2 text-[12px] outline-none resize-none border transition-colors duration-150 font-[family-name:var(--font-sans)] ${isLocked || (channel === "whatsapp" && needsWaTemplate && sendAs === "agent") ? 'cursor-not-allowed opacity-50' : ''}`}
               style={{ background: "var(--color-bg3)", borderColor: isLocked ? "rgba(239,68,68,0.3)" : "var(--color-bg4)", color: isLocked ? "var(--color-red)" : "var(--color-text)", minHeight: 34, maxHeight: 100 }}
             />
             {channel === "whatsapp" && (
@@ -766,12 +791,12 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
                   disabled={sending || sendingTemplate || isLocked || sendAs !== "agent"}
                   className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors border"
                   style={{
-                    borderColor: showTemplates ? "rgba(34,201,122,0.45)" : "var(--color-bg4)",
-                    background: showTemplates ? "rgba(34,201,122,0.12)" : "var(--color-bg3)",
-                    color: showTemplates ? "#22c97a" : "var(--color-text3)",
+                    borderColor: showTemplates || needsWaTemplate ? "rgba(34,201,122,0.45)" : "var(--color-bg4)",
+                    background: showTemplates || needsWaTemplate ? "rgba(34,201,122,0.12)" : "var(--color-bg3)",
+                    color: showTemplates || needsWaTemplate ? "#22c97a" : "var(--color-text3)",
                     cursor: (sending || sendingTemplate || isLocked || sendAs !== "agent") ? "not-allowed" : "pointer",
                   }}
-                  title="Send approved first-message template"
+                  title={needsWaTemplate ? "Required: send approved Meta template" : "Send approved WhatsApp template"}
                 >
                   <IconTemplate size={15} />
                 </button>
@@ -788,12 +813,19 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
               </>
             )}
             <button
-              onClick={() => sendReply()}
+              onClick={() => {
+                if (channel === "whatsapp" && needsWaTemplate && sendAs === "agent") {
+                  void openTemplatePicker();
+                  return;
+                }
+                sendReply();
+              }}
               disabled={sending || uploading || isLocked}
               className={`w-[34px] h-[34px] rounded-[8px] flex items-center justify-center flex-shrink-0 transition-colors border-none ${isLocked ? 'opacity-50 cursor-not-allowed' : ''}`}
-              style={{ background: (sending || uploading || isLocked) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : "#1f7a3a"), color: isLocked ? "var(--color-text4)" : "#fff", cursor: (sending || uploading || isLocked) ? (isLocked ? "not-allowed" : "wait") : "pointer" }}
+              style={{ background: (sending || uploading || isLocked) ? "var(--color-bg4)" : (sendAs === "lead" ? "#10b981" : needsWaTemplate && sendAs === "agent" ? "#22c97a" : "#1f7a3a"), color: isLocked ? "var(--color-text4)" : "#fff", cursor: (sending || uploading || isLocked) ? (isLocked ? "not-allowed" : "wait") : "pointer" }}
+              title={needsWaTemplate && sendAs === "agent" ? "Choose a template" : "Send"}
             >
-              <IconSend size={14} />
+              {needsWaTemplate && sendAs === "agent" ? <IconTemplate size={14} /> : <IconSend size={14} />}
             </button>
           </div>
         )}
@@ -806,7 +838,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
         />
         <div className="flex items-center gap-1 mt-1 text-[10.5px]" style={{ color: "var(--color-text3)" }}>
           <hint.icon size={13} style={{ color: hint.color }} />
-          {hint.label}
+          {channel === "whatsapp" && sendAs === "agent" ? whatsappSessionHint(needsWaTemplate) : hint.label}
         </div>
       </div>
     </div>
@@ -830,13 +862,13 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
-          aria-label="Send first-time WhatsApp template"
+          aria-label="Send WhatsApp template"
         >
           <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg3)" }}>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: "var(--color-text)" }}>
                 <IconTemplate size={15} style={{ color: "var(--color-whatsapp)" }} />
-                First-time template
+                WhatsApp template
               </div>
               <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>
                 To {lead.fullName}{lead.phone ? ` · ${lead.phone}` : ""}
@@ -854,7 +886,7 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
           </div>
 
           <div className="px-4 py-2 text-[11px] border-b shrink-0" style={{ borderColor: "var(--color-bg4)", color: "var(--color-text3)", background: "var(--color-whatsapp-bg)" }}>
-            Meta requires an approved template for the first message. After the lead replies, you can chat freely.
+            Templates are required until the lead replies (and again after Meta&apos;s 24h window). Then you can chat normally.
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col gap-2 min-h-0">
