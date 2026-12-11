@@ -34,7 +34,12 @@ export async function POST(
     detail = err instanceof Error ? err.message : String(err);
   }
 
-  const nextRunAt = computeNextRun(job.cronExpression);
+  let nextRunAt: Date | undefined;
+  try {
+    nextRunAt = computeNextRun(job.cronExpression);
+  } catch {
+    nextRunAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  }
   const updated = await CronJob.findByIdAndUpdate(
     id,
     { lastRunAt: now, nextRunAt, $inc: { runCount: 1 } },

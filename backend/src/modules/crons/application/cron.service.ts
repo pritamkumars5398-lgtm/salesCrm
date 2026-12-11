@@ -103,22 +103,42 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
 }
 
 /**
- * Turn back on the schedules that Unpublish paused, and give every enabled
- * schedule a fresh nextRunAt (a stale one would fire immediately).
- * Schedules the user switched off themselves stay off. Schedules disabled
- * before `pausedByUnpublish` existed were turned off by the old Unpublish,
- * which re-enabled everything on Publish - so those come back too.
+ * Turn back on the schedules that Unpublish / Draft-create paused, and give
+ * every enabled schedule a fresh nextRunAt (a stale one would fire immediately).
+ *
+ * Armed on Publish:
+ *  - pausedByUnpublish: true (Unpublish, or created while Draft)
+ *  - pausedByUnpublish missing (legacy unpublish before the flag existed)
+ *  - never-run disabled jobs with pausedByUnpublish false (older Draft creates
+ *    that forgot to set the flag — recover so "schedule then publish" works)
+ *
+ * Stay off: schedules the user switched off after a run (or after Publish).
  * Returns how many schedules are armed.
  */
 export async function armSchedules(agentId: string): Promise<number> {
   await CronJob.updateMany(
-    { agentId, enabled: false, $or: [{ pausedByUnpublish: true }, { pausedByUnpublish: { $exists: false } }] },
+    {
+      agentId,
+      enabled: false,
+      $or: [
+        { pausedByUnpublish: true },
+        { pausedByUnpublish: { $exists: false } },
+        { pausedByUnpublish: false, runCount: { $lte: 0 } },
+      ],
+    },
     { $set: { enabled: true } },
   );
   await CronJob.updateMany({ agentId }, { $set: { pausedByUnpublish: false } });
   const jobs = await CronJob.find({ agentId, enabled: true }).lean();
   await Promise.all(
-    jobs.map((j) => CronJob.findByIdAndUpdate(j._id, { nextRunAt: computeNextRun(j.cronExpression) }))
+    jobs.map((j) => {
+      try {
+        return CronJob.findByIdAndUpdate(j._id, { nextRunAt: computeNextRun(j.cronExpression) });
+      } catch (err) {
+        console.error(`[Cron] bad expression on ${j._id}:`, j.cronExpression, err);
+        return null;
+      }
+    }),
   );
   return jobs.length;
 }

@@ -118,9 +118,9 @@ export default function Crons() {
     setForm({ name: "", action: "start_outreach" });
     setSchedule(DEFAULT_SCHEDULE);
     if (startsEnabled) {
-      showToast("Schedule created");
+      showToast("Schedule created — it will run at the next scheduled time");
     } else {
-      showToast("Schedule created (paused because agent is unpublished - it will arm on publish)", "error");
+      showToast("Schedule saved — it will turn on automatically when you publish");
     }
   }
 

@@ -3,8 +3,9 @@ import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { CronJob } from "@/infrastructure/db/models/CronJob";
-import { computeNextRun } from "@/shared/lib/utils/cron";
+import { computeNextRun, isValidCron } from "@/shared/lib/utils/cron";
 import { authorizeRecord } from "@/shared/auth/access-next";
+import { Agent } from "@/infrastructure/db/models/Agent";
 
 async function load(req: Request, id: string) {
   const job = Types.ObjectId.isValid(id) ? await CronJob.findById(id).lean() : null;
@@ -22,12 +23,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (typeof body.name === "string" && body.name.trim()) update.name = body.name.trim().slice(0, 120);
   if (typeof body.action === "string") update.action = body.action;
   if (typeof body.enabled === "boolean") {
-    update.enabled = body.enabled;
-    // An explicit user choice - Publish must not flip it back.
-    update.pausedByUnpublish = false;
+    if (body.enabled === true) {
+      const agent = await Agent.findById(access.record.agentId).select("status").lean();
+      if (!agent || agent.status !== "active") {
+        return NextResponse.json(
+          { error: "Publish the agent first — schedules only run while the workspace is live." },
+          { status: 400 },
+        );
+      }
+      update.enabled = true;
+      update.pausedByUnpublish = false;
+    } else {
+      // Explicit user pause — Publish must not flip it back on.
+      update.enabled = false;
+      update.pausedByUnpublish = false;
+    }
   }
   const expression = typeof body.cronExpression === "string" ? body.cronExpression : access.record.cronExpression;
   if (typeof body.cronExpression === "string" || body.enabled === true) {
+    if (!isValidCron(String(expression))) {
+      return NextResponse.json({ error: "That schedule (cron expression) is not valid." }, { status: 400 });
+    }
     try {
       update.cronExpression = expression;
       update.nextRunAt = computeNextRun(expression);

@@ -182,11 +182,11 @@ export default function ScheduleBuilder({
         />
       )}
 
-      {/* Live preview */}
+      {/* Live preview — times are India Standard Time (same as the runner). */}
       <p className="text-[11.5px]" style={{ color: "var(--color-text3)" }}>
         {state.frequency === "weekly" && state.weekdays.length === 0
           ? "Pick at least one day."
-          : <>Runs: <span className="font-medium text-text2">{describeCron(cron)}</span> <span className="font-mono text-text3">({cron})</span></>}
+          : <>Runs: <span className="font-medium text-text2">{describeCron(cron)}</span> <span className="text-text3">IST</span> <span className="font-mono text-text3">({cron})</span></>}
       </p>
     </div>
   );
