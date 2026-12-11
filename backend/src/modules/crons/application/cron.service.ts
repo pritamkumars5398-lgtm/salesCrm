@@ -1,6 +1,8 @@
 import { Agent } from "@/infrastructure/db/models/Agent";
+import { Call } from "@/infrastructure/db/models/Call";
 import { CronJob } from "@/infrastructure/db/models/CronJob";
 import { CronRun } from "@/infrastructure/db/models/CronRun";
+import { Lead, type ILead } from "@/infrastructure/db/models/Lead";
 import { computeNextRun } from "@/shared/lib/utils/cron";
 import {
   createCampaign,
@@ -10,6 +12,12 @@ import {
   BATCH_SLICE,
 } from "@/modules/campaigns/application/campaign.service";
 import { runFullSync } from "@/modules/scrapers/application/apify.service";
+import {
+  callSlots,
+  getVoiceSetupError,
+  placeAiCall,
+  waitForCallSlot,
+} from "@/modules/calls/application/call.service";
 
 export interface CronRunResult {
   ok: boolean;
@@ -22,7 +30,16 @@ export interface CronRunResult {
 export interface CronJobLike {
   agentId: unknown;
   action: string;
+  batchSize?: number;
 }
+
+function resolveBatchSize(job: CronJobLike): number {
+  const n = typeof job.batchSize === "number" ? job.batchSize : 10;
+  if (!Number.isFinite(n)) return 10;
+  return Math.min(100, Math.max(1, Math.round(n)));
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Execute one cron job's action. Called both by the scheduler endpoint and the
@@ -32,6 +49,7 @@ export interface CronJobLike {
 export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise<CronRunResult> {
   const agentId = String(job.agentId);
   const agent = await Agent.findById(agentId).lean();
+  const batchSize = resolveBatchSize(job);
 
   if (!agent || agent.deletedAt) {
     return { ok: false, detail: "Workspace no longer exists. Skipping." };
@@ -41,19 +59,19 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
   }
 
   if (job.action === "start_outreach") {
-    const campaign = await createCampaign(agentId, "cron");
+    const campaign = await createCampaign(agentId, "cron", { limit: batchSize });
     if (!campaign) return { ok: true, detail: "No eligible leads to contact - every lead with contact info was already contacted, or AI is off for them." };
 
     const { remaining, campaign: fresh } = await processCampaignSlice(String(campaign._id), {
       baseUrl,
-      maxLeads: BATCH_SLICE,
+      maxLeads: Math.min(BATCH_SLICE, batchSize),
     });
     const sent = fresh?.sent ?? 0;
     const failed = fresh?.failed ?? 0;
     return {
       ok: true,
       campaignId: String(campaign._id),
-      detail: `${campaign.total} lead${campaign.total === 1 ? "" : "s"} picked: ${sent} contacted, ${failed} failed${remaining > 0 ? `, ${remaining} still queued (continues automatically)` : ""}.`,
+      detail: `${campaign.total} lead${campaign.total === 1 ? "" : "s"} picked (batch ${batchSize}): ${sent} contacted, ${failed} failed${remaining > 0 ? `, ${remaining} still queued (continues automatically)` : ""}.`,
     };
   }
 
@@ -64,14 +82,14 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
     let outreachNote = "";
     let campaignId: string | undefined;
     if (imported > 0) {
-      const campaign = await createCampaign(agentId, "cron");
+      const campaign = await createCampaign(agentId, "cron", { limit: batchSize });
       if (campaign) {
         campaignId = String(campaign._id);
         const { remaining, campaign: fresh } = await processCampaignSlice(String(campaign._id), {
           baseUrl,
-          maxLeads: BATCH_SLICE,
+          maxLeads: Math.min(BATCH_SLICE, batchSize),
         });
-        outreachNote = ` Outreach started: ${fresh?.sent ?? 0} sent, ${remaining} queued.`;
+        outreachNote = ` Outreach started (batch ${batchSize}): ${fresh?.sent ?? 0} sent, ${remaining} queued.`;
       }
     }
     return {
@@ -79,6 +97,10 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
       campaignId,
       detail: `Imported ${imported} new lead${imported !== 1 ? "s" : ""}.${outreachNote}${notes.length ? ` Notes: ${notes.join("; ")}` : ""}`,
     };
+  }
+
+  if (job.action === "call_leads") {
+    return dialUncalledLeads(agentId, batchSize);
   }
 
   if (job.action === "pause_agent") {
@@ -99,7 +121,93 @@ export async function executeCronJob(job: CronJobLike, baseUrl: string): Promise
     return { ok: true, detail: "Agent resumed" };
   }
 
+  if (job.action === "send_report") {
+    return { ok: true, detail: "Daily report emails are not set up yet — skipped." };
+  }
+
   return { ok: true, detail: `Action '${job.action}' acknowledged` };
+}
+
+/**
+ * AI-dial up to `batchSize` never-called leads with a phone number.
+ * Respects max concurrent calls; stops on setup/plan/infra fatal errors.
+ */
+async function dialUncalledLeads(agentId: string, batchSize: number): Promise<CronRunResult> {
+  const setupErr = await getVoiceSetupError(agentId);
+  if (setupErr) return { ok: false, detail: `Voice isn't ready: ${setupErr}` };
+
+  const calledIds = await Call.distinct("leadId", {
+    agentId,
+    isTest: { $ne: true },
+    leadId: { $type: "objectId" },
+  });
+
+  const leads = await Lead.find({
+    agentId,
+    deletedAt: null,
+    phone: { $nin: [null, ""] },
+    status: { $nin: ["closed", "meeting_booked"] },
+    ...(calledIds.length ? { _id: { $nin: calledIds } } : {}),
+  })
+    .sort({ createdAt: -1 })
+    .limit(batchSize)
+    .lean();
+
+  if (!leads.length) {
+    return { ok: true, detail: `No uncalled leads with a phone number (wanted up to ${batchSize}).` };
+  }
+
+  let placed = 0;
+  let failed = 0;
+  let skipped = 0;
+  const stopRun = { current: false };
+
+  for (const lead of leads) {
+    if (stopRun.current) break;
+
+    // Wait for a free concurrent slot (same as Voice inbox bulk dial).
+    const slotErr = await waitForCallSlot(agentId);
+    if (slotErr) {
+      skipped += leads.length - placed - failed - skipped;
+      return {
+        ok: true,
+        detail: `Called ${placed}/${leads.length} · ${failed} failed · stopped waiting for a free line (${slotErr})`,
+      };
+    }
+
+    // Double-check live count right before dial (race with another runner).
+    const slots = await callSlots(agentId);
+    if (slots.live >= slots.max) {
+      await sleep(4000);
+      skipped++;
+      continue;
+    }
+
+    const result = await placeAiCall({ agentId, lead: lead as unknown as ILead });
+    if (!result.ok) {
+      failed++;
+      const err = result.error || "Call failed";
+      if (/limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge isn't running|Monthly AI call/i.test(err)) {
+        stopRun.current = true;
+        return {
+          ok: false,
+          detail: `Called ${placed}/${leads.length} · ${failed} failed — stopped: ${err}`,
+        };
+      }
+      continue;
+    }
+
+    placed++;
+    // Give the call a moment to connect (or fail fast) before the next dial.
+    await sleep(5000);
+  }
+
+  const parts = [
+    `Called ${placed}/${leads.length}`,
+    failed ? `${failed} failed` : null,
+    skipped ? `${skipped} skipped` : null,
+  ].filter(Boolean);
+  return { ok: true, detail: parts.join(" · ") };
 }
 
 /**

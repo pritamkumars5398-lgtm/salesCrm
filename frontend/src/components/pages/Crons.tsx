@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   IconClock, IconPlus, IconTrash, IconToggleRight, IconToggleLeft,
   IconPlayerPlay, IconRefresh, IconMail, IconRobot, IconChartBar, IconBolt, IconPencil, IconCheck, IconAlertTriangle, IconX,
-  IconChevronDown, IconChevronUp,
+  IconChevronDown, IconChevronUp, IconPhone,
 } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,25 +22,116 @@ const DEFAULT_SCHEDULE: ScheduleState = {
   customCron: "",
 };
 
+const BATCH_CHIPS = [5, 10, 25, 50];
+const BATCH_ACTIONS = new Set(["start_outreach", "sync_apify", "call_leads"]);
+
 const ACTION_OPTIONS = [
-  { value: "start_outreach", label: "Start outreach",  Icon: IconPlayerPlay, color: "#22c97a" },
-  { value: "sync_apify",     label: "Sync lead sources",      Icon: IconRefresh,    color: "#4dabf7" },
-  { value: "send_report",    label: "Send report",     Icon: IconMail,       color: "#f5a623" },
-  { value: "pause_agent",    label: "Pause agent",     Icon: IconRobot,      color: "#ff6b6b" },
-  { value: "resume_agent",   label: "Resume agent",    Icon: IconRobot,      color: "#22c97a" },
+  { value: "call_leads",     label: "Call leads",         Icon: IconPhone,       color: "#f5a623" },
+  { value: "start_outreach", label: "Start outreach",     Icon: IconPlayerPlay,  color: "#22c97a" },
+  { value: "sync_apify",     label: "Sync lead sources",  Icon: IconRefresh,     color: "#4dabf7" },
+  { value: "send_report",    label: "Send report",        Icon: IconMail,        color: "#f5a623" },
+  { value: "pause_agent",    label: "Pause agent",        Icon: IconRobot,       color: "#ff6b6b" },
+  { value: "resume_agent",   label: "Resume agent",       Icon: IconRobot,       color: "#22c97a" },
+];
+
+type FormState = { name: string; action: string; batchSize: number };
+
+const DEFAULT_FORM: FormState = { name: "", action: "call_leads", batchSize: 10 };
+
+type Preset = {
+  id: string;
+  label: string;
+  hint: string;
+  form: FormState;
+  schedule: ScheduleState;
+};
+
+const PRESETS: Preset[] = [
+  {
+    id: "weekday-call-10",
+    label: "Weekday calls ×10",
+    hint: "Mon–Fri 10:00 IST",
+    form: { name: "Weekday morning calls", action: "call_leads", batchSize: 10 },
+    schedule: { frequency: "weekdays", time: "10:00", weekdays: [1], dayOfMonth: 1, customCron: "" },
+  },
+  {
+    id: "daily-outreach-25",
+    label: "Daily outreach ×25",
+    hint: "Every day 09:00 IST",
+    form: { name: "Daily morning outreach", action: "start_outreach", batchSize: 25 },
+    schedule: { frequency: "daily", time: "09:00", weekdays: [1], dayOfMonth: 1, customCron: "" },
+  },
+  {
+    id: "evening-scrape-20",
+    label: "Evening scrape ×20",
+    hint: "Every day 18:00 IST",
+    form: { name: "Evening scrape & contact", action: "sync_apify", batchSize: 20 },
+    schedule: { frequency: "daily", time: "18:00", weekdays: [1], dayOfMonth: 1, customCron: "" },
+  },
 ];
 
 function getActionCfg(action: string) {
   return ACTION_OPTIONS.find((a) => a.value === action) ?? ACTION_OPTIONS[0];
 }
 
+function clampBatch(n: number) {
+  if (!Number.isFinite(n)) return 10;
+  return Math.min(100, Math.max(1, Math.round(n)));
+}
+
+function BatchSizePicker({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>
+        Each run contact
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        {BATCH_CHIPS.map((n) => {
+          const active = value === n;
+          return (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onChange(n)}
+              className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold border cursor-pointer transition-colors"
+              style={{
+                background: active ? "rgba(31,122,58,0.12)" : "var(--color-bg3)",
+                borderColor: active ? "var(--color-primary)" : "var(--color-bg4)",
+                color: active ? "var(--color-primary)" : "var(--color-text2)",
+              }}
+            >
+              {n}
+            </button>
+          );
+        })}
+        <input
+          type="number"
+          min={1}
+          max={100}
+          className="w-[72px] bg-bg2 border border-bg4 rounded-lg px-2 py-1.5 text-text text-[12.5px] outline-none focus:border-indigo-600"
+          value={value}
+          onChange={(e) => onChange(clampBatch(parseInt(e.target.value || "1", 10)))}
+          title="Custom batch size (1–100)"
+        />
+        <span className="text-[11.5px] text-text3">leads</span>
+      </div>
+    </div>
+  );
+}
+
 export default function Crons() {
   const { activeAgent, cronJobs, setCronJobs, addCronJob, updateCronJob, removeCronJob, showToast } = useAppStore();
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: "", action: "start_outreach" });
+  const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [schedule, setSchedule] = useState<ScheduleState>(DEFAULT_SCHEDULE);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ name: "", action: "start_outreach" });
+  const [editForm, setEditForm] = useState<FormState>(DEFAULT_FORM);
   const [editSchedule, setEditSchedule] = useState<ScheduleState>(DEFAULT_SCHEDULE);
   const [deleteTarget, setDeleteTarget] = useState<CronJob | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -69,6 +160,12 @@ export default function Crons() {
   // from serving a stale list back on the next visit.
   function invalidateCrons() {
     queryClient.invalidateQueries({ queryKey: ["crons", activeAgent?._id] });
+  }
+
+  function applyPreset(p: Preset) {
+    setForm(p.form);
+    setSchedule(p.schedule);
+    setShowForm(true);
   }
 
   if (loading) {
@@ -104,6 +201,7 @@ export default function Crons() {
         name: form.name.trim(),
         cronExpression,
         action: form.action,
+        batchSize: clampBatch(form.batchSize),
         enabled: startsEnabled,
       }),
     });
@@ -115,7 +213,7 @@ export default function Crons() {
     addCronJob(job);
     invalidateCrons();
     setShowForm(false);
-    setForm({ name: "", action: "start_outreach" });
+    setForm(DEFAULT_FORM);
     setSchedule(DEFAULT_SCHEDULE);
     if (startsEnabled) {
       showToast("Schedule created — it will run at the next scheduled time");
@@ -129,12 +227,17 @@ export default function Crons() {
       showToast("Cannot enable schedules when the agent is unpublished. Please publish the agent from the top bar first.", "error");
       return;
     }
-    await crmFetch(`/api/crons/${job._id}`, {
+    const res = await crmFetch(`/api/crons/${job._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: !job.enabled }),
     });
-    updateCronJob(job._id, { enabled: !job.enabled });
+    const updated = await res.json().catch(() => null);
+    if (!res.ok) {
+      showToast(updated?.error ?? "Couldn't update schedule", "error");
+      return;
+    }
+    updateCronJob(job._id, { enabled: !job.enabled, nextRunAt: updated?.nextRunAt });
     invalidateCrons();
     showToast(job.enabled ? "Schedule paused" : "Schedule enabled");
   }
@@ -182,7 +285,11 @@ export default function Crons() {
 
   function startEdit(job: CronJob) {
     const parsed = parseCron(job.cronExpression);
-    setEditForm({ name: job.name, action: job.action });
+    setEditForm({
+      name: job.name,
+      action: job.action,
+      batchSize: clampBatch(job.batchSize ?? 10),
+    });
     setEditSchedule({
       frequency: parsed.frequency,
       time: parsed.time,
@@ -206,10 +313,25 @@ export default function Crons() {
     const res = await crmFetch(`/api/crons/${job._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: editForm.name.trim(), cronExpression, action: editForm.action }),
+      body: JSON.stringify({
+        name: editForm.name.trim(),
+        cronExpression,
+        action: editForm.action,
+        batchSize: clampBatch(editForm.batchSize),
+      }),
     });
     const updated = await res.json();
-    updateCronJob(job._id, { name: updated.name, cronExpression: updated.cronExpression, action: updated.action, nextRunAt: updated.nextRunAt });
+    if (!res.ok) {
+      showToast(updated?.error ?? "Couldn't update schedule", "error");
+      return;
+    }
+    updateCronJob(job._id, {
+      name: updated.name,
+      cronExpression: updated.cronExpression,
+      action: updated.action,
+      batchSize: updated.batchSize,
+      nextRunAt: updated.nextRunAt,
+    });
     invalidateCrons();
     setEditingId(null);
     showToast("Schedule updated");
@@ -219,15 +341,33 @@ export default function Crons() {
     return describeCron(expr);
   }
 
+  const showBatchFor = (action: string) => BATCH_ACTIONS.has(action);
+
   return (
     <div className="p-6">
       <div className="flex items-center justify-between gap-4 mb-5">
         <p className="m-0 text-[13px]" style={{ color: "var(--color-text3)" }}>
-          Automate agent actions on a cron schedule
+          Automate calls and outreach on a schedule (times in IST)
         </p>
         <button className="inline-flex items-center justify-center gap-1.5 px-4 py-[9px] rounded-xl text-[13px] font-semibold bg-gradient-to-br from-indigo-600 to-indigo-500 !border-none !text-white hover:brightness-105 transition-all duration-200 ease-out" onClick={() => setShowForm((v) => !v)}>
           <IconPlus size={15} /> New schedule
         </button>
+      </div>
+
+      {/* One-click presets */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        {PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => applyPreset(p)}
+            className="text-left px-3.5 py-2.5 rounded-xl border cursor-pointer transition-colors hover:bg-bg3"
+            style={{ background: "var(--color-bg2)", borderColor: "var(--color-bg4)" }}
+          >
+            <div className="text-[12.5px] font-semibold text-text">{p.label}</div>
+            <div className="text-[11px] text-text3 mt-0.5">{p.hint}</div>
+          </button>
+        ))}
       </div>
 
       {/* Create form */}
@@ -244,7 +384,7 @@ export default function Crons() {
               <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Name</label>
               <input
                 className="w-full bg-bg2 border border-bg4 rounded-xl px-3 py-2.5 text-text text-[13.5px] outline-none transition-all duration-200 focus:border-indigo-600 placeholder:text-text3"
-                placeholder="e.g. Daily morning outreach"
+                placeholder="e.g. Weekday morning calls"
                 value={form.name}
                 onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               />
@@ -261,6 +401,11 @@ export default function Crons() {
                 ))}
               </select>
             </div>
+            {showBatchFor(form.action) && (
+              <div className="col-span-2">
+                <BatchSizePicker value={form.batchSize} onChange={(n) => setForm((p) => ({ ...p, batchSize: n }))} />
+              </div>
+            )}
             <div className="flex flex-col gap-1.5 col-span-2">
               <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Schedule</label>
               <ScheduleBuilder state={schedule} onChange={setSchedule} />
@@ -284,7 +429,7 @@ export default function Crons() {
           <IconClock size={36} className="mx-auto mb-3" style={{ color: "var(--color-text3)" }} />
           <p className="text-[14px] font-medium mb-1">No schedules yet</p>
           <p className="text-[12px]" style={{ color: "var(--color-text3)" }}>
-            Create a schedule to automate your agent - e.g. start outreach every weekday at 9 AM.
+            Try a preset above — e.g. weekday calls ×10 — or create your own.
           </p>
         </div>
       )}
@@ -293,6 +438,8 @@ export default function Crons() {
         {cronJobs.map((job) => {
           const actionCfg = getActionCfg(job.action);
           const isEditing = editingId === job._id;
+          const batch = clampBatch(job.batchSize ?? 10);
+          const showBatch = showBatchFor(job.action);
           return (
             <div
               key={job._id}
@@ -329,10 +476,16 @@ export default function Crons() {
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tracking-wide uppercase border border-emerald-500/20 bg-emerald-50 text-emerald-600 text-[10px]">Active</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-[12px]" style={{ color: "var(--color-text3)" }}>
+                  <div className="flex items-center gap-3 text-[12px] flex-wrap" style={{ color: "var(--color-text3)" }}>
                     <span className="font-mono">{describeExpression(job.cronExpression)}</span>
                     <span>·</span>
                     <span>{actionCfg.label}</span>
+                    {showBatch && (
+                      <>
+                        <span>·</span>
+                        <span className="font-semibold" style={{ color: actionCfg.color }}>{batch} leads / run</span>
+                      </>
+                    )}
                     {job.lastRunAt && (
                       <>
                         <span>·</span>
@@ -434,6 +587,11 @@ export default function Crons() {
                       ))}
                     </select>
                   </div>
+                  {showBatchFor(editForm.action) && (
+                    <div className="col-span-2">
+                      <BatchSizePicker value={editForm.batchSize} onChange={(n) => setEditForm((p) => ({ ...p, batchSize: n }))} />
+                    </div>
+                  )}
                   <div className="flex flex-col gap-1.5 col-span-2">
                     <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>Schedule</label>
                     <ScheduleBuilder state={editSchedule} onChange={setEditSchedule} />

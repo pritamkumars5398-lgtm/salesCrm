@@ -21,7 +21,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   const update: Record<string, unknown> = {};
   if (typeof body.name === "string" && body.name.trim()) update.name = body.name.trim().slice(0, 120);
-  if (typeof body.action === "string") update.action = body.action;
+  if (typeof body.action === "string") {
+    const ACTIONS = ["start_outreach", "sync_apify", "call_leads", "send_report", "pause_agent", "resume_agent"];
+    if (!ACTIONS.includes(body.action)) {
+      return NextResponse.json({ error: "That action is not valid." }, { status: 400 });
+    }
+    update.action = body.action;
+  }
+  if (body.batchSize !== undefined) {
+    const n = typeof body.batchSize === "number" ? body.batchSize : parseInt(String(body.batchSize), 10);
+    if (!Number.isFinite(n) || n < 1 || n > 100) {
+      return NextResponse.json({ error: "Batch size must be between 1 and 100." }, { status: 400 });
+    }
+    update.batchSize = Math.round(n);
+  }
   if (typeof body.enabled === "boolean") {
     if (body.enabled === true) {
       const agent = await Agent.findById(access.record.agentId).select("status").lean();

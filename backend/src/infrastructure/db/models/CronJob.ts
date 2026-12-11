@@ -1,13 +1,21 @@
 import mongoose, { Schema, Document, Model, Types } from "mongoose";
 import { defineModel } from "./define-model";
 
-export type CronAction = "start_outreach" | "sync_apify" | "send_report" | "pause_agent" | "resume_agent";
+export type CronAction =
+  | "start_outreach"
+  | "sync_apify"
+  | "call_leads"
+  | "send_report"
+  | "pause_agent"
+  | "resume_agent";
 
 export interface ICronJob extends Document {
   agentId: Types.ObjectId;
   name: string;
   cronExpression: string;
   action: CronAction;
+  /** How many leads to contact/call per run (outreach, scrape+outreach, call_leads). */
+  batchSize: number;
   enabled: boolean;
   lastRunAt?: Date;
   nextRunAt?: Date;
@@ -25,9 +33,10 @@ const CronJobSchema = new Schema<ICronJob>(
     cronExpression: { type: String, required: true },
     action:         {
       type: String,
-      enum: ["start_outreach", "sync_apify", "send_report", "pause_agent", "resume_agent"],
+      enum: ["start_outreach", "sync_apify", "call_leads", "send_report", "pause_agent", "resume_agent"],
       required: true,
     },
+    batchSize: { type: Number, default: 10, min: 1, max: 100 },
     enabled:   { type: Boolean, default: true },
     lastRunAt: { type: Date },
     nextRunAt: { type: Date },

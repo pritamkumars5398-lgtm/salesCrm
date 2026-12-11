@@ -124,6 +124,8 @@ export interface CronJob {
   name: string;
   cronExpression: string;
   action: string;
+  /** Leads to contact/call each run (outreach, scrape+outreach, call_leads). */
+  batchSize?: number;
   enabled: boolean;
   lastRunAt?: string;
   nextRunAt?: string;
