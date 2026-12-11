@@ -84,14 +84,28 @@ function splitTextIntoLetters(root: HTMLElement) {
     const value = textNode.textContent ?? "";
     if (!value) continue;
     const frag = document.createDocumentFragment();
-    for (const ch of value) {
-      const span = document.createElement("span");
-      span.textContent = ch;
-      span.dataset.rubberLetter = "1";
-      span.style.display = "inline-block";
-      span.style.whiteSpace = "pre";
-      span.style.transformOrigin = "50% 50%";
-      frag.appendChild(span);
+    // Letters of one word sit inside a no-wrap word span, and the spaces stay
+    // plain text, so lines only break between words (never "pipelin / e").
+    for (const part of value.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        frag.appendChild(document.createTextNode(part));
+        continue;
+      }
+      const word = document.createElement("span");
+      word.dataset.rubberWord = "1";
+      word.style.display = "inline-block";
+      word.style.whiteSpace = "nowrap";
+      for (const ch of part) {
+        const span = document.createElement("span");
+        span.textContent = ch;
+        span.dataset.rubberLetter = "1";
+        span.style.display = "inline-block";
+        span.style.whiteSpace = "pre";
+        span.style.transformOrigin = "50% 50%";
+        word.appendChild(span);
+      }
+      frag.appendChild(word);
     }
     textNode.parentNode?.replaceChild(frag, textNode);
   }

@@ -213,7 +213,8 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
   if (record.kind === "topup") {
     // Add the units to the organization's balance - they never expire.
     if (!record.topUpField || !record.topUpUnits) throw new BillingError(400, "This top-up has no pack details.");
-    await Organization.updateOne({ _id: orgId }, { $inc: { [`topUpCredits.${record.topUpField}`]: record.topUpUnits } });
+    const field = record.topUpField === "credits" ? "topUpCredits.credits" : `topUpCredits.${record.topUpField}`;
+    await Organization.updateOne({ _id: orgId }, { $inc: { [field]: record.topUpUnits } });
     return claimed;
   }
   if (!record.planId) throw new BillingError(400, "This payment has no plan.");

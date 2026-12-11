@@ -7,7 +7,8 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { Conversation } from "@/infrastructure/db/models/Conversation";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { eventEmitter } from "@/shared/events/event-bus";
-import { checkUsageLimit } from "@/shared/lib/usage-check";
+import { checkUsageLimit, consumeCredits } from "@/shared/lib/usage-check";
+import { callMinutesFromSeconds, creditsFor } from "@/shared/lib/credits";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { makePlivoCall, normalizeDialableNumber, hangupPlivoCall, cancelPlivoRequest } from "@/infrastructure/providers/plivo.provider";
 import { getVoiceConfig, VoiceConfig, getSettingsMap, getWhatsAppConfig } from "@/modules/settings/application/settings.service";
@@ -152,8 +153,9 @@ export async function placeAiCall(opts: {
   if (!isTest) {
     const windowError = outsideCallWindow(cfg);
     if (windowError) return { ok: false, status: 400, error: windowError };
+    // Reserve 1 billable minute (20 credits). Extra minutes settle when the call ends.
     if (!(await checkUsageLimit(agentId, "callsMade", 1))) {
-      return { ok: false, status: 403, error: "Monthly AI call limit reached for your plan." };
+      return { ok: false, status: 403, error: "Not enough credits for an AI call (need 20 credits / minute). Buy credits or upgrade your plan." };
     }
   }
 
@@ -239,11 +241,34 @@ export async function placeAiCall(opts: {
       agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "call",
       event: "AI Call Started", detail: `Dialing +${to} from +${from}`,
     });
-    await Usage.findOneAndUpdate({ agentId, month: currentMonth() }, { $inc: { callsMade: 1 } }, { upsert: true });
+    await Usage.findOneAndUpdate(
+      { agentId, month: currentMonth() },
+      { $inc: { callsMade: 1, callMinutes: 1 } },
+      { upsert: true },
+    );
     emitLeadUpdate(lead._id);
   }
 
   return { ok: true, status: 200, call: (await Call.findById(call._id))! };
+}
+
+/** After hangup: charge any minutes beyond the 1-minute reserve and record callMinutes. */
+async function settleCallMinuteCredits(call: ICall) {
+  if (call.isTest || !call.agentId) return;
+  const sec = call.billDurationSec || call.durationSec || 0;
+  const minutes = callMinutesFromSeconds(sec);
+  if (minutes <= 1) return;
+  const extraMin = minutes - 1;
+  const agentId = String(call.agentId);
+  const ok = await consumeCredits(agentId, creditsFor("callsMade", extraMin));
+  if (!ok) {
+    console.warn(`[Call] insufficient credits to settle ${extraMin} extra min for call ${call._id}`);
+  }
+  await Usage.findOneAndUpdate(
+    { agentId, month: currentMonth() },
+    { $inc: { callMinutes: extraMin } },
+    { upsert: true },
+  );
 }
 
 /** Why this agent can't place AI calls right now, or null when it can (publish preflight). */
@@ -769,6 +794,8 @@ export async function markCallEnded(call: ICall, params: Record<string, string>)
       hangupCause: params.HangupCauseName || params.HangupCause || undefined,
     },
   });
+  const ended = await Call.findById(call._id);
+  if (ended) await settleCallMinuteCredits(ended).catch((e) => console.error("[Call] credit settle failed:", e));
   emitLeadUpdate(call.leadId);
 
   if (status === "completed" && !call.bridgeEndedAt) {

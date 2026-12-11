@@ -22,8 +22,19 @@ export interface IOrganization extends Document {
    * a new company must never send from, or spend on, the platform's accounts.
    */
   usesPlatformCredentials: boolean;
-  /** bought top-up units per feature, used once the monthly plan limit runs out; never expire */
-  topUpCredits?: { callsMade?: number; messagesSent?: number; smsSent?: number; emailsSent?: number; leadsScraped?: number; assistantTokens?: number };
+  /**
+   * Bought top-up units. Prefer `topUpCredits.credits` (unified wallet).
+   * Legacy per-feature keys remain for older purchases.
+   */
+  topUpCredits?: {
+    credits?: number;
+    callsMade?: number;
+    messagesSent?: number;
+    smsSent?: number;
+    emailsSent?: number;
+    leadsScraped?: number;
+    assistantTokens?: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,6 +48,7 @@ const OrganizationSchema = new Schema<IOrganization>(
     customLimits: { type: String, default: "" },
     usesPlatformCredentials: { type: Boolean, default: false },
     topUpCredits: {
+      credits:      { type: Number, default: 0 },
       callsMade:    { type: Number, default: 0 },
       messagesSent: { type: Number, default: 0 },
       smsSent:      { type: Number, default: 0 },

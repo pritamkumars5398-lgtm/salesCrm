@@ -1,29 +1,26 @@
 "use client";
 import { useState } from "react";
-import { IconPhone, IconBrandWhatsapp, IconMessage, IconMail, IconUsers, IconPlus, IconSparkles } from "@tabler/icons-react";
-import { TOPUP_PACKS, FEATURE_LABEL, TOPUP_FIELDS, type TopUpField, type TopUpCredits } from "@/lib/topups";
+import { IconCoins, IconPlus } from "@tabler/icons-react";
+import { TOPUP_PACKS, creditPackHint, type TopUpCredits } from "@/lib/topups";
+import { CREDIT_RATE_LABELS } from "@/lib/credits";
 import { buyTopUp } from "@/lib/topup-checkout";
 import { useAppStore } from "@/store/useAppStore";
 
-export const FEATURE_ICON: Record<TopUpField, { Icon: React.ElementType; color: string }> = {
-  callsMade: { Icon: IconPhone, color: "#f5a623" },
-  messagesSent: { Icon: IconBrandWhatsapp, color: "#22c97a" },
-  smsSent: { Icon: IconMessage, color: "#cc99ff" },
-  emailsSent: { Icon: IconMail, color: "#4dabf7" },
-  leadsScraped: { Icon: IconUsers, color: "var(--color-primary)" },
-  assistantTokens: { Icon: IconSparkles, color: "#1f7a3a" },
-};
-
-/** Packs to buy, grouped by feature. `only` limits it to one feature (used in the limit popup). */
-export default function TopUpPacks({ credits, canBuy, only, onBought }: {
+/** Buy unified credit packs for the shared wallet. */
+export default function TopUpPacks({
+  credits,
+  canBuy,
+  onBought,
+}: {
   credits?: Partial<TopUpCredits>;
   canBuy: boolean;
-  only?: TopUpField;
+  /** @deprecated per-feature filter — ignored; wallet is shared */
+  only?: string;
   onBought?: () => void;
 }) {
   const { activeAgent, showToast } = useAppStore();
   const [busy, setBusy] = useState<string | null>(null);
-  const fields = only ? [only] : TOPUP_FIELDS.filter((f) => TOPUP_PACKS.some((p) => p.field === f));
+  const left = credits?.credits ?? 0;
 
   async function buy(packId: string) {
     if (!activeAgent || busy) return;
@@ -34,43 +31,61 @@ export default function TopUpPacks({ credits, canBuy, only, onBought }: {
   }
 
   return (
-    <div className={`grid gap-3 ${only ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}`}>
-      {fields.map((field) => {
-        const { Icon, color } = FEATURE_ICON[field];
-        const left = credits?.[field] ?? 0;
-        return (
-          <div key={field} className="rounded-xl border border-bg4 bg-bg2 p-4 flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${color}1f`, color }}>
-                <Icon size={16} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[13.5px] font-bold text-text m-0">{FEATURE_LABEL[field].name}</p>
-                <p className="text-[11.5px] text-text3 m-0">{left > 0 ? `${left.toLocaleString("en-IN")} extra left` : "No extra credits"}</p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {TOPUP_PACKS.filter((p) => p.field === field).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={!canBuy || !!busy}
-                  onClick={() => buy(p.id)}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-bg4 bg-bg3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
-                >
-                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-text">
-                    <IconPlus size={13} /> {p.units.toLocaleString("en-IN")} {FEATURE_LABEL[field].unit}
-                  </span>
-                  <span className="text-[13px] font-bold" style={{ color: "var(--color-primary)" }}>
-                    {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-      {!canBuy && <p className="text-[12px] text-text3 m-0 sm:col-span-2 lg:col-span-3">Only the organization owner can buy top-ups.</p>}
+    <div className="flex flex-col gap-4">
+      <div className="rounded-xl border border-bg4 bg-bg2 p-4 flex items-center gap-3">
+        <span
+          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+          style={{ background: "rgba(245,158,11,0.15)", color: "#f59e0b" }}
+        >
+          <IconCoins size={20} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[14px] font-bold text-text m-0">Credit wallet</p>
+          <p className="text-[12.5px] text-text3 m-0">
+            {left > 0
+              ? `${left.toLocaleString("en-IN")} purchased credits left (never expire)`
+              : "No purchased credits — buy a pack when the monthly grant runs out"}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {TOPUP_PACKS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            disabled={!canBuy || !!busy}
+            onClick={() => buy(p.id)}
+            className="flex flex-col gap-2 px-4 py-4 rounded-xl border border-bg4 bg-bg2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
+          >
+            <span className="flex items-center gap-1.5 text-[15px] font-bold text-text">
+              <IconPlus size={14} /> {p.units.toLocaleString("en-IN")} credits
+            </span>
+            <span className="text-[12px] text-text3">{creditPackHint(p.units)}</span>
+            <span className="text-[14px] font-bold mt-1" style={{ color: "var(--color-primary)" }}>
+              {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-xl border border-bg4 bg-bg3 p-3">
+        <p className="text-[11.5px] font-semibold uppercase tracking-wide text-text3 m-0 mb-2">How credits are spent</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {(Object.keys(CREDIT_RATE_LABELS) as (keyof typeof CREDIT_RATE_LABELS)[]).map((k) => {
+            const r = CREDIT_RATE_LABELS[k];
+            return (
+              <p key={k} className="text-[12.5px] text-text2 m-0">
+                <strong className="text-text">{r.credits}</strong> / {r.unit} · {r.label}
+              </p>
+            );
+          })}
+        </div>
+      </div>
+
+      {!canBuy && (
+        <p className="text-[12px] text-text3 m-0">Only the organization owner can buy credit packs.</p>
+      )}
     </div>
   );
 }

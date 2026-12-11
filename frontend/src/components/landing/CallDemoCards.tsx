@@ -1,9 +1,54 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { IconPlayerPlayFilled, IconPlayerPauseFilled, IconFlame, IconPhone } from "@tabler/icons-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { themeVars } from "@/components/landing/themeVars";
+import { IconPlayerPlayFilled, IconPlayerPauseFilled, IconFlame } from "@tabler/icons-react";
 
-const BRAND = "#1f7a3a";
-const INK = "#122016";
+const BRAND = "var(--cd-brand)";
+const INK = "var(--cd-ink)";
+const LINE = "rgba(var(--cd-k), 0.08)";
+/**
+ * Light values are the original colours; dark follows the site dark palette (globals.css).
+ * Scoped to #demos so the section heading and background in Landing.tsx follow too.
+ * --cd-g / --cd-k are rgb triplets for tints and lines.
+ */
+const THEME_CSS = themeVars("#demos", {
+  light: {
+    "--cd-section": "#f4f7f2",
+    "--cd-brand": "#1f7a3a",
+    "--cd-play-hover": "#176530",
+    "--cd-ink": "#122016",
+    "--cd-text2": "#374151",
+    "--cd-text3": "#4b5563",
+    "--cd-muted": "#6b7280",
+    "--cd-surface": "#fff",
+    "--cd-hover": "#f6f8f6",
+    "--cd-bar": "#dfe3e0",
+    "--cd-dotc": "#c4c9c5",
+    "--cd-warn": "#b45309",
+    "--cd-ai": "#eef6ef",
+    "--cd-lead": "#f4f2ed",
+    "--cd-g": "31, 122, 58",
+    "--cd-k": "18, 32, 22",
+  },
+  dark: {
+    "--cd-section": "#0b120e",
+    "--cd-brand": "#3db85a",
+    "--cd-play-hover": "#5ed078",
+    "--cd-ink": "#f2f7f3",
+    "--cd-text2": "#d5e0d8",
+    "--cd-text3": "#b7c6bb",
+    "--cd-muted": "#9aafa0",
+    "--cd-surface": "#121a14",
+    "--cd-hover": "#18221b",
+    "--cd-bar": "#2c3a30",
+    "--cd-dotc": "#4a5a4f",
+    "--cd-warn": "#fbbf24",
+    "--cd-ai": "rgba(61, 184, 90, 0.12)",
+    "--cd-lead": "#1c271f",
+    "--cd-g": "61, 184, 90",
+    "--cd-k": "255, 255, 255",
+  },
+});
 
 type Turn = { role: "ai" | "lead"; text: string; at: number };
 
@@ -16,69 +61,88 @@ export type CallDemo = {
   durationSec: number;
   outcome: string;
   summary: string;
+  tags: string[];
   audioSrc: string;
   wave: number[];
   turns: Turn[];
 };
 
-/** Static “saved interested” call demos for the marketing site. */
+/**
+ * Real CRM call recordings: Deepu Bhai, Rajdeep Kumar, Deepu Sharma
+ * (downloaded from Plivo into /public/demos).
+ */
 export const CALL_DEMOS: CallDemo[] = [
   {
-    id: "hotel-ease",
-    company: "Lakeview Residency",
-    person: "Ankit Mehra",
-    industry: "Hotels",
-    city: "Udaipur",
-    durationSec: 41,
-    outcome: "Meeting booked",
-    summary: "Owner asked for a demo of room status + OTA sync. Booked a 20‑min call for Thursday.",
-    audioSrc: "/demos/hotel-ease.mp3",
-    wave: [0.2, 0.35, 0.55, 0.4, 0.7, 0.45, 0.3, 0.65, 0.8, 0.5, 0.35, 0.55, 0.9, 0.6, 0.4, 0.25, 0.5, 0.75, 0.55, 0.35, 0.6, 0.45, 0.7, 0.5, 0.3, 0.55, 0.4, 0.65, 0.5, 0.35, 0.25, 0.45, 0.7, 0.55, 0.4, 0.6],
+    id: "deepu-bhai-deeputech",
+    company: "DeepuTech",
+    person: "Deepu Bhai",
+    industry: "Software / services",
+    city: "India",
+    durationSec: 173,
+    outcome: "Interested",
+    summary:
+      "Talked through WhatsApp lead flow and manual appointment booking, then asked for demo details on WhatsApp and confirmed the number.",
+    tags: ["Demo asked", "Details sent on WhatsApp"],
+    audioSrc: "/demos/deepu-bhai-deeputech.mp3",
+    wave: [0.25, 0.4, 0.55, 0.7, 0.45, 0.35, 0.6, 0.8, 0.5, 0.4, 0.55, 0.35, 0.65, 0.75, 0.5, 0.3, 0.45, 0.6, 0.85, 0.55, 0.4, 0.5, 0.35, 0.7, 0.55, 0.4, 0.3, 0.5, 0.65, 0.45, 0.55, 0.7, 0.4, 0.35, 0.5, 0.6, 0.45, 0.7, 0.55, 0.3, 0.5, 0.65],
     turns: [
-      { role: "ai", at: 0, text: "Hi Ankit, this is Priya from HotelEase — we help 20–80 room hotels keep bookings and room status in one place. Do you have a minute?" },
-      { role: "lead", at: 9, text: "Yes, tell me quickly — we still use Excel for rooms." },
-      { role: "ai", at: 15, text: "Got it. Hotels like yours usually lose time updating OTAs by hand. We sync booking.com and make.com status live. Would a short demo this week help?" },
-      { role: "lead", at: 28, text: "Interesting. Thursday afternoon works — send me WhatsApp details." },
-      { role: "ai", at: 34, text: "Perfect — I’ve noted Thursday 3pm and I’ll WhatsApp the link now. Thanks Ankit!" },
+      { role: "ai", at: 0, text: "गुड आफ्टरनून जी!" },
+      { role: "lead", at: 3, text: "Hello." },
+      { role: "ai", at: 6, text: "जी, hello! आप कैसे हैं?" },
+      { role: "lead", at: 10, text: "जी, बढ़िया।" },
+      { role: "ai", at: 14, text: "DeepuTech में आपके यहाँ काम किस तरह चल रहा है, अभी सबसे ज्यादा leads कैसे आ रहे हैं?" },
+      { role: "lead", at: 28, text: "अभी तो leads के through आ रहे हैं।" },
+      { role: "lead", at: 55, text: "WhatsApp, WhatsApp." },
+      { role: "lead", at: 95, text: "Appointment booking." },
+      { role: "lead", at: 130, text: "Send me on WhatsApp." },
+      { role: "ai", at: 145, text: "मैंने WhatsApp पर details और quick demo link भेज दिया है।" },
     ],
   },
   {
-    id: "dental-care",
-    company: "SmileCraft Dental",
-    person: "Dr. Neha Shah",
-    industry: "Healthcare",
-    city: "Ahmedabad",
-    durationSec: 39,
-    outcome: "High intent",
-    summary: "Asked about WhatsApp appointment reminders and pricing. Wants a trial on two chairs first.",
-    audioSrc: "/demos/dental-care.mp3",
-    wave: [0.3, 0.5, 0.4, 0.65, 0.55, 0.35, 0.7, 0.45, 0.55, 0.8, 0.4, 0.3, 0.6, 0.75, 0.5, 0.35, 0.45, 0.65, 0.55, 0.4, 0.7, 0.5, 0.35, 0.55, 0.45, 0.3, 0.6, 0.5, 0.4, 0.55, 0.7, 0.45, 0.35, 0.5, 0.6, 0.4],
+    id: "rajdeep-cloths-145",
+    company: "Cloths Garments",
+    person: "Rajdeep Kumar",
+    industry: "Apparel / retail",
+    city: "India",
+    durationSec: 145,
+    outcome: "Exploring",
+    summary:
+      "Discussed WhatsApp appointment volume (10 to 15 a day) and manual confirmations, and stayed on for the full automation pitch.",
+    tags: ["Heard full pitch", "WhatsApp booking"],
+    audioSrc: "/demos/rajdeep-cloths-145.mp3",
+    wave: [0.3, 0.5, 0.4, 0.65, 0.55, 0.35, 0.7, 0.45, 0.55, 0.8, 0.4, 0.3, 0.6, 0.75, 0.5, 0.35, 0.45, 0.65, 0.55, 0.4, 0.7, 0.5, 0.35, 0.55, 0.45, 0.3, 0.6, 0.5, 0.4, 0.55, 0.7, 0.45, 0.35, 0.5, 0.6, 0.4, 0.55, 0.75, 0.5, 0.35],
     turns: [
-      { role: "ai", at: 0, text: "Namaste Doctor, I’m calling from CareDesk — we send WhatsApp reminders so patients show up. Is this a good time?" },
-      { role: "lead", at: 8, text: "Hmm, we do have no-shows. How does it work?" },
-      { role: "ai", at: 14, text: "You share tomorrow’s list; we message patients in Gujarati or English and flag confirmations. Clinics cut no-shows about 30%." },
-      { role: "lead", at: 26, text: "Okay, I’m interested — can we trial on two chairs? Send pricing on WhatsApp." },
-      { role: "ai", at: 33, text: "Absolutely — I’ll send the trial pack and pricing now. Thank you, Doctor." },
+      { role: "ai", at: 0, text: "नमस्ते जी! मैं Divya, Difmo Software Company से बोल रही हूँ। अभी दो मिनट बात हो सकती है?" },
+      { role: "lead", at: 8, text: "हाँ, हो सकती है।" },
+      { role: "lead", at: 18, text: "Appointments." },
+      { role: "ai", at: 25, text: "Cloths Garments के लिए WhatsApp पर appointment booking को automated करके customers को instantly confirm करा देते हैं।" },
+      { role: "lead", at: 42, text: "10 से 15." },
+      { role: "lead", at: 70, text: "अभी manual confirm करते हैं।" },
+      { role: "lead", at: 95, text: "हाँ, बताओ।" },
+      { role: "ai", at: 110, text: "हम 24/7 automated WhatsApp booking सिस्टम बनाते हैं जो appointments automatically confirm कर देते हैं।" },
     ],
   },
   {
-    id: "school-erp",
-    company: "Greenfield Public School",
-    person: "Suresh Iyer",
-    industry: "Education",
-    city: "Coimbatore",
-    durationSec: 49,
-    outcome: "Callback + interested",
-    summary: "Principal wants fee reminders + parent WhatsApp. Asked for a callback with the trustee on Monday.",
-    audioSrc: "/demos/school-erp.mp3",
-    wave: [0.25, 0.4, 0.55, 0.7, 0.45, 0.35, 0.6, 0.8, 0.5, 0.4, 0.55, 0.35, 0.65, 0.75, 0.5, 0.3, 0.45, 0.6, 0.85, 0.55, 0.4, 0.5, 0.35, 0.7, 0.55, 0.4, 0.3, 0.5, 0.65, 0.45, 0.55, 0.7, 0.4, 0.35, 0.5, 0.6],
+    id: "deepu-sharma-sr",
+    company: "SR Enterprises",
+    person: "Deepu Sharma",
+    industry: "Local business",
+    city: "India",
+    durationSec: 126,
+    outcome: "Interested",
+    summary:
+      "No website yet. Asked for a professional site and WhatsApp automation, and requested a 30-minute follow-up call.",
+    tags: ["Follow-up booked", "Website + WhatsApp"],
+    audioSrc: "/demos/deepu-sharma-sr.mp3",
+    wave: [0.2, 0.35, 0.55, 0.4, 0.7, 0.45, 0.3, 0.65, 0.8, 0.5, 0.35, 0.55, 0.9, 0.6, 0.4, 0.25, 0.5, 0.75, 0.55, 0.35, 0.6, 0.45, 0.7, 0.5, 0.3, 0.55, 0.4, 0.65, 0.5, 0.35, 0.25, 0.45, 0.7, 0.55, 0.4, 0.6, 0.5, 0.35, 0.7, 0.45],
     turns: [
-      { role: "ai", at: 0, text: "Good morning Sir, this is Kavya from SchoolDesk. We help schools collect fees and message parents on WhatsApp. Am I speaking with the principal?" },
-      { role: "lead", at: 10, text: "Yes. We already have an ERP — why change?" },
-      { role: "ai", at: 16, text: "You don’t have to replace it. We sit on top for fee dues and daily parent updates. Many CBSE schools keep their ERP and add us for WhatsApp." },
-      { role: "lead", at: 30, text: "That sounds useful. Can you call Monday with our trustee on the line?" },
-      { role: "ai", at: 37, text: "Of course — Monday 11am with you and the trustee. I’ll send a calendar note on WhatsApp." },
-      { role: "lead", at: 44, text: "Good. We’re interested if the trustee agrees." },
+      { role: "ai", at: 0, text: "नमस्ते! मैं प्रिया बोल रही हूँ DIFMO से। क्या मेरी बात SR Enterprises से हो रही है?" },
+      { role: "lead", at: 6, text: "Yeah." },
+      { role: "ai", at: 10, text: "क्या मेरी बात मिस्टर दीपू शर्मा से हो रही है?" },
+      { role: "lead", at: 16, text: "जी।" },
+      { role: "lead", at: 40, text: "अभी कोई platform नहीं है। मैं सोच रहा था website के लिए।" },
+      { role: "ai", at: 55, text: "हम custom website बनाते हैं, साथ ही WhatsApp automation भी करते हैं।" },
+      { role: "lead", at: 95, text: "हाँ, call का 30 मिनट set कर दीजिएगा।" },
     ],
   },
 ];
@@ -88,37 +152,37 @@ function fmt(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function DemoPlayer({
-  demo,
-  active,
-  onActivate,
-  index,
-}: {
-  demo: CallDemo;
-  active: boolean;
-  onActivate: () => void;
-  index: number;
-}) {
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+/** "3 calls · 7.4 min · 2 interested", worked out from the data above. */
+export function callStats(demos: CallDemo[]) {
+  const totalMin = demos.reduce((s, d) => s + d.durationSec, 0) / 60;
+  const interested = demos.filter((d) => d.outcome.toLowerCase() === "interested").length;
+  return { calls: demos.length, minutes: totalMin.toFixed(1), interested };
+}
+
+export default function CallDemoCards() {
+  const [sel, setSel] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
-  const [duration, setDuration] = useState(demo.durationSec);
-  const [entered, setEntered] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [dur, setDur] = useState(CALL_DEMOS[0].durationSec);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // One shared audio element, so only one call can ever play at a time.
   useEffect(() => {
-    const id = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
-  useEffect(() => {
-    const audio = new Audio(demo.audioSrc);
-    audio.preload = "metadata";
-    audioRef.current = audio;
-
-    const onTime = () => setT(audio.currentTime);
+    const a = new Audio();
+    a.preload = "metadata";
+    a.src = CALL_DEMOS[0].audioSrc;
+    audioRef.current = a;
+    const onTime = () => setT(a.currentTime);
     const onMeta = () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
+      if (Number.isFinite(a.duration) && a.duration > 0) setDur(a.duration);
     };
     const onEnded = () => {
       setPlaying(false);
@@ -126,276 +190,407 @@ function DemoPlayer({
     };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-
-    audio.addEventListener("timeupdate", onTime);
-    audio.addEventListener("loadedmetadata", onMeta);
-    audio.addEventListener("ended", onEnded);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-
+    a.addEventListener("timeupdate", onTime);
+    a.addEventListener("loadedmetadata", onMeta);
+    a.addEventListener("ended", onEnded);
+    a.addEventListener("play", onPlay);
+    a.addEventListener("pause", onPause);
     return () => {
-      audio.pause();
-      audio.removeEventListener("timeupdate", onTime);
-      audio.removeEventListener("loadedmetadata", onMeta);
-      audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener("play", onPlay);
-      audio.removeEventListener("pause", onPause);
+      a.pause();
+      a.removeEventListener("timeupdate", onTime);
+      a.removeEventListener("loadedmetadata", onMeta);
+      a.removeEventListener("ended", onEnded);
+      a.removeEventListener("play", onPlay);
+      a.removeEventListener("pause", onPause);
       audioRef.current = null;
     };
-  }, [demo.audioSrc]);
+  }, []);
 
-  useEffect(() => {
-    if (!active && playing) {
-      audioRef.current?.pause();
-    }
-  }, [active, playing]);
+  const play = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (a.ended) a.currentTime = 0;
+    a.play().catch(() => {
+      /* autoplay / gesture quirks */
+    });
+  };
 
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 90);
-    return () => clearInterval(id);
-  }, [playing]);
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (playing) a.pause();
+    else play();
+  };
 
-  async function toggle() {
-    onActivate();
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
-      audio.pause();
+  const pick = (i: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (i === sel) {
+      toggle();
       return;
     }
-    try {
-      if (audio.ended || audio.currentTime >= duration - 0.05) audio.currentTime = 0;
-      await audio.play();
-    } catch {
-      /* autoplay / gesture quirks */
-    }
-  }
+    a.pause();
+    a.src = CALL_DEMOS[i].audioSrc;
+    setSel(i);
+    setT(0);
+    setDur(CALL_DEMOS[i].durationSec);
+    play();
+  };
 
-  const progress = duration > 0 ? Math.min(1, t / duration) : 0;
-  const liveTurn = [...demo.turns].reverse().find((x) => x.at <= t) ?? demo.turns[0];
-  const bars = useMemo(() => demo.wave, [demo.wave]);
+  const seekTo = (frac: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    const next = Math.max(0, Math.min(1, frac)) * dur;
+    a.currentTime = next;
+    setT(next);
+  };
+
+  const demo = CALL_DEMOS[sel];
+  const progress = dur > 0 ? Math.min(1, t / dur) : 0;
+  const stats = callStats(CALL_DEMOS);
+
+  // Transcript: the line being spoken now and the two before it.
+  const spoken = demo.turns.filter((x) => x.at <= t);
+  const shown = spoken.length >= 3 ? spoken.slice(-3) : demo.turns.slice(0, 3);
+  const live = spoken[spoken.length - 1];
+
+  const onWaveClick = (e: MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    seekTo((e.clientX - r.left) / r.width);
+  };
+  const onWaveKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight") seekTo((t + 5) / dur);
+    else if (e.key === "ArrowLeft") seekTo((t - 5) / dur);
+    else return;
+    e.preventDefault();
+  };
 
   return (
-    <div
-      style={{
-        borderRadius: 22,
-        background: "#fff",
-        border: active ? `1.5px solid ${BRAND}` : "1px solid rgba(18,32,22,0.07)",
-        boxShadow: active
-          ? "0 22px 48px -28px rgba(31,122,58,0.5), 0 0 0 4px rgba(31,122,58,0.08)"
-          : "0 14px 32px -26px rgba(18,32,22,0.28)",
-        padding: "20px 20px 18px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 14,
-        height: "100%",
-        position: "relative",
-        overflow: "hidden",
-        opacity: entered ? 1 : 0,
-        transform: entered ? "translateY(0) scale(1)" : "translateY(28px) scale(0.97)",
-        transition:
-          "opacity 0.55s cubic-bezier(.22,1,.36,1), transform 0.55s cubic-bezier(.22,1,.36,1), box-shadow 0.35s ease, border-color 0.35s ease",
-        transitionDelay: `${index * 90}ms`,
-      }}
-      onMouseEnter={(e) => {
-        if (!active) e.currentTarget.style.transform = "translateY(-4px)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = entered ? "translateY(0)" : "translateY(28px)";
-      }}
-    >
-      {playing && (
-        <span
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            background:
-              "radial-gradient(120% 80% at 0% 0%, rgba(31,122,58,0.07), transparent 55%)",
-            pointerEvents: "none",
-            animation: "demoGlow 2.4s ease-in-out infinite",
-          }}
-        />
-      )}
+    <div>
+      <style>{THEME_CSS}</style>
+      <div className="cd-stats">
+        <span><b>{stats.calls}</b> calls</span>
+        <span className="cd-dot" />
+        <span><b>{stats.minutes}</b> min</span>
+        <span className="cd-dot" />
+        <span><b>{stats.interested}</b> interested</span>
+      </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", position: "relative" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                fontSize: 11,
-                fontWeight: 700,
-                color: "#b45309",
-                background: "rgba(245,166,35,0.14)",
-                borderRadius: 999,
-                padding: "3px 9px",
-                animation: playing ? "demoBadgePulse 1.6s ease-in-out infinite" : undefined,
-              }}
-            >
+      <div className="cd-grid">
+        {/* Featured player */}
+        <article className="cd-player" aria-live="polite">
+          <header className="cd-head">
+            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+              <span className="cd-avatar cd-avatar--lg">{initials(demo.person)}</span>
+              <div style={{ minWidth: 0 }}>
+                <p className="cd-company">{demo.company}</p>
+                <p className="cd-sub">
+                  {demo.person} · {demo.industry}
+                </p>
+              </div>
+            </div>
+            <span className="cd-status">
               <IconFlame size={12} /> {demo.outcome}
             </span>
-            <span style={{ fontSize: 11.5, color: "#6b7280" }}>
-              {demo.industry} · {demo.city}
-            </span>
+          </header>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 22 }}>
+            <button type="button" onClick={toggle} className="cd-play" aria-label={playing ? "Pause call" : "Play call"}>
+              {playing ? <IconPlayerPauseFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
+            </button>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                className="cd-wave"
+                role="slider"
+                tabIndex={0}
+                aria-label="Seek in call"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(dur)}
+                aria-valuenow={Math.round(t)}
+                aria-valuetext={`${fmt(t)} of ${fmt(dur)}`}
+                onClick={onWaveClick}
+                onKeyDown={onWaveKey}
+              >
+                {demo.wave.map((h, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      height: `${Math.max(14, h * 100)}%`,
+                      background: (i + 0.5) / demo.wave.length <= progress ? BRAND : "var(--cd-bar)",
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="cd-times">
+                <span>{fmt(t)}</span>
+                <span>{fmt(dur)}</span>
+              </div>
+            </div>
           </div>
-          <p style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: INK }}>
-            {demo.company}
+
+          <p className="cd-summary">{demo.summary}</p>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
+            {demo.tags.map((tag) => (
+              <span key={tag} className="cd-tag">
+                {tag}
+              </span>
+            ))}
+          </div>
+
+          <div className="cd-transcript">
+            <p className="cd-label">Transcript</p>
+            {shown.map((turn) => (
+              <div
+                key={`${demo.id}-${turn.at}`}
+                className={`cd-bubble cd-bubble--${turn.role}${live && turn.at === live.at && playing ? " is-live" : ""}`}
+              >
+                <span className="cd-who">{turn.role === "ai" ? "AI agent" : demo.person}</span>
+                {turn.text}
+              </div>
+            ))}
+          </div>
+        </article>
+
+        {/* Call list */}
+        <aside className="cd-list">
+          <p className="cd-label" style={{ padding: "4px 6px 8px" }}>
+            From your voice inbox
           </p>
-          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#6b7280" }}>{demo.person}</p>
-        </div>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "#6b7280", whiteSpace: "nowrap" }}>{fmt(duration)}</span>
+          {CALL_DEMOS.map((d, i) => {
+            const isSel = i === sel;
+            const isPlaying = isSel && playing;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => pick(i)}
+                className={`cd-row${isSel ? " is-sel" : ""}`}
+                aria-pressed={isSel}
+                aria-label={`${isPlaying ? "Pause" : "Play"} call with ${d.company}`}
+              >
+                <span className="cd-avatar">{initials(d.person)}</span>
+                <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                  <span className="cd-row-company">{d.company}</span>
+                  <span className="cd-row-sub">
+                    <span className="cd-status-dot" style={{ background: d.outcome === "Interested" ? BRAND : "#f59e0b" }} />
+                    {d.outcome} · {d.person}
+                  </span>
+                </span>
+                {isPlaying ? (
+                  <span className="cd-eq" aria-hidden>
+                    {[0, 1, 2, 3].map((n) => (
+                      <span key={n} style={{ animationDelay: `${n * 0.13}s` }} />
+                    ))}
+                  </span>
+                ) : (
+                  <span className="cd-dur">{fmt(d.durationSec)}</span>
+                )}
+              </button>
+            );
+          })}
+        </aside>
       </div>
 
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: "#4b5563", position: "relative" }}>{demo.summary}</p>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 10, position: "relative" }}>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={playing ? "Pause demo" : "Play demo"}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            border: "none",
-            cursor: "pointer",
-            background: BRAND,
-            color: "#fff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            boxShadow: playing ? "0 0 0 6px rgba(31,122,58,0.18)" : "0 8px 18px -10px rgba(31,122,58,0.65)",
-            transform: playing ? "scale(1.04)" : "scale(1)",
-            transition: "box-shadow 0.25s ease, transform 0.25s ease",
-            animation: playing ? "demoPlayPulse 1.8s ease-in-out infinite" : undefined,
-          }}
-        >
-          {playing ? <IconPlayerPauseFilled size={17} /> : <IconPlayerPlayFilled size={17} />}
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 2.5, height: 40 }}>
-            {bars.map((h, i) => {
-              const filled = i / bars.length <= progress;
-              const liveBoost = playing ? 0.55 + 0.45 * Math.abs(Math.sin((tick + i * 1.7) * 0.55)) : 1;
-              const heightPct = Math.max(16, Math.min(100, h * 100 * (filled && playing ? liveBoost : 1)));
-              return (
-                <span
-                  key={i}
-                  style={{
-                    flex: 1,
-                    height: `${heightPct}%`,
-                    borderRadius: 3,
-                    background: filled ? BRAND : "rgba(31,122,58,0.16)",
-                    transition: playing ? "height 0.09s linear, background 0.12s" : "background 0.2s, height 0.35s ease",
-                    opacity: filled ? 1 : 0.85,
-                  }}
-                />
-              );
-            })}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 5, fontSize: 11, fontFamily: "var(--font-mono)", color: "#9ca3af" }}>
-            <span>{fmt(t)}</span>
-            <span>{fmt(duration)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div
-        key={`${demo.id}-${liveTurn.at}-${liveTurn.role}`}
-        style={{
-          borderRadius: 14,
-          background: liveTurn.role === "ai" ? "#f0f7ef" : "#f7f5f0",
-          padding: "12px 14px",
-          minHeight: 78,
-          position: "relative",
-          animation: "demoTranscriptIn 0.38s cubic-bezier(.22,1,.36,1)",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-          <IconPhone size={12} style={{ color: liveTurn.role === "ai" ? BRAND : "#b45309" }} />
-          <span
-            style={{
-              fontSize: 10.5,
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              color: liveTurn.role === "ai" ? BRAND : "#b45309",
-            }}
-          >
-            {liveTurn.role === "ai" ? "AI agent" : "Lead"}
-          </span>
-          {playing && (
-            <span style={{ display: "inline-flex", gap: 3, marginLeft: 4 }}>
-              {[0, 1, 2].map((n) => (
-                <span
-                  key={n}
-                  style={{
-                    width: 3,
-                    height: 10,
-                    borderRadius: 2,
-                    background: liveTurn.role === "ai" ? BRAND : "#b45309",
-                    animation: `demoEq 0.7s ease-in-out ${n * 0.12}s infinite`,
-                  }}
-                />
-              ))}
-            </span>
-          )}
-        </div>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: INK }}>“{liveTurn.text}”</p>
-      </div>
-    </div>
-  );
-}
-
-export default function CallDemoCards() {
-  const [activeId, setActiveId] = useState(CALL_DEMOS[0].id);
-
-  return (
-    <>
       <style>{`
-        @keyframes demoGlow {
-          0%, 100% { opacity: 0.55; }
-          50% { opacity: 1; }
+        .cd-stats {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 18px;
+          padding: 7px 14px;
+          border-radius: 999px;
+          background: var(--cd-surface);
+          font-size: 13px;
+          color: var(--cd-text2);
         }
-        @keyframes demoPlayPulse {
-          0%, 100% { box-shadow: 0 0 0 6px rgba(31,122,58,0.16); }
-          50% { box-shadow: 0 0 0 12px rgba(31,122,58,0.08); }
+        .cd-stats b { font-weight: 700; color: ${INK}; }
+        .cd-dot { width: 3px; height: 3px; border-radius: 999px; background: var(--cd-dotc); }
+        .cd-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+          gap: 16px;
+          align-items: start;
         }
-        @keyframes demoBadgePulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.04); }
+        .cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .cd-player {
+          background: var(--cd-surface);
+          border-radius: 20px;
+          padding: 24px;
         }
-        @keyframes demoTranscriptIn {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
+        .cd-avatar {
+          width: 38px;
+          height: 38px;
+          flex-shrink: 0;
+          border-radius: 999px;
+          background: rgba(var(--cd-g), 0.1);
+          color: ${BRAND};
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 12.5px;
+          font-weight: 700;
         }
-        @keyframes demoEq {
-          0%, 100% { transform: scaleY(0.45); opacity: 0.55; }
-          50% { transform: scaleY(1); opacity: 1; }
+        .cd-avatar--lg { width: 46px; height: 46px; font-size: 14px; }
+        .cd-company {
+          margin: 0;
+          font-family: var(--font-display);
+          font-size: 20px;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          color: ${INK};
+        }
+        .cd-sub { margin: 3px 0 0; font-size: 13px; color: var(--cd-text3); }
+        .cd-status {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          flex-shrink: 0;
+          font-size: 11.5px;
+          font-weight: 700;
+          color: var(--cd-warn);
+          background: rgba(245,166,35,0.14);
+          border-radius: 999px;
+          padding: 4px 10px;
+        }
+        .cd-play {
+          width: 52px;
+          height: 52px;
+          flex-shrink: 0;
+          border-radius: 999px;
+          border: none;
+          cursor: pointer;
+          background: ${BRAND};
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.15s ease, background 0.2s ease;
+        }
+        .cd-play:hover { background: var(--cd-play-hover); }
+        .cd-play:active { transform: scale(0.96); }
+        .cd-wave {
+          height: 64px;
+          display: flex;
+          align-items: center;
+          gap: 3px;
+          cursor: pointer;
+          border-radius: 8px;
+          outline: none;
+        }
+        .cd-wave:focus-visible { box-shadow: 0 0 0 2px rgba(var(--cd-g), 0.35); }
+        .cd-wave span {
+          flex: 1;
+          border-radius: 3px;
+          transition: background 0.15s linear;
+        }
+        .cd-times {
+          display: flex;
+          justify-content: space-between;
+          margin-top: 6px;
+          font-family: var(--font-mono);
+          font-size: 11.5px;
+          color: var(--cd-muted);
+        }
+        .cd-summary { margin: 20px 0 0; font-size: 14.5px; line-height: 1.6; color: ${INK}; }
+        .cd-tag {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: ${BRAND};
+          background: rgba(var(--cd-g), 0.09);
+          border-radius: 999px;
+          padding: 3px 10px;
+        }
+        .cd-label {
+          margin: 0;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--cd-muted);
+        }
+        .cd-transcript {
+          margin-top: 22px;
+          padding-top: 18px;
+          border-top: 1px solid ${LINE};
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .cd-transcript .cd-label { margin-bottom: 2px; }
+        .cd-bubble {
+          max-width: 82%;
+          padding: 9px 13px;
+          border-radius: 14px;
+          font-size: 13.5px;
+          line-height: 1.5;
+          color: ${INK};
+          animation: cdIn 0.3s ease;
+        }
+        .cd-bubble--ai { align-self: flex-start; background: var(--cd-ai); border-bottom-left-radius: 4px; }
+        .cd-bubble--lead { align-self: flex-end; background: var(--cd-lead); border-bottom-right-radius: 4px; }
+        .cd-bubble.is-live { box-shadow: inset 0 0 0 1px rgba(var(--cd-g), 0.3); }
+        .cd-who { display: block; font-size: 10.5px; font-weight: 700; color: var(--cd-muted); margin-bottom: 2px; }
+        .cd-bubble--ai .cd-who { color: ${BRAND}; }
+        .cd-list {
+          background: var(--cd-surface);
+          border-radius: 20px;
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .cd-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          width: 100%;
+          padding: 10px;
+          border-radius: 14px;
+          border: none;
+          background: transparent;
+          cursor: pointer;
+          font: inherit;
+          transition: background 0.15s ease;
+        }
+        .cd-row:hover { background: var(--cd-hover); }
+        .cd-row.is-sel { background: rgba(var(--cd-g), 0.10); }
+        .cd-row:focus-visible { outline: 2px solid ${BRAND}; outline-offset: 2px; }
+        .cd-row-company { display: block; font-size: 14px; font-weight: 700; color: ${INK}; }
+        .cd-row-sub { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--cd-text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cd-status-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+        .cd-dur { font-family: var(--font-mono); font-size: 12px; color: var(--cd-text3); }
+        .cd-eq { display: inline-flex; align-items: center; gap: 2px; height: 16px; width: 28px; justify-content: flex-end; }
+        .cd-eq span {
+          width: 3px;
+          height: 100%;
+          border-radius: 2px;
+          background: ${BRAND};
+          transform-origin: center;
+          animation: cdEq 0.8s ease-in-out infinite;
+        }
+        @keyframes cdEq {
+          0%, 100% { transform: scaleY(0.3); }
+          50% { transform: scaleY(1); }
+        }
+        @keyframes cdIn {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .cd-eq span, .cd-bubble { animation: none; }
+        }
+        @media (max-width: 860px) {
+          .cd-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 480px) {
+          .cd-head { flex-direction: column-reverse; align-items: flex-start; }
+          .cd-player { padding: 18px; }
+          .cd-play { width: 46px; height: 46px; }
+          .cd-wave { height: 52px; gap: 2px; }
+          .cd-bubble { max-width: 92%; }
         }
       `}</style>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-          gap: 18,
-        }}
-      >
-        {CALL_DEMOS.map((demo, i) => (
-          <DemoPlayer
-            key={demo.id}
-            demo={demo}
-            index={i}
-            active={activeId === demo.id}
-            onActivate={() => setActiveId(demo.id)}
-          />
-        ))}
-      </div>
-    </>
+    </div>
   );
 }

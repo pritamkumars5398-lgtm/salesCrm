@@ -211,10 +211,12 @@ export async function getOrganizationLimits(organizationId: string): Promise<Org
 
 export type UsageField = "leadsScraped" | "messagesSent" | "callsMade" | "emailsSent" | "smsSent" | "assistantTokens";
 
+export type OrgUsage = Record<UsageField, number> & { creditsUsed: number; callMinutes: number };
+
 /** Usage summed over every workspace of the organization, including deleted ones. */
-export async function getOrganizationUsage(organizationId: string, month = currentMonth()): Promise<Record<UsageField, number>> {
+export async function getOrganizationUsage(organizationId: string, month = currentMonth()): Promise<OrgUsage> {
   const agentIds = (await Agent.find({ organizationId }).select("_id").lean()).map((a) => a._id);
-  const [row] = await Usage.aggregate<Record<UsageField, number>>([
+  const [row] = await Usage.aggregate<OrgUsage>([
     { $match: { agentId: { $in: agentIds }, month } },
     {
       $group: {
@@ -222,9 +224,11 @@ export async function getOrganizationUsage(organizationId: string, month = curre
         leadsScraped: { $sum: "$leadsScraped" },
         messagesSent: { $sum: "$messagesSent" },
         callsMade: { $sum: "$callsMade" },
+        callMinutes: { $sum: { $ifNull: ["$callMinutes", 0] } },
         emailsSent: { $sum: "$emailsSent" },
         smsSent: { $sum: "$smsSent" },
         assistantTokens: { $sum: { $ifNull: ["$assistantTokens", 0] } },
+        creditsUsed: { $sum: { $ifNull: ["$creditsUsed", 0] } },
       },
     },
   ]);
@@ -232,9 +236,11 @@ export async function getOrganizationUsage(organizationId: string, month = curre
     leadsScraped: row?.leadsScraped ?? 0,
     messagesSent: row?.messagesSent ?? 0,
     callsMade: row?.callsMade ?? 0,
+    callMinutes: row?.callMinutes ?? 0,
     emailsSent: row?.emailsSent ?? 0,
     smsSent: row?.smsSent ?? 0,
     assistantTokens: row?.assistantTokens ?? 0,
+    creditsUsed: row?.creditsUsed ?? 0,
   };
 }
 

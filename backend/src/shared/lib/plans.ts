@@ -1,7 +1,7 @@
 export type PlanId = "free" | "starter" | "growth" | "pro";
 
 export interface PlanLimits {
-  leadsPerMonth: number;    // -1 = unlimited
+  leadsPerMonth: number;    // -1 = unlimited (legacy display; gating is credits)
   messagesPerMonth: number;
   callsPerMonth: number;
   emailsPerMonth: number;
@@ -18,16 +18,23 @@ export interface Plan {
   priceINR: number;
   color: string;
   badge?: string;
+  /** Monthly credit grant (shared wallet). Resets each billing month. */
+  creditsPerMonth: number;
   limits: PlanLimits;
   features: string[];
 }
 
+/**
+ * Credit pools sized from CREDIT_RATES (call=20/min @3min avg, WA=1, email=1, lead=2, …)
+ * so a typical mix fits under the subscription price with ~healthy margin.
+ */
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
     name: "Free",
     priceINR: 0,
     color: "#64748b",
+    creditsPerMonth: 500,
     limits: {
       leadsPerMonth: 25,
       messagesPerMonth: 50,
@@ -38,14 +45,12 @@ export const PLANS: Record<PlanId, Plan> = {
       assistantTokensPerMonth: 50000,
     },
     features: [
-      "50,000 AI assistant tokens / month",
+      "500 credits / month",
+      "AI calls: 20 credits / minute",
+      "WhatsApp: 1 credit / message",
+      "Email: 1 credit / email",
       "2 business workspaces",
-      "25 leads / month",
-      "50 WhatsApp messages / month",
-      "SMS - coming soon",
-      "5 AI calls / month",
-      "100 emails / month",
-      "BYOK (bring your own API keys)",
+      "Platform setup included (no API keys needed)",
     ],
   },
   starter: {
@@ -53,6 +58,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Starter",
     priceINR: 999,
     color: "#df2a2a",
+    creditsPerMonth: 4000,
     limits: {
       leadsPerMonth: 200,
       messagesPerMonth: 500,
@@ -63,15 +69,11 @@ export const PLANS: Record<PlanId, Plan> = {
       assistantTokensPerMonth: 300000,
     },
     features: [
-      "3 lakh AI assistant tokens / month",
+      "4,000 credits / month",
+      "~66 AI call minutes (or mix with WhatsApp/email)",
       "3 business workspaces",
-      "200 leads / month",
-      "500 WhatsApp messages / month",
-      "SMS - coming soon",
-      "30 AI calls / month",
-      "Unlimited emails",
-      "CRM pipeline",
-      "Email sequences",
+      "CRM pipeline + email sequences",
+      "Buy extra credit packs anytime",
     ],
   },
   growth: {
@@ -80,6 +82,7 @@ export const PLANS: Record<PlanId, Plan> = {
     priceINR: 2499,
     color: "#8b5cf6",
     badge: "Most Popular",
+    creditsPerMonth: 12000,
     limits: {
       leadsPerMonth: 1000,
       messagesPerMonth: 2000,
@@ -90,13 +93,9 @@ export const PLANS: Record<PlanId, Plan> = {
       assistantTokensPerMonth: 1000000,
     },
     features: [
-      "10 lakh AI assistant tokens / month",
+      "12,000 credits / month",
+      "~200 AI call minutes (or mix freely)",
       "5 business workspaces",
-      "1,000 leads / month",
-      "2,000 WhatsApp messages / month",
-      "SMS - coming soon",
-      "100 AI calls / month",
-      "Unlimited emails",
       "Priority support",
       "CSV export",
     ],
@@ -106,6 +105,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Pro",
     priceINR: 4999,
     color: "#f59e0b",
+    creditsPerMonth: 50000,
     limits: {
       leadsPerMonth: 5000,
       messagesPerMonth: -1,
@@ -116,16 +116,11 @@ export const PLANS: Record<PlanId, Plan> = {
       assistantTokensPerMonth: -1,
     },
     features: [
-      "Unlimited AI assistant",
-      "Unlimited business workspaces",
-      "5,000 leads / month",
-      "Unlimited WhatsApp messages",
-      "SMS - coming soon",
-      "500 AI calls / month",
-      "Unlimited emails",
-      "API access",
-      "Webhook integrations",
+      "50,000 credits / month",
+      "Unlimited workspaces",
+      "API access + webhooks",
       "White-label option",
+      "Highest monthly credit pool",
     ],
   },
 };
@@ -142,4 +137,8 @@ export function usagePercent(used: number, plan: PlanId, key: keyof PlanLimits):
   const limit = PLANS[plan].limits[key];
   if (limit === -1) return 0;
   return Math.min(100, Math.round((used / limit) * 100));
+}
+
+export function planCredits(plan: PlanId): number {
+  return PLANS[plan]?.creditsPerMonth ?? PLANS.free.creditsPerMonth;
 }

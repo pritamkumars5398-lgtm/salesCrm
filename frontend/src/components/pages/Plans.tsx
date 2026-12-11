@@ -23,11 +23,27 @@ interface BillingData {
 
 interface UsageData {
   planId: PlanId;
-  plan: Plan & { limits: PlanLimits };
-  usage: { leadsScraped: number; messagesSent: number; callsMade: number; emailsSent: number; smsSent: number; assistantTokens?: number };
+  plan: Plan & { limits: PlanLimits; creditsPerMonth?: number };
+  usage: {
+    leadsScraped: number;
+    messagesSent: number;
+    callsMade: number;
+    callMinutes?: number;
+    emailsSent: number;
+    smsSent: number;
+    assistantTokens?: number;
+    creditsUsed?: number;
+  };
   month: string;
   /** bought top-up units still left (organization workspaces only) */
   credits?: TopUpCredits;
+  wallet?: {
+    monthlyGrant: number;
+    monthlyUsed: number;
+    monthlyLeft: number;
+    purchasedCredits: number;
+    available: number;
+  };
   canBuy?: boolean;
 }
 
@@ -343,34 +359,58 @@ export default function Plans() {
               {plan.name} Plan
               {plan.priceINR > 0 && <span style={{ fontSize: 11, color: "var(--color-text3)", fontWeight: 400, marginLeft: 6 }}>₹{plan.priceINR.toLocaleString()}/mo</span>}
             </p>
-            <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>This month's consumption</p>
+            <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>
+              {(data.plan as { creditsPerMonth?: number }).creditsPerMonth?.toLocaleString("en-IN")
+                ?? plan.creditsPerMonth.toLocaleString("en-IN")}{" "}
+              credits / month · AI call 20/min · WhatsApp 1/msg · Email 1/msg
+            </p>
           </div>
         </div>
+        {data.wallet && (
+          <div style={{ marginBottom: 16 }}>
+            <UsageMeter
+              label="Credits this month"
+              used={data.wallet.monthlyUsed}
+              extra={data.wallet.purchasedCredits}
+              limit={data.wallet.monthlyGrant}
+              color={plan.color}
+            />
+            <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: "6px 0 0" }}>
+              {data.wallet.available.toLocaleString("en-IN")} available
+              {data.wallet.purchasedCredits > 0
+                ? ` (${data.wallet.purchasedCredits.toLocaleString("en-IN")} from purchased packs)`
+                : ""}
+              {(usage.callMinutes ?? 0) > 0
+                ? ` · ${usage.callMinutes} call min used`
+                : ""}
+            </p>
+          </div>
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 28px" }}>
-          <UsageMeter label="Monthly leads quota" used={usage.leadsScraped} extra={data.credits?.leadsScraped ?? 0} limit={limits.leadsPerMonth} color={plan.color} />
-          <UsageMeter label="WhatsApp messages" used={usage.messagesSent} extra={data.credits?.messagesSent ?? 0} limit={limits.messagesPerMonth} color={plan.color} />
-          <UsageMeter label="AI calls" used={usage.callsMade} extra={data.credits?.callsMade ?? 0} limit={limits.callsPerMonth} color={plan.color} />
-          <UsageMeter label="Emails sent" used={usage.emailsSent} extra={data.credits?.emailsSent ?? 0} limit={limits.emailsPerMonth} color={plan.color} />
+          <UsageMeter label="Leads (activity)" used={usage.leadsScraped} extra={0} limit={limits.leadsPerMonth} color={plan.color} />
+          <UsageMeter label="WhatsApp (activity)" used={usage.messagesSent} extra={0} limit={limits.messagesPerMonth} color={plan.color} />
+          <UsageMeter label="AI calls (activity)" used={usage.callsMade} extra={0} limit={limits.callsPerMonth} color={plan.color} />
+          <UsageMeter label="Emails (activity)" used={usage.emailsSent} extra={0} limit={limits.emailsPerMonth} color={plan.color} />
           {SMS_COMING_SOON ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               <span style={{ fontSize: 12, color: "var(--color-text2)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>SMS <SoonBadge label="Coming soon" /></span>
               <span style={{ fontSize: 11, color: "var(--color-text3)" }}>Text messages to leads are on the way.</span>
             </div>
           ) : (
-            <UsageMeter label="SMS sent" used={usage.smsSent} extra={data.credits?.smsSent ?? 0} limit={limits.smsPerMonth} color={plan.color} />
+            <UsageMeter label="SMS (activity)" used={usage.smsSent} extra={0} limit={limits.smsPerMonth} color={plan.color} />
           )}
-          <UsageMeter label="AI assistant tokens" used={usage.assistantTokens ?? 0} extra={data.credits?.assistantTokens ?? 0} limit={limits.assistantTokensPerMonth ?? -1} color={plan.color} />
+          <UsageMeter label="AI assistant tokens" used={usage.assistantTokens ?? 0} extra={0} limit={limits.assistantTokensPerMonth ?? -1} color={plan.color} />
         </div>
       </div>
 
-      {/* Top-ups: extra units of one feature, on top of the plan */}
+      {/* Credit packs */}
       {data.credits && (
         <div style={{ marginBottom: 32 }}>
           <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--color-text3)", margin: "0 0 4px" }}>
-            Top up - buy more of one thing
+            Buy credits
           </p>
           <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: "0 0 14px" }}>
-            Need more calls or WhatsApp messages without changing your plan? Extra credits never expire and are used only after your monthly limit runs out.
+            One shared wallet for calls (per minute), WhatsApp, email, leads, and assistant. Purchased credits never expire.
           </p>
           <TopUpPacks credits={data.credits} canBuy={!!data.canBuy && !!billing?.enabled} onBought={load} />
         </div>

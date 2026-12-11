@@ -7,12 +7,27 @@ import { Card, PageHeader, Stat, inr } from "./ui";
 import {
   DEFAULT_UNIT_COSTS,
   estimateCogs,
+  estimateCredits,
   loadUnitCosts,
   saveUnitCosts,
   suggestedPrice,
   type UnitCosts,
   type UsageSnapshot,
 } from "@/lib/platform-costs";
+import { CREDIT_RATE_LABELS, PROVIDER_COGS_INR } from "@/lib/credits";
+
+/** Locked-in India reference COGS — informational for admins (defaults for the calculator). */
+const PROVIDER_COST_ROWS: { provider: string; what: string; cogs: string; note?: string }[] = [
+  { provider: "Plivo", what: "Domestic voice", cogs: `₹${PROVIDER_COGS_INR.plivoPerMinute.toFixed(2)} / min`, note: "India list · 30s pulse" },
+  { provider: "ElevenLabs Agents", what: "Voice AI", cogs: `~$${0.08}/min ≈ ₹${PROVIDER_COGS_INR.elevenLabsPerMinute.toFixed(2)}`, note: "USD≈₹85" },
+  { provider: "Call total", what: "Plivo + ElevenLabs", cogs: `₹${PROVIDER_COGS_INR.callMinute.toFixed(2)} / min`, note: "Used for call COGS" },
+  { provider: "Meta WhatsApp", what: "Marketing / utility", cogs: `₹${PROVIDER_COGS_INR.whatsappMarketing.toFixed(2)} / ₹${PROVIDER_COGS_INR.whatsappUtility.toFixed(2)} per msg`, note: "India Cloud API" },
+  { provider: "WA blend (outreach)", what: "~70% marketing", cogs: `₹${PROVIDER_COGS_INR.whatsappBlend.toFixed(2)} / msg`, note: "Default WA COGS" },
+  { provider: "Email", what: "SMTP / Resend", cogs: `₹${PROVIDER_COGS_INR.email.toFixed(2)}`, note: "Per email" },
+  { provider: "SMS", what: "India aggregators", cogs: `₹${PROVIDER_COGS_INR.sms.toFixed(2)}`, note: "Per SMS" },
+  { provider: "Leads", what: "Apify / import", cogs: `₹${PROVIDER_COGS_INR.lead.toFixed(2)}`, note: "Per lead" },
+  { provider: "AI assistant", what: "LLM tokens", cogs: `₹${PROVIDER_COGS_INR.assistantPer1k.toFixed(2)} / 1k tokens`, note: "Groq / cheap models" },
+];
 
 const PLAN_ORDER: PlanId[] = ["free", "starter", "growth", "pro"];
 
@@ -167,8 +182,54 @@ export default function AdminPricing() {
     <>
       <PageHeader
         title="Pricing calculator"
-        sub="Unit costs → plan economics → what to charge. Edit costs to match Plivo, ElevenLabs, Meta, Apify."
+        sub="Provider COGS → credit rates → plan economics. Defaults match Plivo India, ElevenLabs Agents, Meta WA India."
       />
+
+      <Card
+        title="Provider costs locked in (India)"
+        sub="Reference COGS from public list prices. Calculator defaults use these — edit fields below if your invoices differ."
+      >
+        <div className="rounded-xl border border-bg4 overflow-x-auto">
+          <table className="w-full text-[13px]" style={{ minWidth: 640 }}>
+            <thead>
+              <tr className="text-left text-[11px] uppercase tracking-wide text-text3 border-b border-bg4 bg-bg3">
+                <th className="px-4 py-2.5 font-semibold">Provider</th>
+                <th className="px-4 py-2.5 font-semibold">What</th>
+                <th className="px-4 py-2.5 font-semibold">Our COGS</th>
+                <th className="px-4 py-2.5 font-semibold">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PROVIDER_COST_ROWS.map((row) => (
+                <tr key={row.provider} className="border-b border-bg4 last:border-0">
+                  <td className="px-4 py-2.5 font-semibold text-text whitespace-nowrap">{row.provider}</td>
+                  <td className="px-4 py-2.5 text-text2">{row.what}</td>
+                  <td className="px-4 py-2.5 font-mono font-semibold text-text whitespace-nowrap">{row.cogs}</td>
+                  <td className="px-4 py-2.5 text-text3 text-[12px]">{row.note ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-[12px] text-text3 m-0">
+          Avg AI call length assumed: {PROVIDER_COGS_INR.avgCallMinutes} min. Customer sell rates: 20 credits/call-min · 1/WhatsApp · 1/email.
+        </p>
+      </Card>
+
+      <Card title="Credit rates (customer-facing)" sub="1 credit ≈ ₹1 sell. Calls are per minute; WhatsApp & email are per message.">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {(Object.keys(CREDIT_RATE_LABELS) as (keyof typeof CREDIT_RATE_LABELS)[]).map((k) => {
+            const r = CREDIT_RATE_LABELS[k];
+            return (
+              <div key={k} className="rounded-xl border border-bg4 bg-bg3 px-3 py-2.5">
+                <p className="text-[11px] text-text3 m-0 uppercase tracking-wide">{r.label}</p>
+                <p className="text-[18px] font-bold text-text m-0">{r.credits}</p>
+                <p className="text-[11.5px] text-text3 m-0">per {r.unit}</p>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Starter charge" value={inr(PLANS.starter.priceINR)} sub="/ month" color={PLANS.starter.color} />
@@ -199,14 +260,22 @@ export default function AdminPricing() {
           </button>
         }
       >
+        <p className="text-[12.5px] text-text3 m-0 -mt-2">
+          Defaults from public lists: Plivo India ₹0.38/min · ElevenLabs Agents ~$0.08/min · Meta WA India marketing ₹0.78 / utility ₹0.12.
+          Sell credits at ~₹1 each (20 / call minute, 1 / WhatsApp, 1 / email).
+        </p>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <CostField label="Plivo minute" hint="₹ / min telephony" value={costs.plivoMinuteINR} onChange={(n) => patchCosts({ plivoMinuteINR: n, callMinuteINR: n + costs.elevenLabsMinuteINR })} />
+          <CostField label="ElevenLabs minute" hint="₹ / min voice AI" value={costs.elevenLabsMinuteINR} onChange={(n) => patchCosts({ elevenLabsMinuteINR: n, callMinuteINR: costs.plivoMinuteINR + n })} />
+          <CostField label="Call minute (total)" hint="Plivo + ElevenLabs" value={costs.callMinuteINR} onChange={(n) => patchCosts({ callMinuteINR: n })} />
+          <CostField label="Avg call length" hint="minutes per AI call" value={costs.avgCallMinutes} onChange={(n) => patchCosts({ avgCallMinutes: n })} step={0.5} />
+          <CostField label="WA marketing" hint="₹ / msg (Meta)" value={costs.whatsappMarketingINR} onChange={(n) => patchCosts({ whatsappMarketingINR: n })} />
+          <CostField label="WA utility" hint="₹ / msg (Meta)" value={costs.whatsappUtilityINR} onChange={(n) => patchCosts({ whatsappUtilityINR: n })} />
+          <CostField label="WhatsApp blend" hint="₹ / msg used in COGS" value={costs.whatsappINR} onChange={(n) => patchCosts({ whatsappINR: n })} />
           <CostField label="Lead scrape" hint="₹ / lead (Apify)" value={costs.leadINR} onChange={(n) => patchCosts({ leadINR: n })} />
-          <CostField label="WhatsApp" hint="₹ / message" value={costs.whatsappINR} onChange={(n) => patchCosts({ whatsappINR: n })} />
           {!SMS_COMING_SOON && (
             <CostField label="SMS" hint="₹ / SMS" value={costs.smsINR} onChange={(n) => patchCosts({ smsINR: n })} />
           )}
-          <CostField label="Call minute" hint="₹ / min (Plivo + ElevenLabs)" value={costs.callMinuteINR} onChange={(n) => patchCosts({ callMinuteINR: n })} />
-          <CostField label="Avg call length" hint="minutes per AI call" value={costs.avgCallMinutes} onChange={(n) => patchCosts({ avgCallMinutes: n })} step={0.5} />
           <CostField label="Email" hint="₹ / email" value={costs.emailINR} onChange={(n) => patchCosts({ emailINR: n })} />
           <CostField label="Assistant AI" hint="₹ / 1,000 tokens" value={costs.assistantPer1kINR} onChange={(n) => patchCosts({ assistantPer1kINR: n })} />
         </div>
@@ -268,10 +337,7 @@ export default function AdminPricing() {
                   </div>
                 </div>
                 <p className="text-[11px] text-text3 m-0">
-                  Cap used: {fmtLimit(PLANS[id].limits.leadsPerMonth)} leads · {fmtLimit(PLANS[id].limits.messagesPerMonth)} WA · {fmtLimit(PLANS[id].limits.callsPerMonth)} calls
-                  {PLANS[id].limits.messagesPerMonth === -1 || PLANS[id].limits.emailsPerMonth === -1 || PLANS[id].limits.assistantTokensPerMonth === -1
-                    ? ` · assumed ${snap.whatsapp.toLocaleString("en-IN")} WA / ${snap.emails.toLocaleString("en-IN")} emails / ${(snap.assistantTokens / 1000).toLocaleString("en-IN")}k tokens for ∞`
-                    : ""}
+                  {PLANS[id].creditsPerMonth.toLocaleString("en-IN")} credits/mo grant · ~{estimateCredits(snap).toLocaleString("en-IN")} credits if they use the full mix · Cap: {fmtLimit(PLANS[id].limits.leadsPerMonth)} leads · {fmtLimit(PLANS[id].limits.messagesPerMonth)} WA · {fmtLimit(PLANS[id].limits.callsPerMonth)} calls
                 </p>
               </div>
             );

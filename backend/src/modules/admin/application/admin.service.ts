@@ -23,7 +23,7 @@ export const EXPIRING_DAYS = 5;
 export type ClientStatus = "active" | "expiring" | "expired" | "free";
 
 /** Feature switches map onto the plan limits: a limit of 0 = switched off for this client. */
-export const FEATURE_LIMIT: Record<TopUpField, keyof PlanLimits> = {
+export const FEATURE_LIMIT: Record<Exclude<TopUpField, "credits">, keyof PlanLimits> = {
   callsMade: "callsPerMonth",
   messagesSent: "messagesPerMonth",
   smsSent: "smsPerMonth",
@@ -115,7 +115,10 @@ export async function platformOverview() {
     Payment.find({ status: "paid", updatedAt: { $gte: monthStart } }).select("amount kind").lean(),
     Payment.aggregate<{ total: number }>([{ $match: { status: "paid" } }, { $group: { _id: null, total: { $sum: "$amount" } } }]),
   ]);
-  const usage = Object.fromEntries(TOPUP_FIELDS.map((f) => [f, clients.reduce((s, c) => s + (c.usage[f] ?? 0), 0)])) as Record<TopUpField, number>;
+  const usageFields = TOPUP_FIELDS.filter((f): f is Exclude<TopUpField, "credits"> => f !== "credits");
+  const usage = Object.fromEntries(
+    usageFields.map((f) => [f, clients.reduce((s, c) => s + (c.usage[f] ?? 0), 0)]),
+  ) as Record<Exclude<TopUpField, "credits">, number>;
   const count = (s: ClientStatus) => clients.filter((c) => c.status === s).length;
   return {
     month: currentMonth(),
@@ -135,7 +138,10 @@ export async function platformOverview() {
         if (c.status === "expiring") reasons.push("Plan ends soon");
         if (c.status === "expired") reasons.push("Plan expired");
         for (const f of TOPUP_FIELDS) {
-          const lim = c.limits[FEATURE_LIMIT[f]];
+          if (f === "credits") continue;
+          const limKey = FEATURE_LIMIT[f as Exclude<TopUpField, "credits">];
+          if (!limKey) continue;
+          const lim = c.limits[limKey];
           if (lim > 0 && c.usage[f] >= lim * 0.8 && !c.credits[f]) reasons.push(`${FEATURE_LABEL[f].name} ${c.usage[f].toLocaleString("en-IN")}/${lim.toLocaleString("en-IN")}`);
         }
         if (c.workspaces.length && c.channelsReady.length === 0) reasons.push("Nothing set up yet");
