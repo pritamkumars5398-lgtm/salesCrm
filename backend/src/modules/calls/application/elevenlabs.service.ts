@@ -112,7 +112,7 @@ export const WHATSAPP_TOOL_NAME = "send_whatsapp_details";
 const WHATSAPP_TOOL_CONFIG = {
   type: "client",
   name: WHATSAPP_TOOL_NAME,
-  description: "Send the lead a WhatsApp message with our company details (website, booking link, contact). Use when the lead asks for details or information on WhatsApp, or after they agree to a meeting or callback. Then tell them it has been sent.",
+  description: "Send the lead our company details (website, booking link, contact), preferably on WhatsApp. Use when they ask for details on WhatsApp, or after they agree to a meeting or callback. Read the tool result: if it says emailed instead, tell them to check email — never claim WhatsApp unless the result confirms WhatsApp.",
   parameters: {
     type: "object",
     properties: {

@@ -1,34 +1,13 @@
 // @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
-import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { Usage } from "@/infrastructure/db/models/Usage";
-import { Conversation } from "@/infrastructure/db/models/Conversation";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { checkUsageLimit } from "@/shared/lib/usage-check";
 import twilio from "twilio";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-
-const WA_CUSTOMER_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-async function whatsappNeedsTemplate(agentId: string, leadId?: string): Promise<boolean> {
-  if (!leadId || !Types.ObjectId.isValid(leadId)) return true;
-  const convo = await Conversation.findOne({
-    agentId,
-    leadId,
-    channel: "whatsapp",
-  }).select("messages.role messages.timestamp").lean();
-  const msgs = (convo?.messages ?? []) as { role?: string; timestamp?: Date }[];
-  let lastLeadAt = 0;
-  for (const m of msgs) {
-    if (m.role !== "lead") continue;
-    const t = m.timestamp ? new Date(m.timestamp).getTime() : 0;
-    if (Number.isFinite(t) && t > lastLeadAt) lastLeadAt = t;
-  }
-  if (!lastLeadAt) return true;
-  return Date.now() - lastLeadAt > WA_CUSTOMER_WINDOW_MS;
-}
+import { whatsappNeedsTemplateForLead } from "@/modules/messaging/application/whatsapp-session";
 
 export async function POST(req: Request) {
   try {
@@ -137,7 +116,7 @@ export async function POST(req: Request) {
       }
     } else if (provider === "Meta Cloud API") {
       // Free-form only inside Meta's 24h customer-care window (after the lead replies).
-      if (!usingTemplate && await whatsappNeedsTemplate(agentId, leadId)) {
+      if (!usingTemplate && await whatsappNeedsTemplateForLead(agentId, leadId)) {
         return NextResponse.json(
           {
             error: "WhatsApp template required. The lead hasn't replied yet (or the 24h window expired). Send an approved template until they reply.",

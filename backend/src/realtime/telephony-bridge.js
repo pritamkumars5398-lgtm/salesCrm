@@ -328,7 +328,7 @@ function buildCallPrompt(cfg, vars, lead) {
     `- Talk only about THIS business: ${vars.company_name}, a ${vars.business_type}${vars.location ? ` in ${vars.location}` : ""}. Pick the 2-3 parts of what we offer (above) that matter most to a ${vars.business_type} and explain the benefit for them in plain words. Never read out a list.`,
     "- Never mention any other company or client by name, never offer anything not listed above, and never invent facts about their business.",
     "- Goal: understand their situation, then offer a free 15-minute call with our team. If they agree, confirm a convenient day and time.",
-    "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time), then tell them you've sent it. If the tool reports a problem, say our team will share the details shortly. Never say you sent something unless the tool succeeded.",
+    "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time). If the tool says details were emailed instead, tell them to check email — never claim WhatsApp. If the tool reports a problem, say our team will share the details shortly. Never say you sent something unless the tool succeeded.",
     "- If they are busy, ask for a better time to call back. If they are not interested, thank them politely and end the call. If it is a wrong number, apologise and end the call.",
     "- If you hear an automated phone menu, hold music or a recorded greeting (\"Press 1…\", \"Welcome to…\", \"Press 0 for operator\"), do not talk to it - end the call immediately.",
     "- Whenever the conversation is over (goodbye, not interested, wrong number, meeting or callback confirmed), say one short goodbye and then use the end_call tool. Never keep the line open in silence.",
@@ -465,10 +465,24 @@ async function handlePlivoStream(plivoWs, req) {
       });
       const r = await res.json().catch(() => ({}));
       if (r.ok) {
-        console.log(`[TelephonyBridge] WhatsApp details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
-        return { ok: true, text: r.alreadySent ? "Already sent on WhatsApp earlier in this call." : "Sent on WhatsApp - the lead now has our website, booking link and contact details." };
+        const viaEmail = r.channel === "email";
+        console.log(`[TelephonyBridge] Call details ${r.alreadySent ? "were already sent" : "sent"} via ${viaEmail ? "email" : "WhatsApp"} for call ${callId}`);
+        if (viaEmail) {
+          return {
+            ok: true,
+            text: r.alreadySent
+              ? "Already emailed the details earlier in this call (WhatsApp could not deliver)."
+              : "WhatsApp could not deliver right now, so the details were emailed instead. Tell the lead to check their email (not WhatsApp).",
+          };
+        }
+        return {
+          ok: true,
+          text: r.alreadySent
+            ? "Already sent on WhatsApp earlier in this call."
+            : "Sent on WhatsApp - the lead now has our website, booking link and contact details.",
+        };
       }
-      return { ok: false, text: `Couldn't send the WhatsApp message (${r.error || "unknown error"}). Offer to email the details instead, then use send_email_details.` };
+      return { ok: false, text: `Couldn't send the details (${r.error || "unknown error"}). Offer to email them, then use send_email_details if you have a confirmed address.` };
     } catch (err) {
       return { ok: false, text: "Couldn't send the WhatsApp message right now. Offer to email the details instead, then use send_email_details." };
     }

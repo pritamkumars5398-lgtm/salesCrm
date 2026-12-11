@@ -109,6 +109,8 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
       { label: "WhatsApp Number (Twilio)", key: "twilioPhoneNumber", placeholder: "e.g. +14154239886", hint: "Your Twilio Sender Number (Sandbox or Production)" },
       { label: "Webhook Verify Token", key: "waVerifyToken", type: "password", placeholder: "Enter webhook verification token (Meta only)", hint: "Required for Meta Webhook setup verification" },
       { label: "Webhook URL", key: "waWebhookUrl", type: "webhook-url", hint: "Copy → paste as Meta Callback URL. Without this, outbound works but replies never arrive." },
+      { label: "Call follow-up template", key: "waCallFollowUpTemplate", placeholder: "e.g. difmo_services_intro", hint: "Approved Meta template name used mid-call when the lead hasn't messaged you in 24h. Leave empty to email instead." },
+      { label: "Call follow-up template language", key: "waCallFollowUpLang", placeholder: "en", hint: "Language code for the call follow-up template (e.g. en, en_US, hi)." },
     ],
   },
   {

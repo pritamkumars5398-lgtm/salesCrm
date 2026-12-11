@@ -11,7 +11,8 @@ import { checkUsageLimit } from "@/shared/lib/usage-check";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { makePlivoCall, normalizeDialableNumber, hangupPlivoCall, cancelPlivoRequest } from "@/infrastructure/providers/plivo.provider";
 import { getVoiceConfig, VoiceConfig, getSettingsMap, getWhatsAppConfig } from "@/modules/settings/application/settings.service";
-import { sendWhatsAppMessage } from "@/modules/messaging/application/whatsapp.service";
+import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/modules/messaging/application/whatsapp.service";
+import { whatsappNeedsTemplateForLead } from "@/modules/messaging/application/whatsapp-session";
 import { getEmailConfig, sendEmail } from "@/infrastructure/providers/email.provider";
 import { analyzeCallTranscript, generateCallFollowUpWhatsApp } from "@/modules/ai/application/ai.service";
 import { buildCallInstructions } from "@/modules/calls/application/call-prompt";
@@ -22,6 +23,16 @@ import {
   notifyOwnerOfMissedCall,
   notifyOwnerOfNotInterested,
 } from "@/modules/messaging/application/owner-alert.service";
+
+const WA_SENDING_LOCK_PREFIX = "__sending__:";
+const WA_SENDING_LOCK_TTL_MS = 60_000;
+
+function isFreshWhatsAppSendLock(error?: string | null): boolean {
+  if (!error || !error.startsWith(WA_SENDING_LOCK_PREFIX)) return false;
+  const started = Number(error.slice(WA_SENDING_LOCK_PREFIX.length));
+  if (!Number.isFinite(started)) return true;
+  return Date.now() - started < WA_SENDING_LOCK_TTL_MS;
+}
 
 /** Providers whose lead calls run through Plivo + the ElevenLabs bridge. */
 const PLIVO_PROVIDERS = ["Plivo", "ElevenLabs Conversational AI"];
@@ -297,19 +308,26 @@ export async function endCallByUser(callId: string): Promise<{ ok: boolean; stat
 
 const withScheme = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
+export type CallDetailsChannel = "whatsapp" | "email";
+
 /**
  * Send the lead our details on WhatsApp because of a call - requested mid-call
  * by the voice agent's send_whatsapp_details tool, or after the call when the
- * transcript shows they asked for it. Sends at most once per call.
+ * transcript shows they asked for it. Outside Meta's 24h window we send an
+ * approved template (Settings → WhatsApp) when configured; otherwise (or on any
+ * WhatsApp failure) we fall back to email. whatsappSentAt is only set after a
+ * real WhatsApp delivery succeeds — never when we only emailed.
  */
 export async function sendCallWhatsAppDetails(
   callId: string,
   topic: string,
   source: "during_call" | "after_call",
-): Promise<{ ok: boolean; alreadySent?: boolean; error?: string }> {
+): Promise<{ ok: boolean; alreadySent?: boolean; channel?: CallDetailsChannel; error?: string }> {
   const call = await Call.findById(callId);
   if (!call) return { ok: false, error: "Call not found" };
-  if (call.whatsappSentAt) return { ok: true, alreadySent: true };
+  if (call.whatsappSentAt) return { ok: true, alreadySent: true, channel: "whatsapp" };
+  // Details already went out on email (prior WhatsApp failure / fallback) — don't claim WhatsApp.
+  if (call.emailSentAt) return { ok: true, alreadySent: true, channel: "email" };
   if (!call.leadId) return { ok: false, error: "Test calls don't send WhatsApp messages." };
   const lead = await Lead.findById(call.leadId);
   if (!lead) return { ok: false, error: "Lead not found" };
@@ -321,20 +339,77 @@ export async function sendCallWhatsAppDetails(
     return { ok: false, error };
   };
 
-  const target = lead.phone || lead.whatsappLid;
-  if (!target) return fail("Lead has no WhatsApp number.");
-  const s = await getSettingsMap(agentId, ["whatsappEnabled", "businessWebsite", "calendlyLink", "docLink", "businessPhone", "callLanguage", "agentName"]);
-  if (s.whatsappEnabled === "false") return fail("WhatsApp is turned off in Settings → WhatsApp.");
-  const waCfg = await getWhatsAppConfig(agentId);
-  if (!waCfg) return fail("WhatsApp isn't configured (Settings → WhatsApp).");
-  if (!(await checkUsageLimit(agentId, "messagesSent", 1))) return fail("Monthly WhatsApp message limit reached for your plan.");
+  const clearSendingLock = async () => {
+    await Call.updateOne(
+      { _id: call._id, whatsappError: { $regex: `^${WA_SENDING_LOCK_PREFIX}` } },
+      { $unset: { whatsappError: "" } },
+    );
+  };
 
-  // Claim the send so the in-call tool and the after-call check can't both send.
+  // Claim with a short lock so mid-call + after-call can't both send. Do NOT set
+  // whatsappSentAt until WhatsApp actually succeeds. Stale locks (>60s) are reclaimable.
+  const fresh = await Call.findById(callId).lean();
+  if (fresh?.whatsappSentAt) return { ok: true, alreadySent: true, channel: "whatsapp" };
+  if (fresh?.emailSentAt) return { ok: true, alreadySent: true, channel: "email" };
+  if (isFreshWhatsAppSendLock(fresh?.whatsappError)) {
+    return { ok: false, error: "WhatsApp details are already being sent for this call." };
+  }
+
   const claimed = await Call.findOneAndUpdate(
-    { _id: call._id, $or: [{ whatsappSentAt: null }, { whatsappSentAt: { $exists: false } }] },
-    { $set: { whatsappSentAt: new Date() }, $unset: { whatsappError: "" } },
+    {
+      _id: call._id,
+      $or: [{ whatsappSentAt: null }, { whatsappSentAt: { $exists: false } }],
+    },
+    { $set: { whatsappError: `${WA_SENDING_LOCK_PREFIX}${Date.now()}` } },
   );
-  if (!claimed) return { ok: true, alreadySent: true };
+  if (!claimed) {
+    const again = await Call.findById(callId).lean();
+    if (again?.whatsappSentAt) return { ok: true, alreadySent: true, channel: "whatsapp" };
+    if (again?.emailSentAt) return { ok: true, alreadySent: true, channel: "email" };
+    return { ok: false, error: "WhatsApp details are already being sent for this call." };
+  }
+
+  const tryEmailFallback = async (waError: string) => {
+    await Call.updateOne({ _id: call._id }, { $set: { whatsappError: waError.slice(0, 300) } });
+    const emailed = await sendCallEmailDetails(callId, topic);
+    if (emailed.ok) {
+      emitLeadUpdate(lead._id);
+      return {
+        ok: true as const,
+        alreadySent: emailed.alreadySent,
+        channel: "email" as const,
+      };
+    }
+    emitLeadUpdate(lead._id);
+    return {
+      ok: false as const,
+      error: `${waError} Email fallback also failed: ${emailed.error || "unknown error"}`,
+    };
+  };
+
+  const target = lead.phone || lead.whatsappLid;
+  if (!target) {
+    await clearSendingLock();
+    return tryEmailFallback("Lead has no WhatsApp number.");
+  }
+
+  const s = await getSettingsMap(agentId, [
+    "whatsappEnabled", "businessWebsite", "calendlyLink", "docLink", "businessPhone",
+    "callLanguage", "agentName", "waCallFollowUpTemplate", "waCallFollowUpLang",
+  ]);
+  if (s.whatsappEnabled === "false") {
+    await clearSendingLock();
+    return tryEmailFallback("WhatsApp is turned off in Settings → WhatsApp.");
+  }
+  const waCfg = await getWhatsAppConfig(agentId);
+  if (!waCfg) {
+    await clearSendingLock();
+    return tryEmailFallback("WhatsApp isn't configured (Settings → WhatsApp).");
+  }
+  if (!(await checkUsageLimit(agentId, "messagesSent", 1))) {
+    await clearSendingLock();
+    return tryEmailFallback("Monthly WhatsApp message limit reached for your plan.");
+  }
 
   const agent = await Agent.findById(agentId).select("name").lean();
   const senderName = s.agentName || agent?.name || "our team";
@@ -358,33 +433,77 @@ export async function sendCallWhatsAppDetails(
   ].filter(Boolean);
   const message = `${body}${details.length ? `\n\n${details.join("\n")}` : ""}\n\n- ${senderName}`;
 
+  const needsTemplate =
+    waCfg.provider === "Meta Cloud API" && (await whatsappNeedsTemplateForLead(agentId, lead._id));
+  const templateName = (s.waCallFollowUpTemplate || "").trim();
+  const templateLang = (s.waCallFollowUpLang || "en").trim() || "en";
+
+  let sentVia: "freeform" | "template" | null = null;
+  let storedContent = message;
+  let templateMeta: Record<string, unknown> | undefined;
+
   try {
-    await sendWhatsAppMessage(waCfg, target, message);
+    if (needsTemplate) {
+      if (!templateName) {
+        await clearSendingLock();
+        return tryEmailFallback(
+          "Meta only allows free-form WhatsApp within 24h of the lead messaging you — set Call follow-up template in Settings → WhatsApp, or we email instead.",
+        );
+      }
+      // Keep body params conservative: many call templates are 0-param intros.
+      await sendWhatsAppTemplate(waCfg, target, templateName, templateLang, []);
+      sentVia = "template";
+      storedContent = `[Template: ${templateName}] ${message}`;
+      templateMeta = { templateName, templateLanguage: templateLang };
+    } else {
+      await sendWhatsAppMessage(waCfg, target, message);
+      sentVia = "freeform";
+    }
   } catch (err) {
-    await Call.updateOne({ _id: call._id }, { $set: { whatsappSentAt: null } });
+    await clearSendingLock();
     const raw = err instanceof Error ? err.message : String(err);
     const outsideWindow = /131047|re-?engagement|24 ?hour|outside the allowed window/i.test(raw);
-    return fail(outsideWindow
-      ? "Meta only allows free-form WhatsApp messages within 24h of the lead messaging you - an approved template is needed for this lead."
-      : `WhatsApp send failed: ${raw.slice(0, 200)}`);
+    return tryEmailFallback(
+      outsideWindow
+        ? "Meta only allows free-form WhatsApp within 24h of the lead messaging you — template/email needed."
+        : `WhatsApp send failed: ${raw.slice(0, 200)}`,
+    );
   }
 
+  // Real WhatsApp success — only now claim whatsappSentAt.
+  await Call.updateOne(
+    { _id: call._id },
+    { $set: { whatsappSentAt: new Date() }, $unset: { whatsappError: "" } },
+  );
   await Usage.findOneAndUpdate({ agentId, month: currentMonth() }, { $inc: { messagesSent: 1 } }, { upsert: true });
   await Conversation.findOneAndUpdate(
     { leadId: lead._id, channel: "whatsapp" },
     {
       $setOnInsert: { agentId: call.agentId },
-      $push: { messages: { role: "agent", content: message, timestamp: new Date(), meta: { type: "call_follow_up", callId: String(call._id) } } },
+      $push: {
+        messages: {
+          role: "agent",
+          content: storedContent,
+          timestamp: new Date(),
+          meta: {
+            type: "call_follow_up",
+            callId: String(call._id),
+            deliveryStatus: "sent",
+            via: sentVia,
+            ...templateMeta,
+          },
+        },
+      },
     },
-    { upsert: true }
+    { upsert: true },
   );
   await Activity.create({
     agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "whatsapp",
     event: source === "during_call" ? "WhatsApp details sent during call" : "WhatsApp details sent after call",
-    detail: message.slice(0, 2000),
+    detail: storedContent.slice(0, 2000),
   });
   emitLeadUpdate(lead._id);
-  return { ok: true };
+  return { ok: true, channel: "whatsapp" };
 }
 
 /**

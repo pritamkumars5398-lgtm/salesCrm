@@ -146,6 +146,8 @@ export default function BulkWhatsAppTemplateModal({ agentId, leads, onClose, onD
           agentId,
           leadId: lead._id,
           phone: lead.phone,
+          email: lead.email,
+          leadName: lead.fullName,
           text: content,
           messageIndex: savedIndex,
           templateName: active.name,

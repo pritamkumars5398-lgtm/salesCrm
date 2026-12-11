@@ -368,6 +368,12 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
                   </div>
                 ) : null}
 
+                {c.emailSentAt ? (
+                  <div className="flex items-center gap-1.5 text-[11.5px] mb-2" style={{ color: "#22c97a" }}>
+                    Details emailed to the lead ({formatDateTime(c.emailSentAt)})
+                  </div>
+                ) : null}
+
                 {c.endedByUser && !live && (
                   <p className="text-[11.5px] mb-2" style={{ color: "var(--color-text3)" }}>You ended this call from the CRM.</p>
                 )}

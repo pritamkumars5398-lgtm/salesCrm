@@ -106,6 +106,8 @@ export interface CallRecord {
   endedByUser?: boolean;
   whatsappSentAt?: string | null;
   whatsappError?: string;
+  emailSentAt?: string | null;
+  emailError?: string;
   createdAt: string;
 }
 
