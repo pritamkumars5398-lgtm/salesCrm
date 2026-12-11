@@ -9,6 +9,7 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { Organization } from "@/infrastructure/db/models/Organization";
 import crypto from "crypto";
 import { Types } from "mongoose";
+import { notifyOwnerOfMeeting } from "@/modules/messaging/application/owner-alert.service";
 
 /**
  * Calendly Webhook handler
@@ -159,6 +160,14 @@ export async function POST(req: Request) {
       event:    "Meeting Booked via Calendly",
       detail:   `${meeting.title} - ${scheduledAt.toLocaleString()}`,
     }).catch(() => {});
+
+    await notifyOwnerOfMeeting({
+      agentId: String(agentId),
+      lead,
+      channel: "system",
+      reason: "Booked a meeting on Calendly",
+      said: meeting.title,
+    });
 
     console.log(`[Calendly Webhook] ✅ Meeting created for ${lead.fullName} at ${scheduledAt}`);
     return NextResponse.json({ ok: true, meetingId: meeting._id });

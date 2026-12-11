@@ -17,7 +17,11 @@ import { analyzeCallTranscript, generateCallFollowUpWhatsApp } from "@/modules/a
 import { buildCallInstructions } from "@/modules/calls/application/call-prompt";
 import { applyAiFieldValues } from "@/modules/settings/application/playbook.service";
 import { getLeadHistory } from "@/modules/leads/application/lead-history.service";
-import { notifyOwnerOfInterest } from "@/modules/messaging/application/owner-alert.service";
+import {
+  notifyOwnerOfInterest,
+  notifyOwnerOfMissedCall,
+  notifyOwnerOfNotInterested,
+} from "@/modules/messaging/application/owner-alert.service";
 
 /** Providers whose lead calls run through Plivo + the ElevenLabs bridge. */
 const PLIVO_PROVIDERS = ["Plivo", "ElevenLabs Conversational AI"];
@@ -747,13 +751,38 @@ export async function finalizeCall(callId: string) {
       if (lead.pipelineStage === "new" || lead.pipelineStage === "contacted") set.pipelineStage = "replied";
     }
   }
+  // Keep in sync with OUTCOME_GROUPS.interested (+ callback) in voice/calls route.
   const POSITIVE: Record<string, string> = {
     interested: "Showed interest on the call",
     meeting_requested: "Agreed to a meeting on the call",
     callback_requested: "Asked to be called back",
+    high_intent: "Showed high intent on the call",
+    engaged: "Engaged positively on the call",
   };
   if (call.status === "completed" && leadSpoke && call.outcome && POSITIVE[call.outcome]) {
-    notifyOwnerOfInterest({ agentId, lead, channel: "call", reason: POSITIVE[call.outcome], said: call.summary || undefined });
+    await notifyOwnerOfInterest({
+      agentId,
+      lead,
+      channel: "call",
+      reason: POSITIVE[call.outcome],
+      said: call.summary || undefined,
+    });
+  } else if (call.status === "completed" && leadSpoke && call.outcome === "not_interested") {
+    await notifyOwnerOfNotInterested({
+      agentId,
+      lead,
+      channel: "call",
+      reason: "Said not interested on the call",
+      said: call.summary || undefined,
+    });
+  } else if (call.status === "no_answer" || call.status === "busy" || call.outcome === "no_answer") {
+    await notifyOwnerOfMissedCall({
+      agentId,
+      lead,
+      channel: "call",
+      reason: call.status === "busy" ? "Line was busy" : "Call was not answered",
+      said: call.summary || undefined,
+    });
   }
 
   await Lead.updateOne({ _id: lead._id }, {

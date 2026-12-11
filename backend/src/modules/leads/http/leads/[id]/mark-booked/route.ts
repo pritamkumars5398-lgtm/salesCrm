@@ -5,6 +5,7 @@ import { Lead } from "@/infrastructure/db/models/Lead";
 import { Meeting } from "@/infrastructure/db/models/Meeting";
 import { Activity } from "@/infrastructure/db/models/Activity";
 import { authorizeLead } from "@/shared/auth/access-next";
+import { notifyOwnerOfMeeting } from "@/modules/messaging/application/owner-alert.service";
 
 export async function POST(
   req: Request,
@@ -65,6 +66,14 @@ export async function POST(
   } catch {
     // non-critical
   }
+
+  await notifyOwnerOfMeeting({
+    agentId,
+    lead,
+    channel: "system",
+    reason: "Meeting booked",
+    said: meeting.title,
+  });
 
   return NextResponse.json({ ok: true, meeting }, { status: 201 });
 }

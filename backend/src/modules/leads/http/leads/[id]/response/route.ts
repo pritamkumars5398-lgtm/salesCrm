@@ -10,7 +10,7 @@ import { eventEmitter } from "@/shared/events/event-bus";
 import { callGroq } from "@/modules/ai/application/ai.service";
 import { getPlaybook } from "@/modules/settings/application/playbook.service";
 import { getLeadHistory } from "@/modules/leads/application/lead-history.service";
-import { notifyOwnerOfInterest } from "@/modules/messaging/application/owner-alert.service";
+import { notifyOwnerOfInterest, notifyOwnerOfNotInterested } from "@/modules/messaging/application/owner-alert.service";
 
 async function handleInterested(lead: any, agentId: string) {
   const calendlySetting = await Setting.findOne({ agentId, key: "calendlyLink" }).lean();
@@ -115,6 +115,12 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
       agentId, leadId: lead._id, leadName: lead.fullName, channel: "email",
       event: "Lead clicked 'Not Interested'", detail: "Lead opted out via email button."
     });
+    await notifyOwnerOfNotInterested({
+      agentId: String(agentId),
+      lead,
+      channel: "email",
+      reason: "Clicked \"Not interested\" in your email",
+    });
 
     // Record the client's unsubscribe reply in the email conversation
     let convo = await Conversation.findOne({ leadId: lead._id, channel: "email" });
@@ -154,7 +160,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
       agentId, leadId: lead._id, leadName: lead.fullName, channel: "email",
       event: "Lead clicked 'Interested'", detail: "Lead clicked the interested button in the email."
     });
-    notifyOwnerOfInterest({ agentId: String(agentId), lead, channel: "email", reason: "Clicked \"I'm interested\" in your email" });
+    await notifyOwnerOfInterest({ agentId: String(agentId), lead, channel: "email", reason: "Clicked \"I'm interested\" in your email" });
 
     // Record the client's interest reply in the email conversation
     let convo = await Conversation.findOne({ leadId: lead._id, channel: "email" });

@@ -1,11 +1,11 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IconCircleCheckFilled, IconCircleDashed, IconChevronDown, IconChevronUp, IconX, IconCheck } from "@tabler/icons-react";
+import { IconCircleCheckFilled, IconCircleDashed, IconChevronDown, IconChevronUp, IconX, IconCheck, IconBuildingStore, IconPlus, IconSend, IconLoader2 } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useRouter } from "next/navigation";
-import { IconBuildingStore, IconPlus } from "@tabler/icons-react";
 import CreateWorkspaceModal from "@/components/workspace/CreateWorkspaceModal";
+import SettingsToggle from "@/components/settings/SettingsToggle";
 
 /**
  * The customer's one "Your business" page: what they sell, who to reach and how
@@ -43,12 +43,52 @@ const MORE: Field[] = [
   { key: "followUpDays", label: "Follow-ups when a lead doesn't reply", type: "select", options: ["Disabled", "1", "2", "3", "4", "5", "6", "7"], hint: "Number of daily follow-ups" },
 ];
 
-const ALERTS: Field[] = [
-  { key: "ownerInterestAlerts", label: "Email me when a lead is interested", type: "select", options: ["On", "Off"], hint: "When a lead shows interest on a call, on WhatsApp or by email - at most one email per lead a day" },
-  { key: "ownerAlertEmail", label: "Send alerts to", placeholder: "you@yourbusiness.com", hint: "Leave empty to use the account owner's login email. Separate several with commas." },
+const ALERT_TYPES: { key: string; label: string; hint: string; defaultOn: boolean }[] = [
+  {
+    key: "ownerInterestAlerts",
+    label: "Lead is interested",
+    hint: "Call, WhatsApp or email interest — at most one email per lead a day",
+    defaultOn: true,
+  },
+  {
+    key: "ownerMeetingAlerts",
+    label: "Meeting booked",
+    hint: "When a meeting is booked in the app or via Calendly",
+    defaultOn: true,
+  },
+  {
+    key: "ownerReplyAlerts",
+    label: "Lead replied",
+    hint: "Any reply that isn't already flagged as interested",
+    defaultOn: false,
+  },
+  {
+    key: "ownerMissedCallAlerts",
+    label: "Missed / unanswered call",
+    hint: "When a lead doesn't pick up or the line is busy",
+    defaultOn: false,
+  },
+  {
+    key: "ownerNotInterestedAlerts",
+    label: "Lead said not interested",
+    hint: "On a call or when they click Not interested in an email",
+    defaultOn: false,
+  },
 ];
 
-const ALL_KEYS = [...ABOUT, ...AUDIENCE, ...AI_TALK, ...MORE, ...ALERTS].map((f) => f.key).concat(["leadLocations", "leadLocation"]);
+const ALERT_KEYS = [...ALERT_TYPES.map((t) => t.key), "ownerAlertEmail"];
+const ALL_KEYS = [...ABOUT, ...AUDIENCE, ...AI_TALK, ...MORE].map((f) => f.key).concat(["leadLocations", "leadLocation", ...ALERT_KEYS]);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_ALERT_EMAILS = 10;
+
+function parseAlertEmails(raw: string | undefined): string[] {
+  return [...new Set((raw || "").split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean))];
+}
+
+function joinAlertEmails(list: string[]): string {
+  return list.join(", ");
+}
 
 type Location = { name: string; active: boolean };
 
@@ -89,6 +129,8 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
   const [showMore, setShowMore] = useState(false);
   const [newLocation, setNewLocation] = useState("");
   const [knowledgeCount, setKnowledgeCount] = useState<number | null>(null);
+  const [testingAlert, setTestingAlert] = useState(false);
+  const [newAlertEmail, setNewAlertEmail] = useState("");
 
   const load = useCallback(async () => {
     if (!agentId) return;
@@ -99,9 +141,14 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
     ]);
     const picked: Record<string, string> = {};
     for (const key of ALL_KEYS) picked[key] = s?.[key] ?? "";
+    // Match backend defaults when unset.
+    for (const t of ALERT_TYPES) {
+      if (!picked[t.key]) picked[t.key] = t.defaultOn ? "On" : "Off";
+    }
     picked.leadLocations = JSON.stringify(parseLocations(picked));
     setSaved(picked);
     setValues(picked);
+    setNewAlertEmail("");
     setKnowledgeCount(Array.isArray(k) ? k.length : 0);
     setLoaded(true);
   }, [agentId]);
@@ -109,10 +156,31 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
   useEffect(() => { load(); }, [load]);
 
   const locations = useMemo(() => parseLocations(values), [values]);
+  const alertEmails = useMemo(() => parseAlertEmails(values.ownerAlertEmail), [values.ownerAlertEmail]);
   const dirtyKeys = ALL_KEYS.filter((k) => (values[k] ?? "") !== (saved[k] ?? ""));
   const set = (key: string, v: string) => setValues((p) => ({ ...p, [key]: v }));
   const setLocations = (list: Location[]) =>
     setValues((p) => ({ ...p, leadLocations: JSON.stringify(list), leadLocation: list.find((l) => l.active)?.name || list[0]?.name || "" }));
+  const setAlertEmails = (list: string[]) => set("ownerAlertEmail", joinAlertEmails(list));
+
+  function addAlertEmail() {
+    const email = newAlertEmail.trim().toLowerCase();
+    if (!email) return;
+    if (!EMAIL_RE.test(email)) {
+      showToast(`"${email}" isn't a valid email`, "error");
+      return;
+    }
+    if (alertEmails.some((e) => e.toLowerCase() === email)) {
+      showToast("That email is already on the list", "error");
+      return;
+    }
+    if (alertEmails.length >= MAX_ALERT_EMAILS) {
+      showToast(`You can add up to ${MAX_ALERT_EMAILS} alert emails`, "error");
+      return;
+    }
+    setAlertEmails([...alertEmails, email]);
+    setNewAlertEmail("");
+  }
 
   const checklist = [
     { label: "Business name", done: !!values.brandName?.trim() },
@@ -124,12 +192,12 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
   ];
   const doneCount = checklist.filter((c) => c.done).length;
 
-  async function save() {
-    if (!agentId || !dirtyKeys.length) return;
-    const badEmail = (values.ownerAlertEmail || "").split(/[,;\s]+/).filter(Boolean).find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  async function save(): Promise<boolean> {
+    if (!agentId || !dirtyKeys.length) return true;
+    const badEmail = alertEmails.find((e) => !EMAIL_RE.test(e));
     if (badEmail) {
       showToast(`"${badEmail}" isn't a valid email for alerts`, "error");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -142,10 +210,44 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't save");
       setSaved(values);
       showToast("Saved - your AI uses this from now on");
+      return true;
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't save", "error");
+      return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function sendTestInterestAlert() {
+    if (!agentId || testingAlert) return;
+    const badEmail = alertEmails.find((e) => !EMAIL_RE.test(e));
+    if (badEmail) {
+      showToast(`"${badEmail}" isn't a valid email for alerts`, "error");
+      return;
+    }
+    // Persist alert settings first so the test goes to what you just added.
+    if (ALERT_KEYS.some((k) => dirtyKeys.includes(k))) {
+      const ok = await save();
+      if (!ok) return;
+    }
+    setTestingAlert(true);
+    try {
+      const res = await crmFetch("/api/alerts/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Couldn't send the test alert", "error");
+        return;
+      }
+      showToast(data.message || "Test interest alert sent", "success");
+    } catch {
+      showToast("Couldn't send the test alert", "error");
+    } finally {
+      setTestingAlert(false);
     }
   }
 
@@ -337,12 +439,111 @@ export default function BusinessSetupPanel({ readOnly, onOpenTab }: { readOnly?:
         {showMore && MORE.map(renderField)}
       </Card>
 
-      <Card step={4} title="Alerts for you" sub="Get an email the moment a lead is interested">
-        {ALERTS.map(renderField)}
+      <Card step={4} title="Alerts for you" sub="Choose what you get emailed about, and who receives it">
+        <div className="md:col-span-2 flex flex-col gap-1">
+          <span className="text-[12.5px] font-semibold text-text2">Alert types</span>
+          <div className="rounded-xl border border-bg4 bg-bg3/40 divide-y divide-bg4">
+            {ALERT_TYPES.map((t) => {
+              const on = (values[t.key] || (t.defaultOn ? "On" : "Off")) === "On";
+              return (
+                <div key={t.key} className="flex items-start justify-between gap-3 px-3.5 py-3">
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-text">{t.label}</div>
+                    <div className="text-[11.5px] text-text3 mt-0.5">{t.hint}</div>
+                  </div>
+                  <SettingsToggle
+                    checked={on}
+                    onChange={(v) => !readOnly && set(t.key, v ? "On" : "Off")}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="md:col-span-2 flex flex-col gap-1">
+          <span className="text-[12.5px] font-semibold text-text2">Send alerts to</span>
+          <div className="flex flex-wrap gap-1.5">
+            {alertEmails.map((email) => (
+              <span
+                key={email}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-semibold border"
+                style={{
+                  borderColor: "rgba(16,185,129,0.35)",
+                  background: "rgba(16,185,129,0.1)",
+                  color: "#10b981",
+                }}
+              >
+                {email}
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="bg-transparent border-none p-0 cursor-pointer text-inherit flex"
+                    aria-label={`Remove ${email}`}
+                    onClick={() => setAlertEmails(alertEmails.filter((e) => e !== email))}
+                  >
+                    <IconX size={12} />
+                  </button>
+                )}
+              </span>
+            ))}
+            {!alertEmails.length && (
+              <span className="text-[12px] text-text3">None yet — we&rsquo;ll use the account owner&rsquo;s login email</span>
+            )}
+          </div>
+          {!readOnly && (
+            <div className="flex gap-2 mt-1">
+              <input
+                className="form-input text-[13px] flex-1"
+                placeholder="Add an email, e.g. you@company.com"
+                value={newAlertEmail}
+                disabled={alertEmails.length >= MAX_ALERT_EMAILS}
+                onChange={(e) => setNewAlertEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  addAlertEmail();
+                }}
+              />
+              <button
+                type="button"
+                className="px-3 rounded-lg text-[12.5px] font-semibold bg-bg3 border border-bg4 text-text cursor-pointer inline-flex items-center gap-1"
+                onClick={addAlertEmail}
+              >
+                <IconPlus size={14} /> Add
+              </button>
+            </div>
+          )}
+          <span className="text-[11.5px] text-text3">
+            Up to {MAX_ALERT_EMAILS} addresses. Leave empty to use the account owner&rsquo;s login email.
+          </span>
+        </div>
+
+        {!readOnly && (
+          <div className="md:col-span-2 flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={sendTestInterestAlert}
+              disabled={testingAlert || !agentId}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12.5px] font-semibold border cursor-pointer disabled:opacity-50"
+              style={{
+                background: "var(--color-bg3)",
+                borderColor: "var(--color-bg4)",
+                color: "var(--color-text2)",
+              }}
+            >
+              {testingAlert ? <IconLoader2 size={14} className="animate-spin" /> : <IconSend size={14} />}
+              {testingAlert ? "Sending…" : "Send test email to me"}
+            </button>
+            <span className="text-[11.5px] text-text3">
+              Sends a sample “lead is interested” email to everyone on the list (or your login email).
+            </span>
+          </div>
+        )}
       </Card>
 
       {!readOnly && (
-        <div className="sticky bottom-0 -mx-2 px-2 py-3 flex items-center justify-end gap-3" style={{ background: "linear-gradient(to top, var(--color-bg) 70%, transparent)" }}>
+        <div className="sticky bottom-4 z-10 rounded-2xl border border-bg4 bg-bg2 px-4 py-3 flex items-center justify-end gap-3" style={{ boxShadow: "0 8px 24px -12px rgba(0,0,0,0.18)" }}>
           {dirtyKeys.length > 0 ? (
             <>
               <span className="text-[12.5px] text-text3">You have unsaved changes</span>
