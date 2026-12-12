@@ -8,7 +8,7 @@ import { IconLoader2, IconHistory } from "@tabler/icons-react";
 interface RunSummary {
   _id: string;
   trigger: "schedule" | "manual";
-  status: "running" | "done" | "failed";
+  status: "running" | "done" | "failed" | "stopped";
   detail: string;
   startedAt: string;
   finishedAt?: string;
@@ -21,7 +21,7 @@ interface RunLead {
   name: string;
   company: string;
   contact: string;
-  state: "queued" | "working" | "contacted" | "failed" | "skipped";
+  state: "queued" | "working" | "contacted" | "not_reached" | "failed" | "skipped";
   what: string;
   channel: string | null;
   at: string | null;
@@ -32,6 +32,7 @@ const STATE_STYLE: Record<RunLead["state"], { label: string; color: string }> = 
   working: { label: "Working on it", color: "#6366f1" },
   queued: { label: "Queued", color: "#94a3b8" },
   contacted: { label: "Contacted", color: "#10b981" },
+  not_reached: { label: "Not reached", color: "#f59e0b" },
   failed: { label: "Failed", color: "#ef4444" },
   skipped: { label: "Skipped", color: "#f59e0b" },
 };
@@ -164,9 +165,9 @@ export default function CronRunsPanel({ jobId }: { jobId: string }) {
               </span>
               <span
                 className="ml-auto text-[11px] font-bold"
-                style={{ color: live ? "#6366f1" : r.status === "failed" ? "#ef4444" : "#10b981" }}
+                style={{ color: live ? "#6366f1" : r.status === "failed" ? "#ef4444" : r.status === "stopped" ? "#f59e0b" : "#10b981" }}
               >
-                {live ? "In progress" : r.status === "failed" ? "Failed" : "Done"}
+                {live ? "In progress" : r.status === "failed" ? "Failed" : r.status === "stopped" ? "Stopped" : "Done"}
               </span>
             </button>
             {r.detail && <p className="mt-1 text-[12px] text-text2">{r.detail}</p>}
@@ -174,7 +175,7 @@ export default function CronRunsPanel({ jobId }: { jobId: string }) {
               <div className="mt-2">
                 <div className="flex justify-between text-[11px] text-text3">
                   <span>
-                    {c.sent} contacted · {c.failed} failed · {c.skipped} skipped
+                    {c.sent} sent · {c.failed} failed · {c.skipped} skipped
                     {Math.max(0, c.total - done) > 0 ? ` · ${Math.max(0, c.total - done)} queued` : ""}
                   </span>
                   <span>

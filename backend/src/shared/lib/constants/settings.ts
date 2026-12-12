@@ -58,6 +58,8 @@ export const GENERAL_CARDS: SettingsCard[] = [
       { label: "Lead replied", key: "ownerReplyAlerts", options: ["On", "Off"], hint: "Any reply that isn't already flagged as interested" },
       { label: "Missed / unanswered call", key: "ownerMissedCallAlerts", options: ["On", "Off"], hint: "When a lead doesn't pick up or the line is busy" },
       { label: "Lead said not interested", key: "ownerNotInterestedAlerts", options: ["On", "Off"], hint: "On a call or when they click Not interested in an email" },
+      { label: "Schedule started / finished", key: "ownerScheduleAlerts", options: ["On", "Off"], hint: "An email when a schedule starts, and when it ends with what it did for each lead" },
+      { label: "Someone called your number", key: "ownerInboundCallAlerts", options: ["On", "Off"], hint: "An email when a caller rings, and when a call is missed" },
       { label: "Send alerts to", key: "ownerAlertEmail", placeholder: "you@yourbusiness.com", hint: "Leave empty to use the account owner's login email. Add several addresses in Business setup." },
     ],
   },
@@ -139,7 +141,7 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
       { label: "Call Provider", key: "callProvider", placeholder: "", options: ["Plivo", "Twilio Voice", "Vapi.ai", "Bland.ai"], hint: "Telephony provider for placing and receiving phone calls (Plivo recommended for India)" },
       { label: "Plivo Auth ID", key: "plivoAuthId", placeholder: "MAMDE2YTGYZDQTMGFMNS", hint: "Plivo Account Auth ID (from Plivo Console)" },
       { label: "Plivo Auth Token", key: "plivoAuthToken", type: "password", placeholder: "Enter Plivo Auth Token...", hint: "Plivo Account Auth Token" },
-      { label: "Caller Phone Number (Outbound DID)", key: "callerPhone", placeholder: "918065535939", hint: "Outbound DID number registered with your call provider (e.g. 918065535939)" },
+      { label: "AI phone number (Plivo)", key: "callerPhone", placeholder: "918065535939", hint: "The Plivo number the AI calls from - shown to leads as the caller ID. With incoming calls on, the AI also answers this number, and the client can forward their own number to it." },
       { label: "Call API Key (Vapi / Alternative)", key: "callApiKey", type: "password", placeholder: "Enter API key...", hint: "Used if call provider is Vapi or Bland.ai" },
 
       // ── 2. Voice / Conversational AI Engine ──

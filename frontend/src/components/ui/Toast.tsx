@@ -179,7 +179,8 @@ export default function ToastContainer() {
       aria-label="Notifications"
       style={{
         position: "fixed",
-        bottom: 24,
+        // Sit above the floating schedule panel when it's showing.
+        bottom: "calc(24px + var(--run-dock-offset, 0px))",
         right: 24,
         display: "flex",
         flexDirection: "column-reverse",

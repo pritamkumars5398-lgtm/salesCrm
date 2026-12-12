@@ -196,3 +196,90 @@ export function buildPlivoHangupXml(): string {
     <Hangup/>
 </Response>`;
 }
+
+function plivoAuth(authId: string, authToken: string) {
+  return `Basic ${Buffer.from(`${authId}:${authToken}`).toString("base64")}`;
+}
+
+async function plivoJson(authId: string, authToken: string, path: string, method: "GET" | "POST", body?: Record<string, string>) {
+  const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/${path}`, {
+    method,
+    headers: { Authorization: plivoAuth(authId, authToken), "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
+  return { ok: res.ok, status: res.status, data, text };
+}
+
+export interface PlivoNumberInfo {
+  owned: boolean;
+  voiceEnabled: boolean;
+  appId: string | null;
+  error?: string;
+}
+
+/** Is this number on the Plivo account, can it take calls, and which application answers it. */
+export async function getPlivoNumber(authId: string, authToken: string, number: string): Promise<PlivoNumberInfo> {
+  const n = normalizeDialableNumber(number);
+  if (!n) return { owned: false, voiceEnabled: false, appId: null, error: "The AI's phone number isn't a valid number." };
+  try {
+    const r = await plivoJson(authId, authToken, `Number/${n}/`, "GET");
+    if (r.status === 401 || r.status === 403) return { owned: false, voiceEnabled: false, appId: null, error: "Plivo refused the Auth ID / Auth Token." };
+    if (r.status === 404) return { owned: false, voiceEnabled: false, appId: null, error: `+${n} isn't a number on this Plivo account. Rent it in Plivo first.` };
+    if (!r.ok) return { owned: false, voiceEnabled: false, appId: null, error: `Plivo said ${r.status}.` };
+    const app = String(r.data.application ?? "");
+    const appId = app.match(/Application\/(\d+)/)?.[1] ?? null;
+    return { owned: true, voiceEnabled: r.data.voice_enabled !== false, appId };
+  } catch (err) {
+    return { owned: false, voiceEnabled: false, appId: null, error: `Couldn't reach Plivo: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/**
+ * Point a Plivo number at our inbound answer/hang-up addresses: creates (or
+ * updates) one Plivo Application per workspace and links the number to it.
+ */
+export async function connectPlivoInboundNumber(opts: {
+  authId: string;
+  authToken: string;
+  number: string;
+  appName: string;
+  answerUrl: string;
+  hangupUrl: string;
+  existingAppId?: string | null;
+}): Promise<{ ok: true; appId: string } | { ok: false; error: string }> {
+  const n = normalizeDialableNumber(opts.number);
+  if (!n) return { ok: false, error: "The AI's phone number isn't a valid number." };
+  const info = await getPlivoNumber(opts.authId, opts.authToken, n);
+  if (info.error) return { ok: false, error: info.error };
+  if (!info.voiceEnabled) return { ok: false, error: `+${n} can't take voice calls on Plivo (voice is off for this number).` };
+
+  const appBody = {
+    app_name: opts.appName.slice(0, 60),
+    answer_url: opts.answerUrl,
+    answer_method: "POST",
+    hangup_url: opts.hangupUrl,
+    hangup_method: "POST",
+  };
+  try {
+    let appId = opts.existingAppId || null;
+    if (appId) {
+      const upd = await plivoJson(opts.authId, opts.authToken, `Application/${appId}/`, "POST", appBody);
+      if (upd.status === 404) appId = null; // deleted in Plivo: make a new one
+      else if (!upd.ok) return { ok: false, error: `Plivo couldn't update the application (${upd.status}).` };
+    }
+    if (!appId) {
+      const created = await plivoJson(opts.authId, opts.authToken, "Application/", "POST", appBody);
+      appId = created.ok ? String(created.data.app_id ?? "") : "";
+      if (!appId) return { ok: false, error: `Plivo couldn't create the application (${created.status}).` };
+    }
+    const link = await plivoJson(opts.authId, opts.authToken, `Number/${n}/`, "POST", { app_id: appId });
+    if (!link.ok) return { ok: false, error: `Plivo couldn't link +${n} to the application (${link.status}).` };
+    return { ok: true, appId };
+  } catch (err) {
+    return { ok: false, error: `Couldn't reach Plivo: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}

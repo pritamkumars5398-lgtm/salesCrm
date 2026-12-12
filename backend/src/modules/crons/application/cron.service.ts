@@ -4,25 +4,32 @@ import { CronJob } from "@/infrastructure/db/models/CronJob";
 import { CronRun } from "@/infrastructure/db/models/CronRun";
 import { Lead, type ILead } from "@/infrastructure/db/models/Lead";
 import { computeNextRun } from "@/shared/lib/utils/cron";
+import { Campaign } from "@/infrastructure/db/models/Campaign";
 import {
   createCampaign,
   processCampaignSlice,
   findResumableCampaigns,
   preflightCheck,
+  stopCampaign,
   BATCH_SLICE,
 } from "@/modules/campaigns/application/campaign.service";
 import { runFullSync } from "@/modules/scrapers/application/apify.service";
 import {
   callSlots,
   endCallByUser,
-  getVoiceSetupError,
-  isInfraCallFailure,
+  isBatchStopError,
   placeAiCall,
+  waitForCallInfraOrSettle,
   waitForCallSlot,
 } from "@/modules/calls/application/call.service";
+import { callPreflight } from "@/modules/calls/application/call-preflight";
+import { notifyScheduleRun } from "@/modules/messaging/application/schedule-alert.service";
+import { describeRun } from "@/modules/crons/application/cron-runs.service";
 
-const INFRA_STOP_RE =
-  /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge isn't running|Monthly AI call|plivo connection error|unable to connect|override for field/i;
+/** Actions that import leads (one at a time per workspace). */
+const SYNC_ACTIONS = ["sync_apify", "sync_and_contact"];
+/** A run still "running" after this long lost its process (restart / crash). */
+const RUN_STALE_MS = 30 * 60 * 1000;
 
 async function hangupAgentLiveCalls(agentId: string) {
   const live = await Call.find({
@@ -33,19 +40,6 @@ async function hangupAgentLiveCalls(agentId: string) {
     .select("_id")
     .lean();
   await Promise.all(live.map((c) => endCallByUser(String(c._id)).catch(() => null)));
-}
-
-/** After dial: watch ~12s for a fast ElevenLabs/bridge fail (or the call ending). */
-async function waitForCallInfraOrSettle(callId: string, stop: { current: boolean }): Promise<string | null> {
-  for (let i = 0; i < 6 && !stop.current; i++) {
-    await sleep(2000);
-    const call = await Call.findById(callId).select("status error").lean();
-    if (!call) return null;
-    if (isInfraCallFailure(call.error)) return call.error || "AI agent error";
-    if (!["queued", "ringing", "in_progress"].includes(call.status)) return null;
-  }
-  const late = await Call.findById(callId).select("error").lean();
-  return isInfraCallFailure(late?.error) ? late?.error || "AI agent error" : null;
 }
 
 export interface CronRunItemResult {
@@ -62,6 +56,8 @@ export interface CronRunItemResult {
 export interface CronRunResult {
   ok: boolean;
   detail: string;
+  /** nothing was dialled because a check failed (ElevenLabs, Plivo, credits…) - `detail` says why */
+  stopped?: boolean;
   /** outreach campaign started by this run, so the UI can show its leads */
   campaignId?: string;
   /** Per-lead outcomes for call / non-campaign actions (History panel). */
@@ -73,6 +69,7 @@ export interface CronJobLike {
   agentId: unknown;
   action: string;
   batchSize?: number;
+  name?: string;
 }
 
 function resolveBatchSize(job: CronJobLike): number {
@@ -104,45 +101,41 @@ export async function executeCronJob(
     return { ok: true, detail: "Agent is inactive (unpublished). Skipping cron execution." };
   }
 
+  const step = (detail: string) => persistRunProgress(opts?.runId, { detail });
+
   if (job.action === "start_outreach") {
+    await step("Picking leads and checking calls (voice, phone line, credits, hours)…");
     const campaign = await createCampaign(agentId, "cron", { limit: batchSize });
     if (!campaign) return { ok: true, detail: "No eligible leads to contact - every lead with contact info was already contacted, or AI is off for them." };
-
-    const { remaining, campaign: fresh } = await processCampaignSlice(String(campaign._id), {
-      baseUrl,
-      maxLeads: Math.min(BATCH_SLICE, batchSize),
-    });
-    const sent = fresh?.sent ?? 0;
-    const failed = fresh?.failed ?? 0;
-    return {
-      ok: true,
-      campaignId: String(campaign._id),
-      detail: `${campaign.total} lead${campaign.total === 1 ? "" : "s"} picked (batch ${batchSize}): ${sent} contacted, ${failed} failed${remaining > 0 ? `, ${remaining} still queued (continues automatically)` : ""}.`,
-    };
+    return runCampaignSlice(String(campaign._id), baseUrl, batchSize, `${campaign.total} lead${campaign.total === 1 ? "" : "s"} picked (up to ${batchSize}).`);
   }
 
   if (job.action === "sync_apify") {
-    // Scheduled "scrape → outreach": run all enabled scrapers, import the
-    // results, then hand the fresh leads to the campaign pipeline.
+    // Sync only: import new leads, contact nobody.
+    await step("Importing new leads from your sources…");
     const { imported, notes } = await runFullSync(agentId);
-    let outreachNote = "";
-    let campaignId: string | undefined;
-    if (imported > 0) {
-      const campaign = await createCampaign(agentId, "cron", { limit: batchSize });
-      if (campaign) {
-        campaignId = String(campaign._id);
-        const { remaining, campaign: fresh } = await processCampaignSlice(String(campaign._id), {
-          baseUrl,
-          maxLeads: Math.min(BATCH_SLICE, batchSize),
-        });
-        outreachNote = ` Outreach started (batch ${batchSize}): ${fresh?.sent ?? 0} sent, ${remaining} queued.`;
-      }
-    }
     return {
       ok: true,
-      campaignId,
-      detail: `Imported ${imported} new lead${imported !== 1 ? "s" : ""}.${outreachNote}${notes.length ? ` Notes: ${notes.join("; ")}` : ""}`,
+      detail: `Imported ${imported} new lead${imported !== 1 ? "s" : ""}. No one contacted (sync only).${notes.length ? ` Notes: ${notes.join("; ")}` : ""}`,
     };
+  }
+
+  if (job.action === "sync_and_contact") {
+    // Import, then contact ONLY the leads this run imported (never older ones).
+    await step("Importing new leads from your sources…");
+    const { imported, importedIds, notes } = await runFullSync(agentId);
+    const notesText = notes.length ? ` Notes: ${notes.join("; ")}` : "";
+    const head = `Imported ${imported} new lead${imported !== 1 ? "s" : ""}.`;
+    if (!importedIds.length) return { ok: true, detail: `${head} No one to contact.${notesText}` };
+    const busy = await Campaign.exists({ agentId, status: { $in: ["pending", "running"] } });
+    if (busy) {
+      return { ok: true, detail: `${head} Another outreach is still running - the new leads wait for the next run.${notesText}` };
+    }
+    await step(`${head} Checking calls (voice, phone line, credits, hours) before contacting…`);
+    const campaign = await createCampaign(agentId, "cron", { leadIds: importedIds.slice(0, batchSize) });
+    if (!campaign) return { ok: true, detail: `${head} No one to contact.${notesText}` };
+    const res = await runCampaignSlice(String(campaign._id), baseUrl, batchSize, `${head} Contacting ${campaign.total}.`);
+    return { ...res, detail: `${res.detail}${notesText}` };
   }
 
   if (job.action === "call_leads") {
@@ -174,6 +167,33 @@ export async function executeCronJob(
   return { ok: true, detail: `Action '${job.action}' acknowledged` };
 }
 
+/** First slice of a schedule's campaign, with a plain summary (or why it stopped / waits). */
+async function runCampaignSlice(campaignId: string, baseUrl: string, batchSize: number, head: string): Promise<CronRunResult> {
+  const { remaining, campaign: fresh } = await processCampaignSlice(campaignId, {
+    baseUrl,
+    maxLeads: Math.min(BATCH_SLICE, batchSize),
+  });
+  const stopNote = fresh?.failures?.slice().reverse().find((f) => f.reason?.startsWith("Stopped: "))?.reason;
+  if (fresh?.status === "stopped") {
+    const why = (stopNote ?? "Stopped").replace(/^Stopped: /, "").replace(/\.+$/, "");
+    const nothingSent = (fresh.sent ?? 0) + (fresh.failed ?? 0) === 0;
+    return {
+      ok: false,
+      stopped: true,
+      campaignId,
+      detail: nothingSent ? `${head} ${/^Not started/.test(why) ? why : `Not started - ${why}`}` : `${head} Stopped after ${fresh.sent} sent, ${fresh.failed} failed - ${why}. The rest were put back.`,
+    };
+  }
+  if (fresh?.waitingReason) {
+    return { ok: true, campaignId, detail: `${head} Waiting - ${fresh.waitingReason} It continues by itself.` };
+  }
+  return {
+    ok: true,
+    campaignId,
+    detail: `${head} ${fresh?.sent ?? 0} sent, ${fresh?.failed ?? 0} failed, ${fresh?.skipped ?? 0} skipped${remaining > 0 ? `, ${remaining} still queued (continues automatically)` : ""}. Calls show Answered / Busy / No answer once they end.`,
+  };
+}
+
 function leadLabel(lead: { fullName?: string; firstName?: string; lastName?: string; company?: string }): string {
   const name = lead.fullName || `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim();
   return name || lead.company || "Lead";
@@ -193,8 +213,11 @@ async function persistRunProgress(runId: string | undefined, patch: { detail?: s
  * Writes per-lead results onto the CronRun so History can show them live.
  */
 async function dialUncalledLeads(agentId: string, batchSize: number, runId?: string): Promise<CronRunResult> {
-  const setupErr = await getVoiceSetupError(agentId);
-  if (setupErr) return { ok: false, detail: `Voice isn't ready: ${setupErr}` };
+  // Check everything first; if anything is wrong, dial nobody and say why.
+  await persistRunProgress(runId, { detail: "Checking calls (voice, phone line, credits, hours)…" });
+  const pre = await callPreflight(agentId, { ignoreAgentStatus: true });
+  if (pre.state === "stop") return { ok: false, stopped: true, detail: `Not started - ${pre.reason}` };
+  if (pre.state === "wait") return { ok: true, detail: `Waiting - ${pre.reason} Will try on the next run.` };
 
   const calledIds = await Call.distinct("leadId", {
     agentId,
@@ -207,6 +230,8 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
     deletedAt: null,
     phone: { $nin: [null, ""] },
     status: { $nin: ["closed", "meeting_booked"] },
+    agentEnabled: { $ne: false },
+    doNotCall: { $ne: true },
     ...(calledIds.length ? { _id: { $nin: calledIds } } : {}),
   })
     .sort({ createdAt: -1 })
@@ -280,13 +305,13 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
       continue;
     }
 
-    const result = await placeAiCall({ agentId, lead: lead as unknown as ILead });
+    const result = await placeAiCall({ agentId, lead: lead as unknown as ILead, automated: true });
     if (!result.ok) {
       failed++;
       const err = result.error || "Call failed";
       items[i] = { ...items[i], state: "failed", what: "Call failed", error: err, at: new Date() };
       await persistRunProgress(runId, { detail: summarize(), items });
-      if (INFRA_STOP_RE.test(err)) {
+      if (isBatchStopError(err)) {
         stopRun.current = true;
         await hangupAgentLiveCalls(agentId);
         for (let j = i + 1; j < leads.length; j++) {
@@ -295,13 +320,13 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
             skipped++;
           }
         }
-        return { ok: false, detail: `${summarize()} - stopped: ${err}`, items };
+        return { ok: false, stopped: true, detail: `${summarize()} - stopped: ${err}`, items };
       }
       continue;
     }
 
     placed++;
-    items[i] = { ...items[i], state: "contacted", what: "Call placed", error: "", at: new Date() };
+    items[i] = { ...items[i], state: "contacted", what: "Dialled", error: "", at: new Date() };
     await persistRunProgress(runId, { detail: summarize(), items });
 
     // Wait for connect/fail: ElevenLabs/bridge errors must stop the batch, not keep dialing.
@@ -320,7 +345,7 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
         }
       }
       await persistRunProgress(runId, { detail: summarize(), items });
-      return { ok: false, detail: `${summarize()} - stopped: ${infraErr}`, items };
+      return { ok: false, stopped: true, detail: `${summarize()} - stopped: ${infraErr}`, items };
     }
   }
 
@@ -394,7 +419,31 @@ export async function runCronJob(
   baseUrl: string,
   trigger: "schedule" | "manual",
 ): Promise<CronRunResult> {
+  // Runs whose process died (restart / crash) would otherwise stay "running" forever.
+  await CronRun.updateMany(
+    { jobId: job._id, status: "running", startedAt: { $lt: new Date(Date.now() - RUN_STALE_MS) } },
+    { $set: { status: "failed", detail: "Interrupted - the server restarted or the run timed out. Leads not reached were left for the next run.", finishedAt: new Date() } },
+  );
+
+  // One run per schedule at a time; one lead sync per workspace at a time.
+  const sameJobRunning = await CronRun.exists({ jobId: job._id, status: "running" });
+  let busyReason: string | null = sameJobRunning ? "the previous run of this schedule is still going" : null;
+  if (!busyReason && SYNC_ACTIONS.includes(job.action)) {
+    const syncJobIds = await CronJob.find({ agentId: job.agentId, action: { $in: SYNC_ACTIONS } }).distinct("_id");
+    if (await CronRun.exists({ jobId: { $in: syncJobIds }, status: "running", startedAt: { $gte: new Date(Date.now() - RUN_STALE_MS) } })) {
+      busyReason = "another lead sync is running in this workspace";
+    }
+  }
+  if (busyReason) {
+    const detail = `Skipped - ${busyReason}.`;
+    await CronRun.create({ jobId: job._id, agentId: job.agentId, trigger, status: "done", detail, startedAt: new Date(), finishedAt: new Date(), items: [] });
+    return { ok: true, detail };
+  }
+
   const run = await CronRun.create({ jobId: job._id, agentId: job.agentId, trigger, status: "running", startedAt: new Date(), items: [] });
+  const jobName = job.name || "Schedule";
+  // Owner email: started (don't hold the run up for the mail server).
+  void notifyScheduleRun({ agentId: String(job.agentId), jobName, action: job.action, trigger, phase: "start", startedAt: run.startedAt });
   let result: CronRunResult;
   try {
     result = await executeCronJob(job, baseUrl, { runId: String(run._id) });
@@ -403,12 +452,42 @@ export async function runCronJob(
   }
   await CronRun.updateOne({ _id: run._id }, {
     $set: {
-      status: result.ok ? "done" : "failed",
+      status: result.stopped ? "stopped" : result.ok ? "done" : "failed",
       detail: result.detail.slice(0, 1000),
       campaignId: result.campaignId ?? null,
       ...(result.items ? { items: result.items } : {}),
       finishedAt: new Date(),
     },
   });
+
+  // Owner email: finished / stopped / failed, with what happened to each lead.
+  const finished = await CronRun.findById(run._id).lean();
+  if (finished) {
+    const d = await describeRun(finished).catch(() => null);
+    void notifyScheduleRun({
+      agentId: String(job.agentId),
+      jobName,
+      action: job.action,
+      trigger,
+      phase: "finish",
+      status: finished.status === "running" ? "done" : finished.status,
+      detail: finished.detail,
+      leads: d?.leads ?? [],
+      startedAt: finished.startedAt,
+      finishedAt: finished.finishedAt ?? new Date(),
+    });
+  }
   return result;
+}
+
+/**
+ * A schedule was switched Off or deleted: stop the outreach it started, so
+ * "Off" really means nothing more goes out. Live calls finish; pending leads go back.
+ */
+export async function stopJobCampaigns(jobId: unknown, reason: string): Promise<number> {
+  const campaignIds = await CronRun.find({ jobId, campaignId: { $ne: null } }).distinct("campaignId");
+  if (!campaignIds.length) return 0;
+  const open = await Campaign.find({ _id: { $in: campaignIds }, status: { $in: ["pending", "running"] } }).select("_id").lean();
+  await Promise.all(open.map((c) => stopCampaign(String(c._id), reason)));
+  return open.length;
 }

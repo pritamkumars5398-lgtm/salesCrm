@@ -18,7 +18,7 @@ export interface ICronRun extends Document {
   jobId: Types.ObjectId;
   agentId: Types.ObjectId;
   trigger: "schedule" | "manual";
-  status: "running" | "done" | "failed";
+  status: "running" | "done" | "failed" | "stopped";
   detail: string;
   campaignId?: Types.ObjectId | null;
   /** Lead-level results when there is no campaign (e.g. call_leads). */
@@ -46,7 +46,7 @@ const CronRunSchema = new Schema<ICronRun>(
     jobId:      { type: Schema.Types.ObjectId, ref: "CronJob", required: true },
     agentId:    { type: Schema.Types.ObjectId, ref: "Agent", required: true },
     trigger:    { type: String, enum: ["schedule", "manual"], required: true },
-    status:     { type: String, enum: ["running", "done", "failed"], default: "running" },
+    status:     { type: String, enum: ["running", "done", "failed", "stopped"], default: "running" },
     detail:     { type: String, default: "" },
     campaignId: { type: Schema.Types.ObjectId, ref: "Campaign", default: null },
     items:      { type: [CronRunItemSchema], default: [] },

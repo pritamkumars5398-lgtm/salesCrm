@@ -6,6 +6,7 @@ import { CronJob } from "@/infrastructure/db/models/CronJob";
 import { computeNextRun, isValidCron } from "@/shared/lib/utils/cron";
 import { authorizeRecord } from "@/shared/auth/access-next";
 import { Agent } from "@/infrastructure/db/models/Agent";
+import { stopJobCampaigns } from "@/modules/crons/application/cron.service";
 
 async function load(req: Request, id: string) {
   const job = Types.ObjectId.isValid(id) ? await CronJob.findById(id).lean() : null;
@@ -22,7 +23,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const update: Record<string, unknown> = {};
   if (typeof body.name === "string" && body.name.trim()) update.name = body.name.trim().slice(0, 120);
   if (typeof body.action === "string") {
-    const ACTIONS = ["start_outreach", "sync_apify", "call_leads", "send_report", "pause_agent", "resume_agent"];
+    const ACTIONS = ["start_outreach", "sync_apify", "sync_and_contact", "call_leads", "send_report", "pause_agent", "resume_agent"];
     if (!ACTIONS.includes(body.action)) {
       return NextResponse.json({ error: "That action is not valid." }, { status: 400 });
     }
@@ -66,6 +67,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   }
   const job = await CronJob.findByIdAndUpdate(id, update, { new: true, runValidators: true }).lean();
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Off means off: stop outreach this schedule already started (live calls finish).
+  if (update.enabled === false) await stopJobCampaigns(job._id, "the schedule was switched off");
   return NextResponse.json(job);
 }
 
@@ -78,6 +81,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const resetLeads = searchParams.get("resetLeads") === "true";
 
   const job = await CronJob.findByIdAndDelete(id).lean();
+  if (job) await stopJobCampaigns(job._id, "the schedule was deleted");
   let resetCount = 0;
 
   if (resetLeads && job) {

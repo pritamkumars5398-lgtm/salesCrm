@@ -275,7 +275,7 @@ function buildLeadVars(lead, call) {
     business_type: (lead && lead.jobTitle) || "business",
     location: (lead && lead.location) || "",
     website: ownWebsite,
-    phone: (lead && lead.phone) || call.to || "",
+    phone: (lead && lead.phone) || (call.direction === "inbound" ? call.from : call.to) || "",
   };
 }
 

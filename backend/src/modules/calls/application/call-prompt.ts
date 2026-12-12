@@ -271,3 +271,86 @@ export async function buildCallInstructions(
     firstMessage: matchTimeOfDay(fillTemplate(greeting, vars)),
   };
 }
+
+/** What the AI says first when it answers an incoming call. */
+export function inboundGreeting(opts: { custom?: string; language: string; persona: string; brand: string; gender?: "female" | "male" }): string {
+  const custom = (opts.custom || "").trim();
+  if (custom) return custom.replace(/\{\{\s*brand\s*\}\}/g, opts.brand).replace(/\{\{\s*agent\s*\}\}/g, opts.persona);
+  if (opts.language === "Hindi" || opts.language === "Hinglish") {
+    return `नमस्ते! ${opts.brand} में कॉल करने के लिए धन्यवाद, मैं ${opts.persona} ${opts.gender === "male" ? "बोल रहा हूँ" : "बोल रही हूँ"}। बताइए, मैं आपकी क्या मदद ${opts.gender === "male" ? "कर सकता हूँ" : "कर सकती हूँ"}?`;
+  }
+  return `Hello, thank you for calling ${opts.brand}. This is ${opts.persona}. How can I help you today?`;
+}
+
+/**
+ * Instructions for an INCOMING call: the person rang us, so the AI answers like a
+ * receptionist-salesperson - listen first, help, then move them to the goal.
+ * Never runs the cold-call opening steps.
+ */
+export async function buildInboundCallInstructions(
+  agentId: string,
+  cfg: VoiceConfig,
+  lead: ILead | null | undefined,
+  from: string,
+  opts: { greeting?: string; viaOwnNumber?: string } = {},
+): Promise<{ prompt: string; firstMessage: string }> {
+  const vars = buildLeadVars(lead, from);
+  const known = !!(lead?.company || (lead?.fullName && !/^Caller\b/.test(lead.fullName)));
+  const [playbook, voice] = await Promise.all([
+    getPlaybook(agentId),
+    getEffectiveVoice(agentId).catch(() => null),
+  ]);
+  const persona = playbook.aiPersonaName || defaultPersona(voice?.gender);
+  const noHistory: LeadHistory = { hasHistory: false, overview: "", timeline: "", channels: [] };
+  const [leadCtx, knowledge, history] = await Promise.all([
+    lead ? leadAiContext(agentId, lead).catch(() => ({ facts: "", groupGuidance: "" })) : Promise.resolve({ facts: "", groupGuidance: "" }),
+    findKnowledge(agentId, `${playbook.offerSummary || ""} pricing price features faq`, 1500).catch(() => ""),
+    lead ? getLeadHistory(lead._id, { maxChars: 2500 }).catch(() => noHistory) : Promise.resolve(noHistory),
+  ]);
+  const language = cfg.callLanguage || "English";
+
+  const parts: (string | null)[] = [
+    `You are ${persona}, answering the phone for ${playbook.brandName}. Someone has CALLED US - they chose to ring, so be warm, helpful and quick to understand what they need.`,
+    "## Who is calling",
+    known ? `- Known contact: ${vars.lead_name}${vars.company_name !== vars.lead_name ? ` (${vars.company_name})` : ""}` : "- A new caller we don't know yet. Early on, politely ask their name and their business name, and use them.",
+    vars.location ? `- City / area: ${vars.location}` : null,
+    opts.viaOwnNumber ? `- They dialled our business number ${opts.viaOwnNumber} (forwarded to you).` : null,
+    leadCtx.facts || null,
+    "## Who we are",
+    businessBrief(playbook, { detailChars: 1200 }),
+  ];
+  if (history.hasHistory) {
+    parts.push(
+      "## What already happened with this caller (every channel, oldest first)",
+      history.overview,
+      history.timeline,
+      "- They may be calling back about our earlier call or message. If it fits, say so (\"You're calling back about our call earlier - thank you!\") and continue from there. Never ask for something they already told us.",
+    );
+  }
+  if (knowledge) parts.push("## Reference - product facts and FAQs (answer only from this; if it isn't here, say the team will confirm)", knowledge);
+  parts.push(
+    "## How to handle an incoming call",
+    "- Your first line already greeted them and asked how you can help. Now LISTEN. Let them explain why they called.",
+    "- Answer their question in 1-2 short sentences, then ask one simple follow-up question. One question at a time.",
+    `- When it fits, move towards the goal: ${playbook.callGoal ? playbook.callGoal.charAt(0).toLowerCase() + playbook.callGoal.slice(1) : "a short call with our team"}. If they agree, confirm a day and time.`,
+    "- If they want a person (owner, manager, sales team), say you'll pass the message right away and someone will call them back; note who and when.",
+    "- If they ask for details on WhatsApp or email, use send_whatsapp_details / send_email_details exactly like on any call. Never say you sent something unless the tool succeeded.",
+    "- To take an email address: ask them to say it slowly, read it back piece by piece and wait for a yes before using it.",
+    "- If it is a wrong number, a supplier, a job seeker or anything unrelated, be polite, note it in one line and end the call.",
+    "- If it is a complaint, apologise, take the details and say the team will call back. Never argue.",
+    "- Never invent prices, dates or features. Never mention other clients by name.",
+    "- Keep it natural: short sentences, quick acknowledgements (\"achha\", \"ji\", \"right\"), match their pace and language.",
+    "- When the conversation is over, say one short goodbye and use the end_call tool. Never leave the line silent.",
+  );
+  if (LANGUAGE_RULES[language]) parts.push("## Language & Code-Switching", LANGUAGE_RULES[language]);
+  parts.push(
+    "- If the caller speaks another language, switch to it from your next reply and stay in it.",
+    "## Introducing yourself",
+    `- Your first line already said you are ${persona} from ${playbook.brandName}. Don't introduce yourself again unless they ask.`,
+  );
+
+  return {
+    prompt: parts.filter(Boolean).join("\n"),
+    firstMessage: inboundGreeting({ custom: opts.greeting, language, persona, brand: playbook.brandName, gender: voice?.gender }),
+  };
+}

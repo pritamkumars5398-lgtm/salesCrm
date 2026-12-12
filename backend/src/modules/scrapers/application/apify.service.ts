@@ -325,6 +325,8 @@ export async function abortApifyRun(agentId: string, runId: string): Promise<voi
 
 export interface ImportResult {
   imported: number;
+  /** ids of the leads this import created (so "sync + contact" contacts only these) */
+  importedIds?: string[];
   message?: string;
   warning?: string;
   limitReached?: boolean;
@@ -400,8 +402,9 @@ export async function importDataset(
   if (!places.length) return { imported: 0, message: "No places found in dataset" };
 
   const existing = await Lead.find({ agentId }, "email phone").lean();
-  const existingPhones = new Set(existing.map((l) => l.phone).filter(Boolean));
-  const existingEmails = new Set(existing.map((l) => l.email).filter(Boolean));
+  // Compare normalised values, so "+91 98765 43210", "09876543210" and "9876543210" match.
+  const existingPhones = new Set(existing.map((l) => normalizePhone(l.phone)).filter(Boolean));
+  const existingEmails = new Set(existing.map((l) => (l.email ?? "").toLowerCase().trim()).filter(Boolean));
 
   let filteredOutCount = 0;
   const filteredReasons: Record<string, number> = {};
@@ -422,6 +425,9 @@ export async function importDataset(
       if (!phone && !email) return false;
       if (phone && existingPhones.has(phone)) return false;
       if (email && existingEmails.has(email)) return false;
+      // Same business twice in one dataset: keep the first.
+      if (phone) existingPhones.add(phone);
+      if (email) existingEmails.add(email);
       return true;
     })
     .map((p) => {
@@ -537,7 +543,7 @@ export async function importDataset(
   const remaining = limit === -1 ? toInsert.length : Math.min(toInsert.length, limit - used);
   const capped = toInsert.slice(0, remaining);
 
-  await Lead.insertMany(capped, { ordered: false });
+  const inserted = await Lead.insertMany(capped, { ordered: false });
   await Promise.all([
     Agent.findByIdAndUpdate(agentId, { $inc: { leadCount: capped.length } }),
     Usage.findOneAndUpdate(
@@ -555,6 +561,7 @@ export async function importDataset(
 
   return {
     imported: capped.length,
+    importedIds: inserted.map((d) => String(d._id)),
     message: summaryParts.length ? summaryParts.join(". ") : undefined,
     ...(capped.length < toInsert.length ? { warning: `Capped at plan limit (${limit}/month). Upgrade for more.` } : {}),
   };
@@ -568,7 +575,7 @@ export async function importDataset(
 export async function runFullSync(
   agentId: string,
   opts: { maxWaitMs?: number } = {}
-): Promise<{ imported: number; notes: string[] }> {
+): Promise<{ imported: number; importedIds: string[]; notes: string[] }> {
   const maxWaitMs = opts.maxWaitMs ?? 4 * 60 * 1000;
   const deadline = Date.now() + maxWaitMs;
   const notes: string[] = [];
@@ -577,6 +584,7 @@ export async function runFullSync(
   notes.push(...warnings);
 
   let imported = 0;
+  const importedIds: string[] = [];
   for (const run of started) {
     let status: RunStatus | null = null;
     while (Date.now() < deadline) {
@@ -594,6 +602,7 @@ export async function runFullSync(
     try {
       const res = await importDataset(agentId, status.datasetId, run.scraperType);
       imported += res.imported;
+      importedIds.push(...(res.importedIds ?? []));
       if (res.message) notes.push(`${run.search}: ${res.message}`);
       if (res.warning) notes.push(res.warning);
     } catch (err) {
@@ -601,7 +610,7 @@ export async function runFullSync(
     }
   }
 
-  return { imported, notes };
+  return { imported, importedIds, notes };
 }
 
 function scraperTypeToSource(t: ScraperType): "Google Maps" | "LinkedIn" | "JustDial" | "Apify" {
@@ -615,6 +624,7 @@ function normalizePhone(raw: string | undefined): string {
   if (!raw) return "";
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) return `+91${digits.slice(1)}`;
   if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
   return raw.trim();
 }

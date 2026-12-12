@@ -8,7 +8,7 @@ import { getWhatsAppConfig, getAppBaseUrl } from "@/modules/settings/application
 import { sendWhatsAppMessage } from "@/modules/messaging/application/whatsapp.service";
 import { sendSms } from "@/modules/messaging/application/sms.service";
 import { SMS_COMING_SOON } from "@/shared/lib/constants/coming-soon";
-import { placeAiCall, waitForCallSlot } from "@/modules/calls/application/call.service";
+import { placeAiCall, waitForCallSlot, waitForCallInfraOrSettle } from "@/modules/calls/application/call.service";
 import { generateOutreachEmail, generateWhatsAppMessage } from "@/modules/ai/application/ai.service";
 import { leadAiContext } from "@/modules/settings/application/playbook.service";
 import { getLeadHistory, historyPromptBlock } from "@/modules/leads/application/lead-history.service";
@@ -123,10 +123,14 @@ async function markFailed(leadId: string, error: string) {
   });
 }
 
-async function markSent(leadId: string) {
+/**
+ * `reachedNow` is false when the only thing "sent" was a dial: the call isn't a
+ * contact until someone answers (finalizeCall moves the stage then).
+ */
+async function markSent(leadId: string, reachedNow = true) {
   await Lead.findByIdAndUpdate(leadId, {
     status: "in_outreach",
-    pipelineStage: "contacted",
+    ...(reachedNow ? { pipelineStage: "contacted" } : {}),
     outreachStatus: "sent",
     lastOutreachError: null,
     lastContactedAt: new Date(),
@@ -222,6 +226,17 @@ async function channelsForLead(lead: ILead): Promise<{ channels: OutreachChannel
   if (canWhatsApp) return { channels: ["whatsapp"] };
   if (canPhone && !SMS_COMING_SOON) return { channels: ["sms"] };
   return { channels: [], error: "Lead has no email or phone number." };
+}
+
+/** True when the first outreach touch for any of these leads is an AI call. */
+export async function leadsNeedCalls(leadIds: unknown[]): Promise<boolean> {
+  if (!leadIds.length) return false;
+  const leads = await Lead.find({ _id: { $in: leadIds }, phone: { $nin: [null, ""] } }).limit(50);
+  for (const lead of leads) {
+    const { channels } = await channelsForLead(lead);
+    if (channels.includes("call")) return true;
+  }
+  return false;
 }
 
 /**
@@ -353,8 +368,16 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
           channelResults.push({ channel, sent: false, error: slotError });
           continue;
         }
-        const result = await placeAiCall({ agentId, lead, countAttempt: false });
+        const result = await placeAiCall({ agentId, lead, countAttempt: false, automated: !opts.force });
         // placeAiCall logs its own activity, lead history and call record.
+        if (result.ok && !opts.force && result.call?._id) {
+          // A broken AI side (ElevenLabs/bridge) shows up within seconds - report it so the batch stops.
+          const infraError = await waitForCallInfraOrSettle(String(result.call._id));
+          if (infraError) {
+            channelResults.push({ channel, sent: false, error: infraError });
+            continue;
+          }
+        }
         channelResults.push(result.ok ? { channel, sent: true } : { channel, sent: false, error: result.error });
       } else if (channel === "sms") {
         const target = lead.phone;
@@ -389,7 +412,7 @@ export async function sendOutreachToLead(leadId: string, opts: OutreachOptions =
     : undefined;
 
   if (anySent) {
-    await markSent(leadId);
+    await markSent(leadId, channelResults.some((r) => r.sent && r.channel !== "call"));
     if (errorSummary) {
       // partial success - record which channel failed without blocking the lead
       await Lead.findByIdAndUpdate(leadId, { lastOutreachError: `Partial: ${errorSummary}`.slice(0, 500) });

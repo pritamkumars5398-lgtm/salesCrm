@@ -30,6 +30,7 @@ export const ADMIN_ONLY_KEYS = new Set<string>([
   "llmEnabled", "calendlyEnabled",
   "calProvider", "calApiKey",
   "allowedVoices",
+  "inboundAllowed", "plivoInboundAppId",
   "elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity",
 ]);
 
@@ -47,7 +48,7 @@ export const HIDDEN_FROM_CUSTOMER_KEYS = new Set<string>([
   "smsProvider", "smsAccountSid",
   "openaiModel", "anthropicModel", "geminiModel",
   "gmActorId", "liActorId", "jdActorId", "customActorId", "customActorInput", "llmPrompt",
-  "calProvider",
+  "calProvider", "plivoInboundAppId",
 ]);
 
 export function isAdminOnlyKey(key: string): boolean {
@@ -78,7 +79,15 @@ export const ADMIN_SETUP_SECTIONS: { key: string; title: string; fields: { label
     if (c.key !== "voice") return [{ key: c.key, title: c.title, fields: [...toggle, ...fields] }];
     // Voice Calls is two separate setups: the phone line, and the AI voice the agent speaks with.
     return [
-      { key: "calls", title: "Phone calls", fields: [...toggle, ...fields.filter((f) => !VOICE_ENGINE_KEYS.has(f.key))] },
+      {
+        key: "calls",
+        title: "Phone calls",
+        fields: [
+          ...toggle,
+          ...fields.filter((f) => !VOICE_ENGINE_KEYS.has(f.key)),
+          { label: "Incoming AI calls allowed", key: "inboundAllowed", options: ["false", "true"], hint: "Yes lets this client turn on incoming calls: the AI answers when someone rings the number above. Then press Connect number below." },
+        ],
+      },
       {
         key: "voice",
         title: "AI voice (ElevenLabs)",

@@ -11,6 +11,7 @@ import { syncAgentTuning } from "@/modules/calls/application/elevenlabs.service"
 import { DEFAULT_PIPELINE_LABELS } from "@/shared/lib/constants/business-templates";
 import { clearChannelStatusCache } from "@/modules/settings/application/channel-status.service";
 import { HIDDEN_FROM_CUSTOMER_KEYS, isAdminOnlyKey } from "@/shared/lib/constants/admin-settings";
+import { INBOUND_MODES, validateOwnNumbers } from "@/modules/calls/application/inbound.service";
 
 /** Never writable through this route: billing is set by plans / superadmin only. */
 const PROTECTED_KEYS = new Set(["plan", "custom_limits"]);
@@ -147,6 +148,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `"${key}" is too long.` }, { status: 400 });
     }
     incoming[key] = str;
+  }
+
+  // Incoming calls: check what the customer typed before saving.
+  if (incoming.ownNumbers !== undefined) {
+    const checked = await validateOwnNumbers(agentId, incoming.ownNumbers);
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+    incoming.ownNumbers = checked.value;
+  }
+  if (incoming.inboundMode !== undefined && !(INBOUND_MODES as string[]).includes(incoming.inboundMode)) {
+    return NextResponse.json({ error: "Incoming calls must be Off, Always or Calling hours only." }, { status: 400 });
+  }
+  for (const k of ["inboundGreeting", "inboundAfterHoursMessage"]) {
+    if (incoming[k] !== undefined && incoming[k].length > 400) {
+      return NextResponse.json({ error: "Keep the incoming-call message under 400 characters (it's spoken on the phone)." }, { status: 400 });
+    }
   }
 
   if (incoming.pipelineLabels !== undefined) {

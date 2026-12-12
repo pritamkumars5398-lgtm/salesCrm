@@ -5,8 +5,9 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { getEmailConfig } from "@/infrastructure/providers/email.provider";
 import { getLLMConfig, getVoiceConfig, getWhatsAppConfig } from "@/modules/settings/application/settings.service";
-import { sendOutreachToLead, OutreachOptions } from "@/modules/campaigns/application/outreach.service";
-import { getVoiceSetupError } from "@/modules/calls/application/call.service";
+import { sendOutreachToLead, OutreachOptions, leadsNeedCalls } from "@/modules/campaigns/application/outreach.service";
+import { getVoiceSetupError, isBatchStopError } from "@/modules/calls/application/call.service";
+import { callPreflight } from "@/modules/calls/application/call-preflight";
 import { getPlaybook, hasOffer } from "@/modules/settings/application/playbook.service";
 import { groupFilterById } from "@/modules/leads/application/lead-groups.service";
 import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
@@ -19,6 +20,8 @@ export const BATCH_SLICE = 10;
 const STALL_MS = 5 * 60 * 1000;
 /** Newest failures kept on a campaign for the UI; older ones are dropped. */
 const MAX_FAILURES_KEPT = 200;
+/** Automation stops re-trying a lead after this many first-touch attempts (busy / no answer). */
+export const MAX_AUTO_ATTEMPTS = 3;
 
 export interface PreflightResult {
   ok: boolean;
@@ -136,6 +139,7 @@ function eligibleLeadFilter(agentId: string) {
     status: "new",
     deletedAt: null,
     agentEnabled: { $ne: false },
+    outreachAttempts: { $lt: MAX_AUTO_ATTEMPTS },
     outreachStatus: { $nin: ["sending"] },
     $or: [
       { email: { $exists: true, $nin: ["", null] } },
@@ -220,7 +224,7 @@ async function runPool<T>(items: T[], worker: (item: T) => Promise<void>, concur
  */
 export async function processCampaignSlice(
   campaignId: string,
-  opts: OutreachOptions & { maxLeads?: number } = {}
+  opts: OutreachOptions & { maxLeads?: number; skipCallPreflight?: boolean } = {}
 ): Promise<{ remaining: number; campaign: ICampaign | null }> {
   const campaign = await Campaign.findById(campaignId);
   if (!campaign || campaign.status === "completed" || campaign.status === "failed" || campaign.status === "stopped") {
@@ -265,6 +269,24 @@ export async function processCampaignSlice(
     }
   }
 
+  // Check first, dial after: if calls can't work, nobody is dialled and leads stay untouched.
+  if (pending.length > 0 && !opts.skipCallPreflight && (await leadsNeedCalls(pending.map((l) => l._id)))) {
+    const pre = await callPreflight(String(campaign.agentId), { ignoreAgentStatus });
+    const scheduled = campaign.trigger === "cron" || campaign.trigger === "publish";
+    if (pre.state === "stop" || (pre.state === "wait" && !scheduled)) {
+      await stopCampaign(campaignId, `Not started - ${pre.reason}`);
+      return { remaining: 0, campaign: await Campaign.findById(campaignId) };
+    }
+    if (pre.state === "wait") {
+      // Outside hours / lines busy: leave it pending; the scheduler resumes it later.
+      await Campaign.findByIdAndUpdate(campaignId, { lastProgressAt: new Date(), waitingReason: pre.reason });
+      const waiting = await Lead.countDocuments({ _id: { $in: campaign.leadIds }, outreachStatus: "pending" });
+      return { remaining: waiting, campaign: await Campaign.findById(campaignId) };
+    }
+  }
+
+  if (campaign.waitingReason) await Campaign.findByIdAndUpdate(campaignId, { waitingReason: null });
+
   const pendingBefore = await Lead.countDocuments({
     _id: { $in: campaign.leadIds },
     outreachStatus: "pending",
@@ -272,9 +294,11 @@ export async function processCampaignSlice(
 
   let failedInSlice = 0;
   let sentInSlice = 0;
+  let batchStop: string | null = null;
 
   await runPool(pending, async (lead) => {
     // Abort lead dispatch if campaign was stopped while this slice was in-flight
+    if (batchStop) return;
     const freshCampaign = await Campaign.findById(campaignId).select("status").lean();
     if (freshCampaign?.status === "stopped") return;
 
@@ -305,7 +329,18 @@ export async function processCampaignSlice(
       };
     }
     await Campaign.findByIdAndUpdate(campaignId, { $inc: inc, ...update });
+    // ElevenLabs/bridge down, credits gone, calling hours over: stop, don't burn the rest.
+    // Only call problems stop the batch; a missing email/WhatsApp set-up is per lead.
+    const callFail = result.channelResults?.find((r) => r.channel === "call" && !r.sent && isBatchStopError(r.error));
+    if (!result.sent && !result.skipped && !batchStop && callFail) {
+      batchStop = callFail.error ?? "Calls stopped working";
+    }
   });
+
+  if (batchStop) {
+    await stopCampaign(campaignId, batchStop);
+    return { remaining: 0, campaign: await Campaign.findById(campaignId) };
+  }
 
   const checkCampaign = await Campaign.findById(campaignId).select("status").lean();
   if (checkCampaign?.status === "stopped") {
@@ -399,7 +434,7 @@ export async function findResumableCampaigns(): Promise<ICampaign[]> {
 }
 
 /** Stop/cancel an in-flight campaign and release any pending leads back to uncontacted. */
-export async function stopCampaign(campaignId: string): Promise<ICampaign | null> {
+export async function stopCampaign(campaignId: string, reason?: string): Promise<ICampaign | null> {
   const campaign = await Campaign.findById(campaignId);
   if (!campaign) return null;
   if (campaign.status === "completed" || campaign.status === "failed" || campaign.status === "stopped") {
@@ -411,6 +446,9 @@ export async function stopCampaign(campaignId: string): Promise<ICampaign | null
     {
       status: "stopped",
       finishedAt: new Date(),
+      ...(reason
+        ? { $push: { failures: { $each: [{ leadName: "-", reason: `Stopped: ${reason}`.slice(0, 500) }], $slice: -MAX_FAILURES_KEPT } } }
+        : {}),
     },
     { new: true }
   );

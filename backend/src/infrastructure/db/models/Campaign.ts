@@ -23,6 +23,8 @@ export interface ICampaign extends Document {
   finishedAt?: Date;
   /** heartbeat used to detect and resume stalled runs */
   lastProgressAt?: Date;
+  /** why a scheduled campaign is paused right now (outside calling hours, lines busy) */
+  waitingReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +47,7 @@ const CampaignSchema = new Schema<ICampaign>(
     startedAt:      { type: Date },
     finishedAt:     { type: Date },
     lastProgressAt: { type: Date },
+    waitingReason:  { type: String, default: null },
   },
   { timestamps: true }
 );

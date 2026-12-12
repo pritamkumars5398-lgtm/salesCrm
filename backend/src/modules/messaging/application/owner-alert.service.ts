@@ -15,7 +15,7 @@ import { getSettingsMap } from "@/modules/settings/application/settings.service"
  * own activity event so they don't block each other.
  */
 
-export type OwnerAlertType = "interest" | "meeting" | "reply" | "missed_call" | "not_interested";
+export type OwnerAlertType = "interest" | "meeting" | "reply" | "missed_call" | "not_interested" | "inbound_call";
 
 const ALERT_SETTING: Record<OwnerAlertType, string> = {
   interest: "ownerInterestAlerts",
@@ -23,6 +23,7 @@ const ALERT_SETTING: Record<OwnerAlertType, string> = {
   reply: "ownerReplyAlerts",
   missed_call: "ownerMissedCallAlerts",
   not_interested: "ownerNotInterestedAlerts",
+  inbound_call: "ownerInboundCallAlerts",
 };
 
 /** Unset = On for interest & meeting (legacy); Off for newer types. */
@@ -32,6 +33,7 @@ const DEFAULT_ON: Record<OwnerAlertType, boolean> = {
   reply: false,
   missed_call: false,
   not_interested: false,
+  inbound_call: true,
 };
 
 const ALERT_EVENT: Record<OwnerAlertType, string> = {
@@ -40,6 +42,7 @@ const ALERT_EVENT: Record<OwnerAlertType, string> = {
   reply: "Owner alerted: lead replied",
   missed_call: "Owner alerted: missed call",
   not_interested: "Owner alerted: not interested",
+  inbound_call: "Owner alerted: incoming call",
 };
 
 const ONCE_PER_MS = 24 * 60 * 60 * 1000;
@@ -68,7 +71,7 @@ const CHANNEL_NAME: Record<OwnerAlert["channel"], string> = {
 
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
-async function ownerLoginEmail(agentId: string): Promise<string> {
+export async function ownerLoginEmail(agentId: string): Promise<string> {
   const agent = await Agent.findById(agentId).select("organizationId").lean();
   if (!agent?.organizationId) return "";
   const owner = await Membership.findOne({ organizationId: agent.organizationId, role: "owner" }).select("userId").lean();
@@ -77,7 +80,7 @@ async function ownerLoginEmail(agentId: string): Promise<string> {
   return user?.email || "";
 }
 
-function parseAlertEmails(raw: string | undefined): string[] {
+export function parseAlertEmails(raw: string | undefined): string[] {
   return [...new Set((raw || "").split(/[,;\s]+/).map((s) => s.trim()).filter(isEmail))].slice(0, 10);
 }
 
@@ -120,6 +123,7 @@ async function buildAlertEmail(agentId: string, a: Omit<OwnerAlert, "agentId">) 
     reply: `${name}${a.lead.company ? ` (${a.lead.company})` : ""} replied${via}.`,
     missed_call: `${name}${a.lead.company ? ` (${a.lead.company})` : ""} didn't answer your call.`,
     not_interested: `${name}${a.lead.company ? ` (${a.lead.company})` : ""} said they're not interested${via}.`,
+    inbound_call: `${name}${a.lead.company ? ` (${a.lead.company})` : ""} called your business number.`,
   };
 
   const subjects: Record<OwnerAlertType, string> = {
@@ -128,6 +132,7 @@ async function buildAlertEmail(agentId: string, a: Omit<OwnerAlert, "agentId">) 
     reply: `💬 ${name} replied - ${business}`,
     missed_call: `📞 Missed call: ${name} - ${business}`,
     not_interested: `🚫 ${name} not interested - ${business}`,
+    inbound_call: `📞 Incoming call: ${name} - ${business}`,
   };
 
   const closings: Record<OwnerAlertType, string> = {
@@ -136,6 +141,7 @@ async function buildAlertEmail(agentId: string, a: Omit<OwnerAlert, "agentId">) 
     reply: "Jump in if you want to take over the conversation.",
     missed_call: "Try again later, or follow up on WhatsApp / email.",
     not_interested: "No action needed — logged so your team knows.",
+    inbound_call: "Open the lead to hear the call, or call them back.",
   };
 
   const lines = [
@@ -265,4 +271,29 @@ export async function notifyOwnerOfMissedCall(a: Omit<OwnerAlert, "type">): Prom
 
 export async function notifyOwnerOfNotInterested(a: Omit<OwnerAlert, "type">): Promise<void> {
   await notifyOwner({ ...a, type: "not_interested" });
+}
+
+/**
+ * Incoming-call alert: every call matters (a lead ringing back twice is two
+ * alerts), so no once-a-day limit. Never throws.
+ */
+export async function notifyOwnerOfInboundCall(a: Omit<OwnerAlert, "type">): Promise<void> {
+  try {
+    const to = await alertRecipients(a.agentId, "inbound_call");
+    if (!to.length) return;
+    const cfg = await getEmailConfig(a.agentId);
+    if (!cfg) return;
+    const mail = await buildAlertEmail(a.agentId, { ...a, type: "inbound_call" });
+    for (const addr of to) await sendEmail(cfg, addr, mail.subject, mail.body);
+    await Activity.create({
+      agentId: a.agentId,
+      leadId: new Types.ObjectId(String(a.lead._id)),
+      leadName: mail.name,
+      channel: "call",
+      event: ALERT_EVENT.inbound_call,
+      detail: `Emailed ${to.join(", ")} - ${a.reason}`.slice(0, 2000),
+    });
+  } catch (err) {
+    console.error("[Owner alert] inbound call alert failed:", err instanceof Error ? err.message : err);
+  }
 }

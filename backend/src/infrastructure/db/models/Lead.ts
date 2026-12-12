@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 
 export type LeadStatus = "new" | "in_outreach" | "replied" | "meeting_booked" | "closed";
 export type OutreachStatus = "none" | "pending" | "sending" | "sent" | "failed";
-export type LeadSource = "LinkedIn" | "Google Maps" | "JustDial" | "Manual" | "Apify" | "Referral" | "LLM";
+export type LeadSource = "LinkedIn" | "Google Maps" | "JustDial" | "Manual" | "Apify" | "Referral" | "LLM" | "Inbound call";
 export type Channel = "email" | "whatsapp" | "sms" | "call";
 
 export interface ILeadNote {
@@ -41,6 +41,8 @@ export interface ILead extends Document {
   lastOutreachError?: string;
   lastContactedAt?: Date;
   outreachAttempts: number;
+  /** Never AI-call this lead (asked to stop / DND). */
+  doNotCall?: boolean;
   /** soft-delete timestamp; null/absent = active, set = in Trash */
   deletedAt?: Date | null;
   recentAccessedAt?: Date | null;
@@ -68,7 +70,7 @@ const LeadSchema = new Schema<ILead>(
     company:       { type: String, trim: true },
     email:         { type: String, trim: true, lowercase: true },
     phone:         { type: String, trim: true },
-    source:        { type: String, enum: ["LinkedIn", "Google Maps", "JustDial", "Manual", "Apify", "Referral", "LLM"], default: "Manual" },
+    source:        { type: String, enum: ["LinkedIn", "Google Maps", "JustDial", "Manual", "Apify", "Referral", "LLM", "Inbound call"], default: "Manual" },
     llmProvider:   { type: String },
     channels:      [{ type: String, enum: ["email", "whatsapp", "sms", "call"] }],
     status:        { type: String, enum: ["new", "in_outreach", "replied", "meeting_booked", "closed"], default: "new" },
@@ -79,6 +81,7 @@ const LeadSchema = new Schema<ILead>(
     lastOutreachError: { type: String },
     lastContactedAt:   { type: Date },
     outreachAttempts:  { type: Number, default: 0 },
+    doNotCall:         { type: Boolean, default: false },
     deletedAt:         { type: Date, default: null },
     recentAccessedAt:  { type: Date, default: null },
     whatsappLid:   { type: String, trim: true },

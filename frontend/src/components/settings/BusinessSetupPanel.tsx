@@ -73,6 +73,17 @@ const ALERT_TYPES: { key: string; label: string; hint: string; defaultOn: boolea
     label: "Lead said not interested",
     hint: "On a call or when they click Not interested in an email",
     defaultOn: false,
+  },  {
+    key: "ownerScheduleAlerts",
+    label: "Schedule started / finished",
+    hint: "An email when a schedule starts, and when it ends with what it did for each lead",
+    defaultOn: true,
+  },
+  {
+    key: "ownerInboundCallAlerts",
+    label: "Someone called your number",
+    hint: "An email the moment a caller rings, and when a call is missed (after hours, switched off)",
+    defaultOn: true,
   },
 ];
 

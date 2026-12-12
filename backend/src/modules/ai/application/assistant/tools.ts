@@ -453,12 +453,12 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   {
     name: "create_schedule",
     adminOnly: true,
-    description: "Create an automation schedule. action: start_outreach, sync_apify, call_leads (AI-dial N uncalled leads), pause_agent, resume_agent. cronExpression is standard 5-field cron in Asia/Kolkata, e.g. \"0 10 * * 1-5\" = weekdays 10:00 IST. batchSize (1-100) caps how many leads each run contacts/calls.",
+    description: "Create an automation schedule. action: start_outreach, sync_apify (import new leads only - contacts NO ONE), sync_and_contact (import, then contact only the leads just imported), call_leads (AI-dial N uncalled leads), pause_agent, resume_agent. Calls only start after a check that voice (ElevenLabs/Gemini), Plivo, credits and calling hours are all OK. cronExpression is standard 5-field cron in Asia/Kolkata, e.g. \"0 10 * * 1-5\" = weekdays 10:00 IST. batchSize (1-100) caps how many leads each run contacts/calls.",
     parameters: {
       type: "object",
       properties: {
         name: { type: "string" },
-        action: { type: "string", enum: ["start_outreach", "sync_apify", "call_leads", "pause_agent", "resume_agent"] },
+        action: { type: "string", enum: ["start_outreach", "sync_apify", "sync_and_contact", "call_leads", "pause_agent", "resume_agent"] },
         cronExpression: { type: "string" },
         batchSize: { type: "number", description: "Leads per run for outreach/sync/call (default 10)" },
       },

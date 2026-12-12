@@ -108,6 +108,8 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
 
   if (action === "not_interested") {
     lead.status = "closed";
+    // "Please unsubscribe me" - never AI-call them either.
+    lead.doNotCall = true;
     lead.pipelineStage = "closed";
     await lead.save();
 

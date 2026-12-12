@@ -4,6 +4,7 @@ import { defineModel } from "./define-model";
 export type CronAction =
   | "start_outreach"
   | "sync_apify"
+  | "sync_and_contact"
   | "call_leads"
   | "send_report"
   | "pause_agent"
@@ -14,7 +15,7 @@ export interface ICronJob extends Document {
   name: string;
   cronExpression: string;
   action: CronAction;
-  /** How many leads to contact/call per run (outreach, scrape+outreach, call_leads). */
+  /** How many leads to contact/call per run (outreach, sync + contact, call_leads). Not used by sync only. */
   batchSize: number;
   enabled: boolean;
   lastRunAt?: Date;
@@ -33,7 +34,7 @@ const CronJobSchema = new Schema<ICronJob>(
     cronExpression: { type: String, required: true },
     action:         {
       type: String,
-      enum: ["start_outreach", "sync_apify", "call_leads", "send_report", "pause_agent", "resume_agent"],
+      enum: ["start_outreach", "sync_apify", "sync_and_contact", "call_leads", "send_report", "pause_agent", "resume_agent"],
       required: true,
     },
     batchSize: { type: Number, default: 10, min: 1, max: 100 },

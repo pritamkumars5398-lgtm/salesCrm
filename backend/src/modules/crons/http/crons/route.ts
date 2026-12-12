@@ -6,8 +6,8 @@ import { CronJob } from "@/infrastructure/db/models/CronJob";
 import { computeNextRun, isValidCron } from "@/shared/lib/utils/cron";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 
-const ACTIONS = ["start_outreach", "sync_apify", "call_leads", "send_report", "pause_agent", "resume_agent"];
-const BATCH_ACTIONS = new Set(["start_outreach", "sync_apify", "call_leads"]);
+const ACTIONS = ["start_outreach", "sync_apify", "sync_and_contact", "call_leads", "send_report", "pause_agent", "resume_agent"];
+const BATCH_ACTIONS = new Set(["start_outreach", "sync_and_contact", "call_leads"]);
 
 function clampBatchSize(raw: unknown, action: string): number {
   if (!BATCH_ACTIONS.has(action)) return 10;

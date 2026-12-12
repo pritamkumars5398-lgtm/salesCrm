@@ -88,6 +88,52 @@ function outsideCallWindow(cfg: VoiceConfig): string | null {
   return allowed ? null : `Outside calling hours (${start}:00-${end}:00 ${CALL_TIMEZONE}). Change them in Settings → Voice Calls.`;
 }
 
+/** Hours automated runs may call when no calling hours are set (e.g. "10-19"). */
+function defaultAutomatedWindow(): { start: number; end: number } {
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec((process.env.CALL_DEFAULT_WINDOW || "10-19").trim());
+  const start = m ? Number(m[1]) : 10;
+  const end = m ? Number(m[2]) : 19;
+  return start >= 0 && start <= 23 && end >= 0 && end <= 24 ? { start, end } : { start: 10, end: 19 };
+}
+
+/**
+ * Calling-hours rule for automated runs (schedules, campaigns): the workspace's own
+ * hours, or a safe default when none are set - automation never dials at 3 am.
+ */
+export function automatedCallWindowError(cfg: VoiceConfig): string | null {
+  const { windowStartHour: start, windowEndHour: end } = cfg;
+  if (start !== null && end !== null && start !== end) return outsideCallWindow(cfg);
+  const d = defaultAutomatedWindow();
+  const h = hourIn(CALL_TIMEZONE);
+  const allowed = d.start < d.end ? h >= d.start && h < d.end : h >= d.start || h < d.end;
+  return allowed
+    ? null
+    : `Outside calling hours (${d.start}:00-${d.end}:00 ${CALL_TIMEZONE}, the default because none are set). Automated calls wait for the next window. Set your own in Settings → Voice Calls.`;
+}
+
+/** Errors that mean "stop the whole batch" (our set-up, money, or time - not the lead's line). */
+export function isBatchStopError(error?: string | null): boolean {
+  if (!error) return false;
+  if (isInfraCallFailure(error)) return true;
+  return /outside calling hours|not enough credits|limit|not set up|isn't set up|not configured|aren't ready|caller phone|PUBLIC_APP_URL|Monthly AI call|plivo|override for field/i.test(error);
+}
+
+/**
+ * After a dial: watch ~12 s for a fast ElevenLabs/bridge failure (or the call ending).
+ * Returns the infra error, or null when the call looks healthy.
+ */
+export async function waitForCallInfraOrSettle(callId: string, stop: { current: boolean } = { current: false }): Promise<string | null> {
+  for (let i = 0; i < 6 && !stop.current; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const call = await Call.findById(callId).select("status error").lean();
+    if (!call) return null;
+    if (isInfraCallFailure(call.error)) return call.error || "AI agent error";
+    if (!(ACTIVE_CALL_STATUSES as readonly string[]).includes(call.status)) return null;
+  }
+  const late = await Call.findById(callId).select("error").lean();
+  return isInfraCallFailure(late?.error) ? late?.error || "AI agent error" : null;
+}
+
 /** Release calls whose callbacks never arrived so they stop blocking new calls. */
 async function expireStaleCalls(filter: Record<string, unknown>, maxDurationMin: number) {
   const cutoff = new Date(Date.now() - (maxDurationMin + 10) * 60 * 1000);
@@ -127,12 +173,18 @@ export async function placeAiCall(opts: {
   req?: Request;
   /** outreach counts the attempt itself (markSent) - avoid counting it twice */
   countAttempt?: boolean;
+  /** schedule / campaign dial: default calling hours apply even when none are set */
+  automated?: boolean;
 }): Promise<PlaceCallResult> {
-  const { agentId, lead, isTest = false, countAttempt = true } = opts;
+  const { agentId, lead, isTest = false, countAttempt = true, automated = false } = opts;
   const cfg = await getVoiceConfig(agentId);
 
   const configError = voiceConfigError(cfg);
   if (configError) return { ok: false, status: 400, error: configError };
+
+  if (!isTest && lead?.doNotCall) {
+    return { ok: false, status: 400, error: "This lead asked not to be called (Do not call)." };
+  }
 
   const to = normalizeDialableNumber(opts.toNumber ?? lead?.phone);
   if (!to) return { ok: false, status: 400, error: `"${opts.toNumber ?? lead?.phone ?? ""}" is not a valid phone number. Use the full number with country code.` };
@@ -151,7 +203,7 @@ export async function placeAiCall(opts: {
   }
 
   if (!isTest) {
-    const windowError = outsideCallWindow(cfg);
+    const windowError = automated ? automatedCallWindowError(cfg) : outsideCallWindow(cfg);
     if (windowError) return { ok: false, status: 400, error: windowError };
     // Reserve 1 billable minute (20 credits). Extra minutes settle when the call ends.
     if (!(await checkUsageLimit(agentId, "callsMade", 1))) {
@@ -229,9 +281,9 @@ export async function placeAiCall(opts: {
   await Call.updateOne({ _id: call._id }, { $set: { requestUuid: result.requestUuid } });
 
   if (lead) {
+    // Dialling is not "contacted": the stage moves only once someone answers (finalizeCall).
     const set: Record<string, unknown> = { lastContactedAt: new Date(), outreachStatus: "sent" };
     if (lead.status === "new") set.status = "in_outreach";
-    if (lead.pipelineStage === "new") set.pipelineStage = "contacted";
     await Lead.updateOne({ _id: lead._id }, {
       $set: set,
       ...(countAttempt ? { $inc: { outreachAttempts: 1 } } : {}),
@@ -905,7 +957,11 @@ export async function finalizeCall(callId: string) {
   if (!lead) return;
 
   const duration = formatCallDuration(call.durationSec);
-  const eventName = STATUS_EVENT[call.status] ?? "Call Ended";
+  const baseEvent = STATUS_EVENT[call.status] ?? "Call Ended";
+  const INBOUND_EVENT: Partial<Record<CallStatus, string>> = {
+    completed: "Incoming AI Call Completed", failed: "Incoming AI Call Failed", canceled: "Incoming Call Canceled", no_answer: "Incoming Call Missed",
+  };
+  const eventName = call.direction === "inbound" ? INBOUND_EVENT[call.status] ?? "Incoming Call Ended" : baseEvent;
   const detailParts = [
     call.status === "completed" ? `Duration ${duration}` : call.hangupCause,
     call.outcome && call.status === "completed" ? `Outcome: ${call.outcome.replace(/_/g, " ")}` : null,
@@ -919,6 +975,23 @@ export async function finalizeCall(callId: string) {
   });
 
   const set: Record<string, unknown> = {};
+  const unset: Record<string, ""> = {};
+  const inc: Record<string, number> = {};
+  const reached = call.status === "completed" || call.status === "voicemail";
+  if (reached && lead.pipelineStage === "new") set.pipelineStage = "contacted";
+  // Nobody was reached and nothing else contacted this lead: put it back in the queue.
+  if (!reached && lead.pipelineStage === "new" && lead.status === "in_outreach") {
+    set.status = "new";
+    set.outreachStatus = "none";
+    if (call.status === "failed" && isInfraCallFailure(call.error)) {
+      // Our side failed (ElevenLabs/bridge): not the lead's attempt, no 24 h cooldown.
+      unset.lastContactedAt = "";
+      if ((lead.outreachAttempts ?? 0) > 0) inc.outreachAttempts = -1;
+      set.lastOutreachError = `Call failed on our side: ${call.error ?? "AI agent error"}`.slice(0, 500);
+    } else {
+      set.lastOutreachError = `Not reached: ${STATUS_EVENT[call.status] ?? call.status}`;
+    }
+  }
   if (call.status === "completed" && leadSpoke) {
     if (call.outcome === "not_interested" && lead.status !== "meeting_booked") {
       set.status = "closed";
@@ -926,6 +999,11 @@ export async function finalizeCall(callId: string) {
     } else {
       if (lead.status === "new" || lead.status === "in_outreach") set.status = "replied";
       if (lead.pipelineStage === "new" || lead.pipelineStage === "contacted") set.pipelineStage = "replied";
+      // A closed lead who rang US and talked: they're back - reopen.
+      if (call.direction === "inbound" && lead.status === "closed") {
+        set.status = "replied";
+        set.pipelineStage = "replied";
+      }
     }
   }
   // Keep in sync with OUTCOME_GROUPS.interested (+ callback) in voice/calls route.
@@ -964,6 +1042,8 @@ export async function finalizeCall(callId: string) {
 
   await Lead.updateOne({ _id: lead._id }, {
     ...(Object.keys(set).length ? { $set: set } : {}),
+    ...(Object.keys(unset).length ? { $unset: unset } : {}),
+    ...(Object.keys(inc).length ? { $inc: inc } : {}),
     $push: {
       history: {
         field: "call", from: "in_call", to: call.status, by: "AI Voice Agent", at: new Date(),

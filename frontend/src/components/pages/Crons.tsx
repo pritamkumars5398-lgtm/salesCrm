@@ -23,12 +23,13 @@ const DEFAULT_SCHEDULE: ScheduleState = {
 };
 
 const BATCH_CHIPS = [5, 10, 25, 50];
-const BATCH_ACTIONS = new Set(["start_outreach", "sync_apify", "call_leads"]);
+const BATCH_ACTIONS = new Set(["start_outreach", "sync_and_contact", "call_leads"]);
 
 const ACTION_OPTIONS = [
   { value: "call_leads",     label: "Call leads",         Icon: IconPhone,       color: "#f5a623" },
   { value: "start_outreach", label: "Start outreach",     Icon: IconPlayerPlay,  color: "#22c97a" },
-  { value: "sync_apify",     label: "Sync lead sources",  Icon: IconRefresh,     color: "#4dabf7" },
+  { value: "sync_apify",     label: "Sync lead sources (no contact)", Icon: IconRefresh, color: "#4dabf7" },
+  { value: "sync_and_contact", label: "Sync, then contact new leads", Icon: IconRefresh,  color: "#22c97a" },
   { value: "send_report",    label: "Send report",        Icon: IconMail,        color: "#f5a623" },
   { value: "pause_agent",    label: "Pause agent",        Icon: IconRobot,       color: "#ff6b6b" },
   { value: "resume_agent",   label: "Resume agent",       Icon: IconRobot,       color: "#22c97a" },
@@ -65,7 +66,7 @@ const PRESETS: Preset[] = [
     id: "evening-scrape-20",
     label: "Evening scrape ×20",
     hint: "Every day 18:00 IST",
-    form: { name: "Evening scrape & contact", action: "sync_apify", batchSize: 20 },
+    form: { name: "Evening scrape & contact", action: "sync_and_contact", batchSize: 20 },
     schedule: { frequency: "daily", time: "18:00", weekdays: [1], dayOfMonth: 1, customCron: "" },
   },
 ];
@@ -89,7 +90,7 @@ function BatchSizePicker({
   return (
     <div className="flex flex-col gap-1.5">
       <label className="text-[11.5px] font-medium" style={{ color: "var(--color-text2)" }}>
-        Each run contact
+        Each run contacts up to
       </label>
       <div className="flex flex-wrap items-center gap-2">
         {BATCH_CHIPS.map((n) => {
@@ -268,7 +269,24 @@ export default function Crons() {
     }
   }
 
+  type CallCheck = { state: "ready" | "stop" | "wait"; reason?: string; checks: { name: string; ok: boolean; detail?: string }[] };
+  const [callCheck, setCallCheck] = useState<CallCheck | null>(null);
+  const [checkingCalls, setCheckingCalls] = useState(false);
+  async function checkCalls() {
+    if (!activeAgent) return;
+    setCheckingCalls(true);
+    try {
+      const res = await crmFetch(`/api/crons/call-check?agentId=${activeAgent._id}`);
+      setCallCheck(await res.json());
+    } catch {
+      showToast("Couldn't run the call check", "error");
+    } finally {
+      setCheckingCalls(false);
+    }
+  }
+
   async function runNow(job: CronJob) {
+    if (!job.enabled && !window.confirm(`"${job.name}" is switched off. Run it once now anyway?`)) return;
     showToast(`Running "${job.name}" now...`);
     // Open the run panel so the leads show up live while the run works through them.
     setExpandedId(job._id);
@@ -284,7 +302,7 @@ export default function Crons() {
         });
         showToast(`Done: ${data.detail}`, "success");
       } else {
-        showToast(`Run failed: ${data.detail}`, "error");
+        showToast(`${/^Not started|stopped/i.test(data.detail ?? "") ? "Stopped" : "Run failed"}: ${data.detail}`, "error");
       }
     } catch {
       showToast("Failed to run schedule", "error");
@@ -363,6 +381,37 @@ export default function Crons() {
         <button className="inline-flex items-center justify-center gap-1.5 px-4 py-[9px] rounded-xl text-[13px] font-semibold bg-gradient-to-br from-indigo-600 to-indigo-500 !border-none !text-white hover:brightness-105 transition-all duration-200 ease-out" onClick={() => setShowForm((v) => !v)}>
           <IconPlus size={15} /> New schedule
         </button>
+      </div>
+
+      {/* Call check: the same checks every automated call batch runs before dialling */}
+      <div className="mb-4 rounded-xl border px-3.5 py-2.5" style={{ background: "var(--color-bg2)", borderColor: "var(--color-bg4)" }}>
+        <div className="flex items-center gap-3">
+          <IconPhone size={15} style={{ color: "#f5a623" }} />
+          <div className="text-[12.5px] text-text flex-1">
+            {callCheck
+              ? callCheck.state === "ready"
+                ? "Calls are ready - schedules will dial."
+                : `${callCheck.state === "wait" ? "Calls wait" : "Calls won't start"}: ${callCheck.reason}`
+              : "Schedules check voice, Plivo, credits and calling hours before dialling anyone."}
+          </div>
+          <button
+            type="button"
+            onClick={checkCalls}
+            disabled={checkingCalls}
+            className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-bg4 hover:bg-bg3 disabled:opacity-60"
+          >
+            {checkingCalls ? "Checking…" : "Check calls now"}
+          </button>
+        </div>
+        {callCheck && (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {callCheck.checks.map((c) => (
+              <span key={c.name} className="inline-flex items-center gap-1 text-[11.5px]" style={{ color: c.ok ? "#10b981" : "#ef4444" }} title={c.detail}>
+                {c.ok ? <IconCheck size={12} /> : <IconX size={12} />} {c.name}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* One-click presets */}
@@ -494,7 +543,7 @@ export default function Crons() {
                     {showBatch && (
                       <>
                         <span>·</span>
-                        <span className="font-semibold" style={{ color: actionCfg.color }}>{batch} leads / run</span>
+                        <span className="font-semibold" style={{ color: actionCfg.color }}>Contact up to {batch} leads / run</span>
                       </>
                     )}
                     {job.lastRunAt && (
