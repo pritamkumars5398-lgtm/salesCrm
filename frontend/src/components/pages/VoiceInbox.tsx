@@ -8,6 +8,7 @@ import Avatar from "@/components/ui/Avatar";
 import CallConvo, { CALL_STATUS_META, ACTIVE_CALL_STATUSES, fmtDuration, displayCallStatus } from "@/components/drawer/CallConvo";
 import { formatTimestamp } from "@/components/inbox/InboxLeadList";
 import GroupFilterSelect from "@/components/leads/GroupFilterSelect";
+import CallStopAlert from "@/components/calls/CallStopAlert";
 
 const ACCENT = "#f5a623";
 
@@ -152,6 +153,7 @@ export default function VoiceInbox() {
   const [run, setRun] = useState<{ total: number; done: number; failed: number; current: string; max: number; stopReason?: string } | null>(null);
   /** Shown after a batch stops for ElevenLabs / bridge / setup errors. */
   const [runStopReason, setRunStopReason] = useState<string | null>(null);
+  const [runStopCounts, setRunStopCounts] = useState<{ done: number; total: number } | null>(null);
   const stopRun = useRef(false);
 
   function togglePick(id: string) {
@@ -197,8 +199,8 @@ export default function VoiceInbox() {
       stopReason = reason;
       stopRun.current = true;
       setRunStopReason(reason);
+      setRunStopCounts({ done, total: ids.length });
       setRun((r) => (r ? { ...r, stopReason: reason } : r));
-      showToast(`Calling stopped: ${reason}`, "error");
     }
 
     /** Any recent failed call (this batch window) with an infra/AI error. */
@@ -710,27 +712,16 @@ export default function VoiceInbox() {
           </div>
 
           {/* Call the picked leads one after another */}
-          {(picked.size > 0 || run || runStopReason) && (
+          {runStopReason && !run && (
+            <CallStopAlert
+              reason={runStopReason}
+              done={runStopCounts?.done}
+              total={runStopCounts?.total}
+              onClose={() => { setRunStopReason(null); setRunStopCounts(null); }}
+            />
+          )}
+          {(picked.size > 0 || run) && (
             <div className="flex-shrink-0 border-t p-3 flex flex-col gap-2" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg2)" }}>
-              {runStopReason && !run && (
-                <div
-                  className="flex items-start gap-2 rounded-lg px-2.5 py-2 text-[11.5px] leading-snug"
-                  style={{ background: "rgba(255,107,107,0.12)", color: "#ff6b6b" }}
-                >
-                  <span className="flex-1 min-w-0 break-words">
-                    <b>Calling stopped.</b> {runStopReason}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setRunStopReason(null)}
-                    className="flex-shrink-0 p-0.5 rounded border-none cursor-pointer"
-                    style={{ background: "transparent", color: "#ff6b6b" }}
-                    aria-label="Dismiss"
-                  >
-                    <IconX size={13} />
-                  </button>
-                </div>
-              )}
               {run ? (
                 <>
                   <div className="flex items-center justify-between text-[12px]">

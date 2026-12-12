@@ -8,7 +8,7 @@ import { clearChannelStatusCache } from "@/modules/settings/application/channel-
 import { getEffectiveVoice } from "@/modules/settings/application/voice-options.service";
 import { getPlaybook } from "@/modules/settings/application/playbook.service";
 import { getVoiceConfig } from "@/modules/settings/application/settings.service";
-import { enableLanguageSwitching } from "@/modules/calls/application/elevenlabs.service";
+import { allowVoiceOverride, enableLanguageSwitching } from "@/modules/calls/application/elevenlabs.service";
 import { defaultPersona, naturalGreeting } from "@/modules/calls/application/call-prompt";
 
 /** Languages the AI agent can speak on calls (it still switches if the lead prefers another). */
@@ -89,18 +89,12 @@ export async function POST(req: Request) {
   await Setting.updateOne({ agentId: access.agentId, key: "voiceId" }, { $set: { value: voiceId } }, { upsert: true });
   clearChannelStatusCache(access.agentId);
 
-  // An ElevenLabs agent keeps its own voice: update it there too (same as the admin settings save).
-  const s = Object.fromEntries((await Setting.find({ agentId: access.agentId, key: { $in: ["voiceProvider", "voiceApiKey", "elevenLabsAgentId"] } }).lean()).map((r) => [r.key, r.value]));
-  if (s.voiceProvider === "ElevenLabs") {
-    const apiKey = s.voiceApiKey || process.env.ELEVENLABS_API_KEY;
-    const elevenAgentId = s.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
-    if (apiKey && elevenAgentId) {
-      fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(elevenAgentId)}`, {
-        method: "PATCH",
-        headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ conversation_config: { tts: { voice_id: voiceId } } }),
-      }).catch((e) => console.error("[channels/voices] ElevenLabs voice sync error:", e));
-    }
+  // This workspace's voice goes with each call, so other workspaces sharing the
+  // ElevenLabs agent keep theirs. Make sure the agent accepts a per-call voice.
+  const vc = await getVoiceConfig(access.agentId);
+  if (vc.voiceProvider === "ElevenLabs" && vc.elevenLabsApiKey && vc.elevenLabsAgentId) {
+    const r = await allowVoiceOverride(vc.elevenLabsApiKey, vc.elevenLabsAgentId).catch((e) => ({ ok: false, error: String(e) }));
+    if (!r.ok) console.error("[channels/voices] couldn't allow per-call voice:", r.error);
   }
   const { current } = await getVoiceOptions(access.agentId);
   return NextResponse.json({ ok: true, current });

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { shareAccountSetup } from "@/modules/settings/application/account-setup.service";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { Lead } from "@/infrastructure/db/models/Lead";
 import { Agent } from "@/infrastructure/db/models/Agent";
@@ -300,14 +301,14 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         const r = await createElevenLabsAgent(cfg.elevenLabsApiKey, `${m.agentName || agent?.name || "CRM"} - phone agent`, cfg.callLanguage);
         if (!r.ok || !r.agentId) return { error: `ElevenLabs: ${r.error}` };
         elevenAgentId = r.agentId;
-        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true });
+        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true }); await shareAccountSetup(agentId, ["elevenLabsAgentId"]);
       } else if (args.action === "fix_agent") {
         const r = await fixElevenLabsAgent(cfg.elevenLabsApiKey, elevenAgentId, cfg.callLanguage);
         if (!r.ok) return { error: `ElevenLabs: ${r.error}` };
       } else if (args.action === "use_agent") {
         if (!args.elevenAgentId) return { error: "elevenAgentId is required" };
         elevenAgentId = args.elevenAgentId;
-        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true });
+        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true }); await shareAccountSetup(agentId, ["elevenLabsAgentId"]);
       }
       const check = await checkElevenLabs(cfg.elevenLabsApiKey, elevenAgentId, cfg.callLanguage);
       return {

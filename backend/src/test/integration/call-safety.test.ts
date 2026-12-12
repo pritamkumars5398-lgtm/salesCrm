@@ -284,7 +284,8 @@ describe("schedule run: live panel + owner emails", () => {
       leads: [{ name: "Asha", contact: "+919000000001", state: "not_reached", what: "Call Busy" }],
     });
     expect(done.subject).toMatch(/Schedule stopped: 5-min sync/);
-    expect(done.body).toMatch(/Not started - ElevenLabs: Invalid API key/);
+    expect(done.body).toMatch(/What it did: Not started - The AI voice isn't working/);
+    expect(done.body).toMatch(/Technical details \(for support\): Not started - ElevenLabs: Invalid API key/);
     expect(done.body).toMatch(/Asha \(\+919000000001\): Not reached - Call Busy/);
   });
 

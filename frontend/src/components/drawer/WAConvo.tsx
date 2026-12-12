@@ -1,4 +1,5 @@
 import { useRef, useEffect } from "react";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { IconAlertCircle, IconChecks, IconFileText, IconDownload, IconRefresh } from "@tabler/icons-react";
 import type { Message, Lead } from "@/store/types";
 
@@ -53,7 +54,7 @@ export default function WAConvo({ messages, lead, agentTyping, leadTyping, onRet
         const deliveryStatus = isAgent ? (msg.meta?.deliveryStatus as string | undefined) : undefined;
         const isFailed = deliveryStatus === "failed";
         const isSending = deliveryStatus === "sending";
-        const failureReason = typeof msg.meta?.error === "string" && msg.meta.error ? msg.meta.error : "Failed to send";
+        const failureReason = typeof msg.meta?.error === "string" && msg.meta.error ? friendlyErrorLine(msg.meta.error) : "Failed to send";
         const rawMediaUrl = (msg.meta?.mediaUrl as string | undefined) || (msg.content.startsWith("http") && /\.(jpeg|jpg|gif|png|webp|pdf|doc|docx)/i.test(msg.content) ? msg.content : null);
         const mediaUrl = rawMediaUrl && rawMediaUrl.includes("api.twilio.com")
           ? `/api/whatsapp/media?agentId=${lead.agentId}&url=${encodeURIComponent(rawMediaUrl)}`

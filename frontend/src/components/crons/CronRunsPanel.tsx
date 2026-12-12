@@ -1,4 +1,6 @@
 "use client";
+import { friendlyRunDetail } from "@/lib/friendly-error";
+import FriendlyErrorText from "@/components/ui/FriendlyErrorText";
 import { crmFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -57,7 +59,7 @@ function RunLeads({ jobId, run }: { jobId: string; run: RunSummary }) {
   if (leads.length === 0) {
     return (
       <p className="mt-2 rounded-lg border border-bg4 bg-bg3/40 px-3 py-2 text-[12px] text-text2">
-        {run.detail || "No per-lead results for this run."}
+        {friendlyRunDetail(run.detail) || "No per-lead results for this run."}
       </p>
     );
   }
@@ -90,7 +92,7 @@ function RunLeads({ jobId, run }: { jobId: string; run: RunSummary }) {
                 <td className="px-3 py-2">
                   {l.channel && CHANNEL_LABEL[l.channel] ? <span className="mr-1 rounded bg-bg3 px-1.5 py-0.5 text-[10.5px] font-semibold">{CHANNEL_LABEL[l.channel]}</span> : null}
                   {l.what}
-                  {l.error && <p className="mt-0.5 text-[11px] text-red-500">{l.error}</p>}
+                  {l.error && <p className="mt-0.5 text-[11px] text-red-500"><FriendlyErrorText raw={l.error} /></p>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-text3">
                   {l.at ? new Date(l.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "-"}
@@ -170,7 +172,7 @@ export default function CronRunsPanel({ jobId }: { jobId: string }) {
                 {live ? "In progress" : r.status === "failed" ? "Failed" : r.status === "stopped" ? "Stopped" : "Done"}
               </span>
             </button>
-            {r.detail && <p className="mt-1 text-[12px] text-text2">{r.detail}</p>}
+            {r.detail && <p className="mt-1 text-[12px] text-text2" title={r.detail}>{friendlyRunDetail(r.detail)}</p>}
             {c && (
               <div className="mt-2">
                 <div className="flex justify-between text-[11px] text-text3">

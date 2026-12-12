@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine, friendlyRunDetail } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -218,7 +219,7 @@ export default function ScheduleRunDock() {
                   )}
                 </div>
 
-                <p className="mt-1.5 text-[12px] text-text leading-snug">{r.live ? r.doing : r.detail}</p>
+                <p className="mt-1.5 text-[12px] text-text leading-snug">{r.live ? friendlyRunDetail(r.doing) : friendlyRunDetail(r.detail)}</p>
 
                 {(p.total > 0 || r.live) && (
                   <div className="mt-2">
@@ -244,7 +245,7 @@ export default function ScheduleRunDock() {
                             <span className="h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ background: ls.color }} />
                           )}
                           <span className="text-text truncate flex-1" title={l.contact}>{l.name}</span>
-                          <span className="text-text3 truncate max-w-[45%]" title={l.error || l.what}>
+                          <span className="text-text3 truncate max-w-[45%]" title={l.error ? friendlyErrorLine(l.error) : l.what}>
                             {l.what || ls.label}
                           </span>
                         </li>

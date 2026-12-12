@@ -1,4 +1,5 @@
 import { Agent } from "@/infrastructure/db/models/Agent";
+import { friendlyErrorLine, friendlyRunDetail } from "@/shared/lib/friendly-error";
 import { getEmailConfig, sendEmail } from "@/infrastructure/providers/email.provider";
 import { getSettingsMap } from "@/modules/settings/application/settings.service";
 import { ownerLoginEmail, parseAlertEmails } from "@/modules/messaging/application/owner-alert.service";
@@ -100,7 +101,7 @@ export async function buildScheduleRunEmail(a: ScheduleRunAlert): Promise<{ subj
   const counts = leads.reduce<Record<string, number>>((acc, l) => ((acc[l.state] = (acc[l.state] ?? 0) + 1), acc), {});
   const countLine = Object.entries(counts).map(([s, n]) => `${n} ${STATE_WORD[s] ?? s}`).join(" · ");
   const rows = leads.slice(0, 50).map((l) => {
-    const extra = [l.what, l.error].filter(Boolean).join(" - ");
+    const extra = [l.what, l.error ? friendlyErrorLine(l.error, { isAdmin: false }) : ""].filter(Boolean).join(" - ");
     return `• ${l.name}${l.contact ? ` (${l.contact})` : ""}: ${STATE_WORD[l.state] ?? l.state}${extra ? ` - ${extra}` : ""}`;
   });
 
@@ -110,7 +111,8 @@ export async function buildScheduleRunEmail(a: ScheduleRunAlert): Promise<{ subj
       `${head}: "${a.jobName}" (${what}), ${how}.`,
       `Started ${fmtTime(a.startedAt)}${a.finishedAt ? `, took ${took}` : ""}.`,
       "",
-      `What it did: ${a.detail || "-"}`,
+      `What it did: ${friendlyRunDetail(a.detail) || "-"}`,
+      ...(a.detail && friendlyRunDetail(a.detail) !== a.detail ? [`Technical details (for support): ${a.detail}`] : []),
       countLine ? `\nLeads: ${countLine}` : "",
       rows.length ? `\n${rows.join("\n")}` : "",
       leads.length > 50 ? `…and ${leads.length - 50} more` : "",

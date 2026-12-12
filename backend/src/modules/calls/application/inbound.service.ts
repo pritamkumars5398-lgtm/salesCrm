@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { friendlyErrorLine } from "@/shared/lib/friendly-error";
 import { Types } from "mongoose";
 import { Agent } from "@/infrastructure/db/models/Agent";
 import { Call, ICall } from "@/infrastructure/db/models/Call";
@@ -261,7 +262,7 @@ async function recordMissed(opts: {
         agentId: opts.agentId,
         lead: opts.lead,
         channel: "call",
-        reason: `Missed - ${opts.reason} Please call them back.`,
+        reason: `Missed - ${friendlyErrorLine(opts.reason)}. Please call them back.`.replace(/\.\./g, "."),
       });
     }
   }

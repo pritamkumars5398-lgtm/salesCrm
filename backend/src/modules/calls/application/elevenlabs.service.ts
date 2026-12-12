@@ -571,6 +571,43 @@ export async function addLibraryVoiceToAccount(
   return add.data?.voice_id || voiceId;
 }
 
+/** A real ElevenLabs voice ID (Gemini names like "Puck" are not). */
+export function isElevenVoiceId(v: unknown): v is string {
+  return typeof v === "string" && /^[A-Za-z0-9]{20}$/.test(v.trim());
+}
+
+const voiceOverrideOk = new Map<string, number>();
+
+/**
+ * Let calls pick their own voice on this agent, so each workspace sharing the agent
+ * keeps its own voice and nobody's choice changes the agent for the others.
+ * Keeps the agent's other allowed overrides. Remembered for an hour per agent.
+ */
+export async function allowVoiceOverride(apiKey: string, agentId: string): Promise<{ ok: boolean; error?: string }> {
+  const seen = voiceOverrideOk.get(agentId);
+  if (seen && Date.now() - seen < 60 * 60 * 1000) return { ok: true };
+  const r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`);
+  if (r.status !== 200) return { ok: false, error: errorInfo(r).message };
+  const cur = r.data?.platform_settings?.overrides?.conversation_config_override || {};
+  if (cur.tts?.voice_id === true) {
+    voiceOverrideOk.set(agentId, Date.now());
+    return { ok: true };
+  }
+  const agent = cur.agent || {};
+  const next = {
+    ...cur,
+    agent: { ...agent, first_message: true, language: true, prompt: { ...(agent.prompt || {}), prompt: true } },
+    tts: { ...(cur.tts || {}), voice_id: true },
+  };
+  const p = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ platform_settings: { overrides: { ...(r.data?.platform_settings?.overrides || {}), conversation_config_override: next } } }),
+  });
+  if (p.status < 200 || p.status >= 300) return { ok: false, error: errorInfo(p).message };
+  voiceOverrideOk.set(agentId, Date.now());
+  return { ok: true };
+}
+
 /**
  * Save brain + voice on the agent. A library voice is first added to the
  * account (agents can only use the account's own voices).

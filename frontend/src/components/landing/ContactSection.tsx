@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { useState, type CSSProperties } from "react";
 import { IconArrowRight, IconCheck } from "@tabler/icons-react";
 import { darkCss as dark } from "@/lib/dark-css";
@@ -50,7 +51,7 @@ export default function ContactSection({ onLogin }: { onLogin: () => void }) {
       setSentTo(contact.name.trim().split(/\s+/)[0] || "there");
       setContact(EMPTY);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't send, try again");
+      setError(err instanceof Error ? friendlyErrorLine(err.message) : "Couldn't send, try again");
     } finally {
       setBusy(false);
     }

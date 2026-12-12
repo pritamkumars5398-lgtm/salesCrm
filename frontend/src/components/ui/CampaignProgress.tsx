@@ -1,4 +1,5 @@
 "use client";
+import FriendlyErrorText from "@/components/ui/FriendlyErrorText";
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconAlertTriangle, IconRefresh, IconX, IconLoader2, IconPlayerStop } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -210,7 +211,7 @@ export default function CampaignProgress() {
               {activeCampaign.failures.map((e, i) => (
                 <div key={`${e.leadId}-${i}`} className="mb-2">
                   <p className="text-[12px] font-semibold text-text2 m-0">{e.leadName || "Unknown lead"}</p>
-                  <p className="text-[11px] text-red-500 m-0 mt-0.5 break-words">{e.reason}</p>
+                  <p className="text-[11px] text-red-500 m-0 mt-0.5 break-words"><FriendlyErrorText raw={e.reason} /></p>
                 </div>
               ))}
             </div>

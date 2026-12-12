@@ -160,7 +160,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting, onSaved, hide
   async function save() {
     if (sharedWith.length && !(await askConfirm({
       title: "Save - this agent is shared?",
-      message: `This ElevenLabs agent is also used by: ${sharedWith.join(", ")}.\nThe new voice and brain apply to their calls too.`,
+      message: `This ElevenLabs agent is also used by: ${sharedWith.join(", ")}.\nThe brain and speech settings apply to their calls too. The voice stays this workspace's own.`,
       confirmLabel: "Save anyway",
     }))) return;
     setSaving(true);
@@ -181,7 +181,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting, onSaved, hide
       setNeedsSync(false);
       setVoice(null);
       if (data.setup?.voiceId) onSaved?.(data.setup.voiceId);
-      showToast("Saved in DB and synced to the ElevenLabs agent - the next call uses it.", "success");
+      showToast("Saved - the next call uses it.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't save", "error");
     } finally {
@@ -216,7 +216,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting, onSaved, hide
       setNeedsSync(false);
       setVoice(null);
       if (data.setup?.voiceId) onSaved?.(data.setup.voiceId);
-      showToast(`Voice changed to "${v.name}" and applied to your agent!`, "success");
+      showToast(`Voice changed to "${v.name}" for this workspace - the next call uses it.`, "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Couldn't apply voice", "error");
     } finally {
@@ -235,7 +235,7 @@ export default function ElevenLabsVoiceStudio({ agentId, greeting, onSaved, hide
       <div>
         <p className="text-[13.5px] font-bold text-text">Agent voice & brain</p>
         <p className="text-[11.5px] leading-relaxed text-text3">
-          Saved per workspace in DB & synced to the ElevenLabs agent.{sharedWith.length ? ` Also used by: ${sharedWith.join(", ")}.` : ""}
+          The voice is this workspace's own and goes with each call. Brain and speech settings are on the ElevenLabs agent{sharedWith.length ? `, shared with: ${sharedWith.join(", ")}` : ""}.
         </p>
         {needsSync && (
           <p className="mt-1 text-[11px] font-semibold" style={{ color: "#f59e0b" }}>

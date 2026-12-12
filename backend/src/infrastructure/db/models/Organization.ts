@@ -23,6 +23,12 @@ export interface IOrganization extends Document {
    */
   usesPlatformCredentials: boolean;
   /**
+   * One key setup for the whole account: every workspace runs on the same
+   * provider keys (saving them in one workspace updates all). Unset on accounts
+   * from before this existed until the admin picks whose keys to keep.
+   */
+  sharedSetup?: boolean;
+  /**
    * Bought top-up units. Prefer `topUpCredits.credits` (unified wallet).
    * Legacy per-feature keys remain for older purchases.
    */
@@ -47,6 +53,7 @@ const OrganizationSchema = new Schema<IOrganization>(
     planExpiresAt: { type: Date, default: null },
     customLimits: { type: String, default: "" },
     usesPlatformCredentials: { type: Boolean, default: false },
+    sharedSetup: { type: Boolean },
     topUpCredits: {
       credits:      { type: Number, default: 0 },
       callsMade:    { type: Number, default: 0 },

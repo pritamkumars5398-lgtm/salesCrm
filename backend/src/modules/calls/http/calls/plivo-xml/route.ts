@@ -45,7 +45,7 @@ async function handleAnswer(req: Request) {
     const cfg = await getVoiceConfig(String(call.agentId));
     const baseUrl = getPublicAppUrl(req);
     const hasVoiceKey = cfg.voiceProvider === "Google Gemini"
-      ? !!(cfg.geminiApiKey || process.env.GEMINI_API_KEY)
+      ? !!cfg.geminiApiKey
       : !!(cfg.elevenLabsAgentId && cfg.elevenLabsApiKey);
     const problem =
       !hasVoiceKey ? (cfg.voiceProvider === "Google Gemini" ? "Gemini API key not configured." : "ElevenLabs Agent ID / API key not configured.")

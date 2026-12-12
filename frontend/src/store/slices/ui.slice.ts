@@ -2,6 +2,7 @@ import type { StateCreator } from "zustand";
 import type { Page, Lead, Channel, DrawerState } from "../types";
 import { applyTheme, readStoredTheme, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
 import type { AppState } from "../useAppStore";
+import { friendlyToastText, type FriendlyError } from "@/lib/friendly-error";
 
 export interface Toast {
   id: string;
@@ -34,8 +35,17 @@ export interface UiSlice {
   setDrawerChannel: (channel: Channel) => void;
 
   toasts: Toast[];
-  showToast: (message: string, type?: "success" | "error") => void;
+  /**
+   * Error toasts are translated into plain English. Setup problems that block
+   * work (AI voice, phone line, WhatsApp/email setup, credits) open the
+   * centered alert instead. Pass `{ raw: true }` to show the text as is.
+   */
+  showToast: (message: string, type?: "success" | "error", opts?: { raw?: boolean }) => void;
   dismissToast: (id: string) => void;
+
+  errorAlert: { error: FriendlyError; eyebrow?: string; at: number } | null;
+  showErrorAlert: (error: FriendlyError, eyebrow?: string) => void;
+  closeErrorAlert: () => void;
 
   /**
    * Replaces window.confirm: resolves true when the user goes ahead.
@@ -79,7 +89,15 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
   setDrawerChannel: (channel) => set((s) => ({ drawer: { ...s.drawer, channel } })),
 
   toasts: [],
-  showToast: (message, type = "success") => {
+  showToast: (message, type = "success", opts) => {
+    if (type === "error" && !opts?.raw) {
+      const { text, error } = friendlyToastText(String(message ?? ""), !!get().isSuperadmin);
+      if (error.blocking) {
+        get().showErrorAlert(error);
+        return;
+      }
+      message = text;
+    }
     const id = Math.random().toString(36).slice(2);
     set((s) => ({ toasts: [...s.toasts, { id, message, type }] }));
     // Errors stay longer so infra reasons (ElevenLabs, bridge, etc.) can be read.
@@ -87,6 +105,15 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
   },
   dismissToast: (id) =>
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+  errorAlert: null,
+  showErrorAlert: (error, eyebrow) => {
+    const open = get().errorAlert;
+    // The same problem again while it's open (e.g. every lead in a batch): keep one alert.
+    if (open && open.error.title === error.title) return;
+    set({ errorAlert: { error, eyebrow, at: Date.now() } });
+  },
+  closeErrorAlert: () => set({ errorAlert: null }),
 
   confirmRequest: null,
   askConfirm: (request) =>

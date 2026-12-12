@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     const voiceId = reqVoiceId || effective?.voiceId || m.voiceId || (provider === "Google Gemini" ? "Puck" : "ch9J8IB6HKlEHQaWQFdk");
 
     if (provider === "Google Gemini" || provider === "Gemini") {
-      const geminiKey = m.geminiApiKey || process.env.GEMINI_API_KEY || "AIzaSyDNxEE27Hh8agf_bZuTktgHvNRMcNoPMyo";
+      const geminiKey = m.geminiApiKey || env("GEMINI_API_KEY");
       if (!geminiKey) {
         return NextResponse.json({ error: "Gemini API key not configured - set GEMINI_API_KEY or save in Settings." }, { status: 400 });
       }

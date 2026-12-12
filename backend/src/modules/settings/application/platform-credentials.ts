@@ -39,3 +39,26 @@ export async function platformEnv(agentId: string): Promise<(name: string) => st
 export function clearPlatformCredentialCache() {
   cache.clear();
 }
+
+/**
+ * A provider's keys must all come from ONE place. If the workspace saved any
+ * part (key OR agent), the platform's .env is never used to fill the rest -
+ * mixing them is how a workspace's agent ends up called with the platform's
+ * key ("agent missing or deleted"). The platform pair is used only when the
+ * workspace has nothing for that provider AND the account may use platform keys.
+ */
+export function pickPair<K extends string>(
+  own: Record<K, string | undefined>,
+  envNames: Record<K, string>,
+  env: (name: string) => string,
+): Record<K, string> & { source: "workspace" | "platform" | "none" } {
+  const keys = Object.keys(envNames) as K[];
+  const hasOwn = keys.some((k) => (own[k] || "").trim());
+  const out = {} as Record<K, string>;
+  if (hasOwn) {
+    for (const k of keys) out[k] = (own[k] || "").trim();
+    return { ...out, source: "workspace" };
+  }
+  for (const k of keys) out[k] = env(envNames[k]).trim();
+  return { ...out, source: keys.some((k) => out[k]) ? "platform" : "none" };
+}

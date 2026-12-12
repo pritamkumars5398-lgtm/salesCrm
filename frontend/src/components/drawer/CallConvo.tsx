@@ -1,4 +1,5 @@
 "use client";
+import FriendlyErrorText from "@/components/ui/FriendlyErrorText";
 import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -385,7 +386,7 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
                 {c.error && (
                   <div className="flex items-start gap-1.5 rounded-[8px] px-2.5 py-2 mb-2.5 text-[11.5px]" style={{ background: "rgba(255,107,107,0.08)", color: "#ff6b6b" }}>
                     <IconAlertTriangle size={13} className="flex-shrink-0 mt-[1px]" />
-                    <span>{c.error}</span>
+                    <FriendlyErrorText raw={c.error} />
                   </div>
                 )}
 

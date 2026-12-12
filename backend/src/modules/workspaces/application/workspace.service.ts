@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { inheritAccountSetup } from "@/modules/settings/application/account-setup.service";
 import { Agent, IAgent } from "@/infrastructure/db/models/Agent";
 import { Organization } from "@/infrastructure/db/models/Organization";
 import { Membership, MemberRole } from "@/infrastructure/db/models/Membership";
@@ -337,6 +338,8 @@ export async function createWorkspace(opts: {
     await Setting.bulkWrite(Object.entries(values).map(([key, value]) => ({
       updateOne: { filter: { agentId: agent._id, key }, update: { $set: { value } }, upsert: true },
     })));
+    // An account with one shared setup: the new workspace runs on the same keys.
+    await inheritAccountSetup(String(agent._id));
 
     if (template.fields.length) {
       await LeadField.insertMany(template.fields.map((f, i) => ({

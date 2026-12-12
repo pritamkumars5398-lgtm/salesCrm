@@ -154,24 +154,58 @@ function tokenMatches(expected, given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * May this workspace use the platform's .env keys? Same rule as
+ * platform-credentials.ts: only accounts the admin switched on (or workspaces
+ * from before accounts existed, or ALLOW_ENV_CREDENTIALS_FOR_ALL=true).
+ */
+async function platformKeysAllowed(agentOid) {
+  if (process.env.ALLOW_ENV_CREDENTIALS_FOR_ALL === "true") return true;
+  const agent = await col("agents").findOne({ _id: agentOid }, { projection: { organizationId: 1 } });
+  if (!agent) return false;
+  if (!agent.organizationId) return true;
+  const org = await col("organizations").findOne({ _id: agent.organizationId }, { projection: { usesPlatformCredentials: 1 } });
+  return !!(org && org.usesPlatformCredentials);
+}
+
+/** All parts of a provider's keys from one place - never the workspace's agent with the platform's key. */
+function pickPair(own, envNames, env) {
+  const keys = Object.keys(envNames);
+  const hasOwn = keys.some((k) => String(own[k] || "").trim());
+  const out = {};
+  for (const k of keys) out[k] = hasOwn ? String(own[k] || "").trim() : env(envNames[k]).trim();
+  return out;
+}
+
 async function loadSettings(agentId) {
   const agentOid = mongoose.Types.ObjectId.isValid(agentId) ? new mongoose.Types.ObjectId(agentId) : agentId;
   const rows = await col("settings").find({ $or: [{ agentId: agentOid }, { agentId: String(agentId) }] }).toArray();
   const m = {};
   for (const r of rows) m[r.key] = r.value;
+  const allowed = await platformKeysAllowed(agentOid);
+  const env = (name) => (allowed ? process.env[name] || "" : "");
   const provider = m.callProvider || "Plivo";
   const voiceProvider = m.voiceProvider || "Google Gemini";
   const maxDuration = parseInt(m.callMaxDuration || "", 10);
+  const eleven = pickPair({ key: m.voiceApiKey, agent: m.elevenLabsAgentId }, { key: "ELEVENLABS_API_KEY", agent: "ELEVENLABS_AGENT_ID" }, env);
+  const plivo = pickPair(
+    { id: m.plivoAuthId, token: m.plivoAuthToken || (provider === "Plivo" && /^[A-Za-z0-9]{40}$/.test(m.callApiKey || "") ? m.callApiKey : "") },
+    { id: "PLIVO_AUTH_ID", token: "PLIVO_AUTH_TOKEN" },
+    env,
+  );
   return {
     voiceProvider,
-    geminiApiKey: m.geminiApiKey || process.env.GEMINI_API_KEY || "",
+    geminiApiKey: m.geminiApiKey || env("GEMINI_API_KEY"),
     geminiVoice: m.voiceId || "Puck",
     geminiModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
-    plivoAuthId: m.plivoAuthId || process.env.PLIVO_AUTH_ID || "",
+    plivoAuthId: plivo.id,
     // Same rule as getVoiceConfig: a legacy callApiKey only counts if it looks like a Plivo token.
-    plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && /^[A-Za-z0-9]{40}$/.test(m.callApiKey || "") ? m.callApiKey : "") || process.env.PLIVO_AUTH_TOKEN || "",
-    elevenAgentId: String(m.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID || "").trim(),
-    elevenApiKey: String(m.voiceApiKey || process.env.ELEVENLABS_API_KEY || "").trim(),
+    plivoAuthToken: plivo.token,
+    elevenAgentId: eleven.agent,
+    elevenApiKey: eleven.key,
+    // This workspace's own voice. Sent with each call, so workspaces sharing one
+    // ElevenLabs agent each keep their own voice.
+    elevenVoiceId: /^[A-Za-z0-9]{20}$/.test(String(m.voiceId || "").trim()) ? String(m.voiceId).trim() : "",
     callScript: String(m.callScript || "").trim(),
     callGreeting: String(m.callGreeting || "").trim(),
     language: ["Hindi", "Hinglish", "English"].includes(m.callLanguage) ? m.callLanguage : "",
@@ -392,6 +426,9 @@ async function handlePlivoStream(plivoWs, req) {
   // 1 = prompt only, 0 = the agent's own config. Start at 2: the greeting goes
   // in as the {{greeting}} variable; 3 is only tried for agents without it.
   let overrideLevel = 2;
+  // Send the workspace's voice with the call; dropped once if the agent refuses it.
+  let sendVoice = !!cfg.elevenVoiceId;
+  let voiceSent = false;
   let agentSpoke = false;
   let inputFormat = null;
   let outputFormat = null;
@@ -445,11 +482,14 @@ async function handlePlivoStream(plivoWs, req) {
       // Older agents with a fixed greeting only change it through the override.
       if (overrideLevel > 2) agent.first_message = greeting;
       if (overrideLevel > 1 && speechLang) agent.language = speechLang;
-      // Do NOT send tts.voice_id here. Most agents (and our own create/fix defaults until
-      // platform_settings allow it) reject the session with:
-      //   "Override for field 'voice_id' is not allowed by config."
-      // Voice is set on the agent itself when Channels / Voice settings are saved.
       payload.conversation_config_override = { agent };
+    }
+    // The workspace's own voice. Saving a voice allows this on the agent; an agent that
+    // still refuses ("Override for field 'voice_id' is not allowed") gets one retry
+    // without it, so the call goes ahead in the agent's own voice instead of failing.
+    voiceSent = sendVoice;
+    if (sendVoice) {
+      payload.conversation_config_override = { ...(payload.conversation_config_override || {}), tts: { voice_id: cfg.elevenVoiceId } };
     }
     return payload;
   }
@@ -675,6 +715,12 @@ async function handlePlivoStream(plivoWs, req) {
     ws.on("close", (code, reasonBuf) => {
       if (ws !== elevenWs || finished) return;
       const reason = (reasonBuf && reasonBuf.toString()) || lastError || `code ${code}`;
+      if (!agentSpoke && voiceSent && !elevenReady && /voice_id|override/i.test(reason) && elevenAttempts < 3) {
+        console.warn(`[TelephonyBridge] Agent refused this workspace's voice (${reason}) - retrying with the agent's own voice.`);
+        sendVoice = false;
+        connectEleven();
+        return;
+      }
       if (!agentSpoke) {
         endCall(`ElevenLabs session failed: ${reason}`);
       } else {

@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     }
 
     const cfg = await getVoiceConfig(access.agentId);
-    const geminiKey = cfg.geminiApiKey || process.env.GEMINI_API_KEY;
+    const geminiKey = cfg.geminiApiKey;
 
     // 1. Build prompt for conversation turn
     const systemPrompt = `${prompt || "You are a professional, polite AI sales representative speaking with a lead on the phone."}

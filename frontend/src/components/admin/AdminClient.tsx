@@ -6,6 +6,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { PLANS, type PlanId } from "@/lib/plans";
 import type { TopUpField } from "@/lib/topups";
 import CustomerSetupPanel from "@/components/settings/CustomerSetupPanel";
+import SettingsToggle from "@/components/settings/SettingsToggle";
 import { Card, PageHeader, PlanPill, Stat, StatusPill, UsageBar, fmtDate, inr, FEATURE_LABEL, TOPUP_FIELDS, LIMIT_KEY } from "./ui";
 import { SMS_COMING_SOON } from "@/lib/constants/coming-soon";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -18,6 +19,8 @@ interface ClientDetail extends Omit<ClientRow, "workspaces"> {
   team: { name: string; email: string; role: string; allWorkspaces: boolean }[];
   payments: { id: string; kind: string; planId?: PlanId; topUpField?: TopUpField; topUpUnits?: number; amount: number; status: string; createdAt: string; periodEnd?: string }[];
   history: ({ month: string } & Record<TopUpField, number>)[];
+  /** One key setup for the whole account? `differs` = admin keys that aren't the same in every workspace. */
+  keySetup: { shared: boolean; same: boolean; differs: string[] };
 }
 
 type Tab = "overview" | "plan" | "workspaces" | "payments" | "team";
@@ -41,6 +44,7 @@ function choiceOf(v: number | undefined): LimitChoice {
 
 export default function AdminClient({ id }: { id: string }) {
   const showToast = useAppStore((s) => s.showToast);
+  const askConfirm = useAppStore((s) => s.askConfirm);
   const [c, setC] = useState<ClientDetail | null>(null);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState("");
@@ -296,6 +300,63 @@ export default function AdminClient({ id }: { id: string }) {
 
       {tab === "workspaces" && (
         <>
+          {/* Whose keys, and one setup for the whole account */}
+          <Card title="Key setup for this account" sub="Where this client's keys come from, and whether its workspaces share them">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13.5px] text-text m-0" style={{ fontWeight: 500 }}>Use platform keys when this account has none</p>
+                <p className="text-[12px] text-text2 m-0 mt-0.5">
+                  {c.usesPlatformCredentials
+                    ? "On - for any provider this account hasn't set up, calls and messages run on your platform keys (.env) and spend your credit."
+                    : "Off - only this account's own keys are used. Anything not set up below won't work, and your platform accounts are never charged."}
+                </p>
+                <p className="text-[11.5px] text-text3 m-0 mt-1">A provider is never mixed: if this account saved any part of it (e.g. only an agent ID), the platform keys are not used for it.</p>
+              </div>
+              <SettingsToggle
+                checked={c.usesPlatformCredentials}
+                onChange={(v) => { if (!saving) patch({ usesPlatformCredentials: v }, "Platform keys"); }}
+              />
+            </div>
+            <div className="flex items-start justify-between gap-4 pt-3 mt-1 border-t border-bg4">
+              <div className="min-w-0">
+                <p className="text-[13.5px] text-text m-0" style={{ fontWeight: 500 }}>Same keys for every workspace</p>
+                <p className="text-[12px] text-text2 m-0 mt-0.5">
+                  {c.keySetup.shared
+                    ? `On - one setup for the whole account. Keys you change in any workspace apply to all${c.workspaces.length > 1 ? ` ${c.workspaces.length}` : ""}, and new workspaces start with them.`
+                    : "Off - each workspace sets its own keys. A change in one workspace doesn't touch the others, and new workspaces start empty."}
+                </p>
+                <p className="text-[11.5px] text-text3 m-0 mt-1">Business details, leads and each workspace's voice pick are always its own.</p>
+              </div>
+              <SettingsToggle
+                checked={c.keySetup.shared}
+                onChange={async (v) => {
+                  if (saving) return;
+                  if (!v) {
+                    const ok = await askConfirm({
+                      title: "Let each workspace set its own keys?",
+                      message: "Every workspace keeps a copy of today's keys. After this, a key changed in one workspace changes only that workspace.",
+                      confirmLabel: "Each workspace its own",
+                    });
+                    if (ok) patch({ sharedSetup: false }, "One setup for the account");
+                    return;
+                  }
+                  if (c.keySetup.same || c.workspaces.length < 2) { patch({ sharedSetup: true }, "One setup for the account"); return; }
+                  if (!ws) return;
+                  const ok = await askConfirm({
+                    title: `Use ${ws.name}'s keys for all ${c.workspaces.length} workspaces?`,
+                    message: "The workspaces have different keys. Every workspace will run on the AI, phone, voice, WhatsApp, email and lead-source keys of the workspace selected below. Keys in the other workspaces are replaced. Business details, leads and voice picks stay as they are.",
+                    confirmLabel: "Use for whole account",
+                  });
+                  if (ok) patch({ useSetupFrom: ws.id }, "One setup for the account");
+                }}
+              />
+            </div>
+            {!c.keySetup.shared && c.workspaces.length > 1 && !c.keySetup.same && (
+              <p className="text-[12px] m-0 rounded-lg px-3 py-2" style={{ background: "rgba(245,158,11,0.1)", color: "var(--color-text)" }}>
+                {c.keySetup.differs.length} settings differ between workspaces. To use one setup, select the workspace whose keys work below, then turn the switch on.
+              </p>
+            )}
+          </Card>
           {c.workspaces.length === 0 ? <p className="text-[13px] text-text3">No workspaces yet.</p> : (
             <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 items-start">
               {/* Pick a workspace - stays in place while the keys on the right scroll */}
@@ -317,7 +378,7 @@ export default function AdminClient({ id }: { id: string }) {
               </div>
               {/* Its keys + health */}
               {ws && (
-                <Card title={ws.name} sub="Click any card below to set up or update its keys and check whether they work.">
+                <Card title={c.keySetup.shared && c.workspaces.length > 1 ? `Account keys (shown in ${ws.name})` : ws.name} sub={c.keySetup.shared && c.workspaces.length > 1 ? "Same keys in every workspace - a change here updates all of them. Click any card to set up or update keys." : "Click any card below to set up or update its keys and check whether they work."}>
                   <div className="flex flex-wrap gap-1">
                     {Object.keys(CHANNEL_LABEL).map((ch) => (
                       <span key={ch} className="px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ background: ws.setup[ch] ? "rgba(16,185,129,0.12)" : "var(--color-bg3)", color: ws.setup[ch] ? "#10b981" : "var(--color-text3)" }}>{ws.setup[ch] ? "✓" : "○"} {CHANNEL_LABEL[ch]}</span>

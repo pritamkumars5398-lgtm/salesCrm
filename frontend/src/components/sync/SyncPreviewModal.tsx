@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -94,7 +95,7 @@ export default function SyncPreviewModal({ agentId, workspaceName, initialGroupI
           setPlaces((p) => p ?? data.defaults.locations ?? []);
         }
       })
-      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : "Couldn't load the sync preview"); });
+      .catch((err) => { if (!cancelled) setError(err instanceof Error ? friendlyErrorLine(err.message) : "Couldn't load the sync preview"); });
     return () => { cancelled = true; };
   }, [agentId, reload, appliedKeyword, placesParam, appliedTotal]); // eslint-disable-line react-hooks/exhaustive-deps
 

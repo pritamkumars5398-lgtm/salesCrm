@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { accountSetupStatus, useSetupForWholeAccount } from "@/modules/settings/application/account-setup.service";
 import { Organization } from "@/infrastructure/db/models/Organization";
 import { Agent } from "@/infrastructure/db/models/Agent";
 import { User } from "@/infrastructure/db/models/User";
@@ -187,6 +188,7 @@ export async function getClient(orgId: string) {
       allWorkspaces: m.allWorkspaces,
     })),
     workspaces: base.workspaces.map((w) => ({ ...w, setup: setup(w.id) })),
+    keySetup: await accountSetupStatus(orgId),
     payments: payments.map((p) => ({
       id: String(p._id), kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
       amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
@@ -202,6 +204,10 @@ export interface ClientUpdate {
   /** per-feature monthly limit override: number (-1 unlimited, 0 off) or null to use the plan's */
   limits?: Partial<Record<keyof PlanLimits, number | null>>;
   usesPlatformCredentials?: boolean;
+  /** Use this workspace's keys for every workspace of the account (one setup). */
+  useSetupFrom?: string;
+  /** true = one key setup for every workspace; false = each workspace sets its own keys. */
+  sharedSetup?: boolean;
   /** free credits to add (or remove with a negative number) */
   grantCredits?: Partial<Record<TopUpField, number>>;
   name?: string;
@@ -236,6 +242,20 @@ export async function updateClient(orgId: string, u: ClientUpdate) {
   if (u.usesPlatformCredentials !== undefined) {
     org.usesPlatformCredentials = !!u.usesPlatformCredentials;
     clearPlatformCredentialCache();
+  }
+  if (u.useSetupFrom !== undefined) {
+    const from = await Agent.findOne({ _id: Types.ObjectId.isValid(u.useSetupFrom) ? u.useSetupFrom : null, organizationId: org._id, deletedAt: null }).select("_id").lean();
+    if (!from) throw new Error("That workspace isn't in this account.");
+    await useSetupForWholeAccount(String(from._id));
+    org.sharedSetup = true;
+  } else if (u.sharedSetup === true && !org.sharedSetup) {
+    // Turning it on only works as-is when every workspace already has the same keys.
+    const status = await accountSetupStatus(String(org._id));
+    if (!status.same) throw new Error("The workspaces have different keys - pick which workspace's keys to use for all.");
+    org.sharedSetup = true;
+  } else if (u.sharedSetup === false) {
+    // Each workspace keeps a copy of today's keys and can change them on its own.
+    org.sharedSetup = false;
   }
   await org.save();
   if (u.grantCredits) {

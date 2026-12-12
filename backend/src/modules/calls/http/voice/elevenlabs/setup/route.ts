@@ -6,7 +6,7 @@ import { Setting } from "@/infrastructure/db/models/Setting";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
 import { getElevenTuning, getVoiceConfig, saveElevenTuning } from "@/modules/settings/application/settings.service";
 import {
-  TTS_MODELS, getAgentVoiceSetup, listAccountVoices, listAgentLlms, searchLibraryVoices, speakSample, updateAgentVoiceSetup,
+  TTS_MODELS, addLibraryVoiceToAccount, allowVoiceOverride, isElevenVoiceId, getAgentVoiceSetup, listAccountVoices, listAgentLlms, searchLibraryVoices, speakSample, updateAgentVoiceSetup,
 } from "@/modules/calls/application/elevenlabs.service";
 
 /** The workspace's ElevenLabs key + agent, or a 400 explaining what's missing. */
@@ -55,7 +55,10 @@ export async function GET(req: Request) {
       !approxEq(liveSetup.speed, tuning.speed) ||
       !approxEq(liveSetup.stability, tuning.stability) ||
       !approxEq(liveSetup.similarity, tuning.similarity);
-    const setup = { ...liveSetup, ...tuning };
+    // The voice shown is this workspace's own (sent with each call), else the agent's.
+    const own = await Setting.findOne({ agentId: ctx.access.agentId, key: "voiceId" }).lean();
+    const ownVoice = isElevenVoiceId(own?.value) ? own!.value.trim() : "";
+    const setup = { ...liveSetup, ...tuning, ...(ownVoice ? { voiceId: ownVoice } : {}) };
     // The same ElevenLabs agent can serve several workspaces - a change affects all of them.
     let sharedWith: string[] = [];
     if (ctx.access.organizationId) {
@@ -98,15 +101,24 @@ export async function PUT(req: Request) {
     const patch = {
       llm: typeof body.llm === "string" ? body.llm : undefined,
       temperature: body.temperature === undefined ? undefined : Number(body.temperature),
-      voiceId: typeof body.voiceId === "string" ? body.voiceId : undefined,
-      voiceName: typeof body.voiceName === "string" ? body.voiceName : undefined,
-      publicOwnerId: typeof body.publicOwnerId === "string" ? body.publicOwnerId : undefined,
       ttsModel: typeof body.ttsModel === "string" ? body.ttsModel : undefined,
       speed: body.speed === undefined ? undefined : Number(body.speed),
       stability: body.stability === undefined ? undefined : Number(body.stability),
       similarity: body.similarity === undefined ? undefined : Number(body.similarity),
     };
-    const setup = await updateAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId, patch);
+    // The voice belongs to this workspace only: save it here and send it with each call.
+    // Brain and speech tuning stay on the agent (one setup for the account).
+    let voiceId = typeof body.voiceId === "string" && body.voiceId.trim() ? body.voiceId.trim() : "";
+    if (voiceId && typeof body.publicOwnerId === "string" && body.publicOwnerId) {
+      voiceId = await addLibraryVoiceToAccount(ctx.apiKey, voiceId, body.publicOwnerId, typeof body.voiceName === "string" ? body.voiceName : undefined);
+    }
+    if (voiceId) {
+      const r = await allowVoiceOverride(ctx.apiKey, ctx.elevenAgentId);
+      if (!r.ok) throw new Error(`ElevenLabs didn't allow a voice per workspace: ${r.error}`);
+      await Setting.updateOne({ agentId: ctx.access.agentId, key: "voiceId" }, { $set: { value: voiceId } }, { upsert: true });
+    }
+    const agentSetup = await updateAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId, patch);
+    const setup = voiceId ? { ...agentSetup, voiceId } : agentSetup;
     await saveElevenTuning(ctx.access.agentId, {
       llm: setup.llm,
       temperature: setup.temperature,
@@ -115,8 +127,6 @@ export async function PUT(req: Request) {
       stability: setup.stability,
       similarity: setup.similarity,
     });
-    // Keep the CRM's own voice setting in step (used by the voice preview elsewhere).
-    if (setup.voiceId) await Setting.updateOne({ agentId: ctx.access.agentId, key: "voiceId" }, { $set: { value: setup.voiceId } }, { upsert: true });
     return NextResponse.json({ setup, needsSync: false });
   } catch (err) {
     return fail(err);

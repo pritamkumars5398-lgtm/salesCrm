@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
@@ -313,7 +314,7 @@ export default function AssistantPanel() {
       setPending(final.pending ?? null);
       await applyChanges(final.changes ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The assistant couldn't respond");
+      setError(err instanceof Error ? friendlyErrorLine(err.message) : "The assistant couldn't respond");
     } finally {
       setBusy(false);
       setLive([]);

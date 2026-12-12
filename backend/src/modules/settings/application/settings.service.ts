@@ -1,5 +1,5 @@
 import { Setting } from "@/infrastructure/db/models/Setting";
-import { platformEnv } from "@/modules/settings/application/platform-credentials";
+import { platformEnv, pickPair } from "@/modules/settings/application/platform-credentials";
 import { DEFAULT_ELEVEN_TUNING, type ElevenTuning } from "@/modules/calls/application/elevenlabs.service";
 
 /** Load a set of settings keys for an agent as a plain map. */
@@ -80,19 +80,30 @@ export async function getVoiceConfig(agentId: string): Promise<VoiceConfig> {
   const provider = m.callProvider || "Plivo";
   const voiceProvider = m.voiceProvider || "Google Gemini";
   const maxDuration = parseInt(m.callMaxDuration || "", 10);
+  const eleven = pickPair(
+    { key: m.voiceApiKey, agent: m.elevenLabsAgentId },
+    { key: "ELEVENLABS_API_KEY", agent: "ELEVENLABS_AGENT_ID" },
+    env,
+  );
+  // callApiKey held the Plivo token before plivoAuthToken existed. Only trust it when it
+  // looks like one - the same field also holds Vapi keys (UUIDs), which Plivo rejects.
+  const plivo = pickPair(
+    { id: m.plivoAuthId, token: m.plivoAuthToken || (provider === "Plivo" && isPlivoToken(m.callApiKey) ? m.callApiKey : "") },
+    { id: "PLIVO_AUTH_ID", token: "PLIVO_AUTH_TOKEN" },
+    env,
+  );
   return {
     callProvider: provider,
     voiceProvider,
     voiceId: m.voiceId || (voiceProvider === "Google Gemini" ? "Puck" : "ch9J8IB6HKlEHQaWQFdk"),
-    geminiApiKey: (m.geminiApiKey || process.env.GEMINI_API_KEY || "").trim(),
+    geminiApiKey: (m.geminiApiKey || env("GEMINI_API_KEY")).trim(),
     geminiVoiceModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
-    plivoAuthId: m.plivoAuthId || env("PLIVO_AUTH_ID"),
-    // callApiKey held the Plivo token before plivoAuthToken existed. Only trust it when it
-    // looks like one - the same field also holds Vapi keys (UUIDs), which Plivo rejects.
-    plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && isPlivoToken(m.callApiKey) ? m.callApiKey : "") || env("PLIVO_AUTH_TOKEN"),
-    callerPhone: m.callerPhone || env("PLIVO_FROM_NUMBER"),
-    elevenLabsAgentId: (m.elevenLabsAgentId || env("ELEVENLABS_AGENT_ID")).trim(),
-    elevenLabsApiKey: (m.voiceApiKey || env("ELEVENLABS_API_KEY")).trim(),
+    plivoAuthId: plivo.id,
+    plivoAuthToken: plivo.token,
+    // Own Plivo account = own number; the platform's number only with the platform's account.
+    callerPhone: m.callerPhone || (plivo.source === "platform" ? env("PLIVO_FROM_NUMBER") : ""),
+    elevenLabsAgentId: eleven.agent,
+    elevenLabsApiKey: eleven.key,
     callScript: (m.callScript || "").trim(),
     callGreeting: (m.callGreeting || "").trim(),
     maxDurationMin: Number.isFinite(maxDuration) && maxDuration > 0 ? Math.min(maxDuration, 60) : 5,
@@ -169,6 +180,8 @@ export async function saveElevenTuning(agentId: string, patch: Partial<ElevenTun
         updateOne: { filter: { agentId, key }, update: { $set: { value } }, upsert: true },
       })),
     );
+    const { shareAccountSetup } = await import("@/modules/settings/application/account-setup.service");
+    await shareAccountSetup(agentId, pairs.map(([k]) => k));
   }
   return getElevenTuning(agentId);
 }

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconCalculator, IconArrowLeft, IconShield, IconLogout, IconCreditCard, IconMail } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import ToastContainer from "@/components/ui/Toast";
+import ErrorAlert from "@/components/ui/ErrorAlert";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 const MENU = [
@@ -91,6 +92,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       </div>
       <ToastContainer />
       <ConfirmDialog />
+      <ErrorAlert />
     </div>
   );
 }
