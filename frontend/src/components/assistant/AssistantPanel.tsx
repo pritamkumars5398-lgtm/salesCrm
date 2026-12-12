@@ -1,6 +1,6 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -102,7 +102,7 @@ function saveChat(agentId: string, messages: ChatMessage[], pending: Pending | n
   } catch { /* storage unavailable */ }
 }
 
-/** Minimal markdown: **bold**, `code`, bullet / numbered lines. */
+/** Minimal markdown: **bold**, `code`, bullets, numbered lines, and pipe tables. */
 function renderInline(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
   return parts.map((p, i) =>
@@ -112,21 +112,80 @@ function renderInline(text: string) {
   );
 }
 
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((c) => c.trim());
+}
+
+function isTableSeparator(line: string) {
+  return /^\s*\|?[\s-:|]+\|[\s-:|]*\|?\s*$/.test(line) && /---/.test(line);
+}
+
+function isTableRow(line: string) {
+  const t = line.trim();
+  return t.includes("|") && !isTableSeparator(t) && (t.startsWith("|") || /\|.+\|/.test(t));
+}
+
 function Markdown({ text }: { text: string }) {
   const lines = text.split("\n");
-  return (
-    <div className="flex flex-col gap-1">
-      {lines.map((line, i) => {
-        const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-        const numbered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
-        if (bullet) return <div key={i} className="flex gap-1.5 pl-1"><span style={{ color: "var(--color-text3)" }}>•</span><span>{renderInline(bullet[1])}</span></div>;
-        if (numbered) return <div key={i} className="flex gap-1.5 pl-1"><span style={{ color: "var(--color-text3)" }}>{numbered[1]}.</span><span>{renderInline(numbered[2])}</span></div>;
-        if (/^#{1,4}\s/.test(line)) return <div key={i} className="font-semibold mt-1">{renderInline(line.replace(/^#{1,4}\s/, ""))}</div>;
-        if (!line.trim()) return <div key={i} className="h-1" />;
-        return <div key={i}>{renderInline(line)}</div>;
-      })}
-    </div>
-  );
+  const blocks: ReactNode[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // Pipe table: header + optional separator + data rows
+    if (isTableRow(line) && i + 1 < lines.length && (isTableSeparator(lines[i + 1]) || isTableRow(lines[i + 1]))) {
+      const header = splitTableRow(line);
+      let j = i + 1;
+      if (isTableSeparator(lines[j])) j++;
+      const rows: string[][] = [];
+      while (j < lines.length && isTableRow(lines[j])) {
+        rows.push(splitTableRow(lines[j]));
+        j++;
+      }
+      blocks.push(
+        <div key={`t${i}`} className="my-1.5 overflow-x-auto rounded-lg border" style={{ borderColor: "var(--color-bg4)" }}>
+          <table className="w-full text-left text-[11.5px] border-collapse min-w-[280px]">
+            <thead>
+              <tr style={{ background: "var(--color-bg3)" }}>
+                {header.map((h, hi) => (
+                  <th key={hi} className="px-2 py-1.5 font-semibold whitespace-nowrap" style={{ color: "var(--color-text2)", borderBottom: "1px solid var(--color-bg4)" }}>
+                    {renderInline(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => (
+                <tr key={ri}>
+                  {header.map((_, ci) => (
+                    <td key={ci} className="px-2 py-1.5 align-top" style={{ color: "var(--color-text)", borderBottom: ri < rows.length - 1 ? "1px solid var(--color-bg4)" : undefined }}>
+                      {renderInline(row[ci] ?? "")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      i = j - 1;
+      continue;
+    }
+
+    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const numbered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
+    if (bullet) {
+      blocks.push(<div key={i} className="flex gap-1.5 pl-1"><span style={{ color: "var(--color-text3)" }}>•</span><span>{renderInline(bullet[1])}</span></div>);
+    } else if (numbered) {
+      blocks.push(<div key={i} className="flex gap-1.5 pl-1"><span style={{ color: "var(--color-text3)" }}>{numbered[1]}.</span><span>{renderInline(numbered[2])}</span></div>);
+    } else if (/^#{1,4}\s/.test(line)) {
+      blocks.push(<div key={i} className="font-semibold mt-1">{renderInline(line.replace(/^#{1,4}\s/, ""))}</div>);
+    } else if (!line.trim()) {
+      blocks.push(<div key={i} className="h-1" />);
+    } else {
+      blocks.push(<div key={i}>{renderInline(line)}</div>);
+    }
+  }
+  return <div className="flex flex-col gap-1">{blocks}</div>;
 }
 
 export default function AssistantPanel() {

@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const order = await createTopUpOrder(access.organizationId, access.user._id, pack.id);
     return NextResponse.json({
       ...order,
-      name: "SalesAgent",
+      name: "SalesOS",
       description: `Top-up - ${label}`,
       prefill: { name: access.user.name, email: access.user.email },
     });

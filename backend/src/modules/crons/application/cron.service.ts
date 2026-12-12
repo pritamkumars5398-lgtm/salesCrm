@@ -14,10 +14,39 @@ import {
 import { runFullSync } from "@/modules/scrapers/application/apify.service";
 import {
   callSlots,
+  endCallByUser,
   getVoiceSetupError,
+  isInfraCallFailure,
   placeAiCall,
   waitForCallSlot,
 } from "@/modules/calls/application/call.service";
+
+const INFRA_STOP_RE =
+  /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge isn't running|Monthly AI call|plivo connection error|unable to connect|override for field/i;
+
+async function hangupAgentLiveCalls(agentId: string) {
+  const live = await Call.find({
+    agentId,
+    isTest: { $ne: true },
+    status: { $in: ["queued", "ringing", "in_progress"] },
+  })
+    .select("_id")
+    .lean();
+  await Promise.all(live.map((c) => endCallByUser(String(c._id)).catch(() => null)));
+}
+
+/** After dial: watch ~12s for a fast ElevenLabs/bridge fail (or the call ending). */
+async function waitForCallInfraOrSettle(callId: string, stop: { current: boolean }): Promise<string | null> {
+  for (let i = 0; i < 6 && !stop.current; i++) {
+    await sleep(2000);
+    const call = await Call.findById(callId).select("status error").lean();
+    if (!call) return null;
+    if (isInfraCallFailure(call.error)) return call.error || "AI agent error";
+    if (!["queued", "ringing", "in_progress"].includes(call.status)) return null;
+  }
+  const late = await Call.findById(callId).select("error").lean();
+  return isInfraCallFailure(late?.error) ? late?.error || "AI agent error" : null;
+}
 
 export interface CronRunItemResult {
   leadId?: string | null;
@@ -257,15 +286,16 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
       const err = result.error || "Call failed";
       items[i] = { ...items[i], state: "failed", what: "Call failed", error: err, at: new Date() };
       await persistRunProgress(runId, { detail: summarize(), items });
-      if (/limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge isn't running|Monthly AI call/i.test(err)) {
+      if (INFRA_STOP_RE.test(err)) {
         stopRun.current = true;
+        await hangupAgentLiveCalls(agentId);
         for (let j = i + 1; j < leads.length; j++) {
           if (items[j].state === "queued") {
-            items[j] = { ...items[j], state: "skipped", what: `Stopped — ${err}`, at: new Date() };
+            items[j] = { ...items[j], state: "skipped", what: `Stopped - ${err}`, at: new Date() };
             skipped++;
           }
         }
-        return { ok: false, detail: `${summarize()} — stopped: ${err}`, items };
+        return { ok: false, detail: `${summarize()} - stopped: ${err}`, items };
       }
       continue;
     }
@@ -273,8 +303,25 @@ async function dialUncalledLeads(agentId: string, batchSize: number, runId?: str
     placed++;
     items[i] = { ...items[i], state: "contacted", what: "Call placed", error: "", at: new Date() };
     await persistRunProgress(runId, { detail: summarize(), items });
-    // Give the call a moment to connect (or fail fast) before the next dial.
-    await sleep(5000);
+
+    // Wait for connect/fail: ElevenLabs/bridge errors must stop the batch, not keep dialing.
+    const callId = result.call?._id ? String(result.call._id) : "";
+    const infraErr = callId ? await waitForCallInfraOrSettle(callId, stopRun) : null;
+    if (infraErr) {
+      failed++;
+      placed = Math.max(0, placed - 1);
+      items[i] = { ...items[i], state: "failed", what: "AI agent failed", error: infraErr, at: new Date() };
+      stopRun.current = true;
+      await hangupAgentLiveCalls(agentId);
+      for (let j = i + 1; j < leads.length; j++) {
+        if (items[j].state === "queued") {
+          items[j] = { ...items[j], state: "skipped", what: `Stopped - ${infraErr}`, at: new Date() };
+          skipped++;
+        }
+      }
+      await persistRunProgress(runId, { detail: summarize(), items });
+      return { ok: false, detail: `${summarize()} - stopped: ${infraErr}`, items };
+    }
   }
 
   return { ok: true, detail: summarize(), items };

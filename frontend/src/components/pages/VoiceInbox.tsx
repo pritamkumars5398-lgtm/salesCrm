@@ -94,6 +94,14 @@ function fmtTalkTime(sec: number) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 
+/** Infra / AI-agent failures that will break every following dial in a batch. */
+const INFRA_CALL_ERROR_RE =
+  /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field|isn't set up|aren't ready|voice.*not/i;
+
+function isInfraCallError(error?: string | null): boolean {
+  return !!(error && INFRA_CALL_ERROR_RE.test(error));
+}
+
 function callPreview(c: LastCall): string {
   const status = displayCallStatus(c);
   if (status === "completed") {
@@ -141,7 +149,9 @@ export default function VoiceInbox() {
 
   // Pick several leads and let the AI call them one after another.
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [run, setRun] = useState<{ total: number; done: number; failed: number; current: string; max: number } | null>(null);
+  const [run, setRun] = useState<{ total: number; done: number; failed: number; current: string; max: number; stopReason?: string } | null>(null);
+  /** Shown after a batch stops for ElevenLabs / bridge / setup errors. */
+  const [runStopReason, setRunStopReason] = useState<string | null>(null);
   const stopRun = useRef(false);
 
   function togglePick(id: string) {
@@ -167,6 +177,7 @@ export default function VoiceInbox() {
   /**
    * Call the picked leads several at a time: dial as long as a line is free (up to the
    * workspace's "calls at once" limit), and dial the next lead as soon as a call ends.
+   * ElevenLabs / bridge / setup failures stop the whole run, hang up live lines, and show why.
    */
   async function callPicked() {
     if (!agentId || run) return;
@@ -174,23 +185,79 @@ export default function VoiceInbox() {
     const ids = [...picked].filter((id) => leadById.has(id));
     if (!ids.length) return;
     stopRun.current = false;
+    setRunStopReason(null);
     let done = 0;
     let failed = 0;
+    let stopReason = "";
+    const runStartedAt = Date.now();
     const first = await callSlots();
     setRun({ total: ids.length, done, failed, current: "", max: first.max });
 
-    /** Fetch the latest call row for a lead and return its error if it's an infrastructure failure. */
-    async function checkInfraError(leadId: string): Promise<string | null> {
+    function stopForReason(reason: string) {
+      stopReason = reason;
+      stopRun.current = true;
+      setRunStopReason(reason);
+      setRun((r) => (r ? { ...r, stopReason: reason } : r));
+      showToast(`Calling stopped: ${reason}`, "error");
+    }
+
+    /** Any recent failed call (this batch window) with an infra/AI error. */
+    async function findRecentInfraError(preferLeadId?: string): Promise<string | null> {
       try {
         const res = await crmFetch(`/api/voice/calls?agentId=${agentId}`);
         if (!res.ok) return null;
         const data = await res.json();
-        const row = (data.rows as CalledRow[]).find((r) => r.lead._id === leadId);
-        const err = row?.lastCall?.error || "";
-        // ElevenLabs / AI-agent infrastructure errors that make every subsequent call fail too.
-        if (err && /elevenlabs|not available|session failed|agent.*unavail|voice.*not|ai agent/i.test(err)) return err;
+        const list = (data.rows as CalledRow[]) || [];
+        if (preferLeadId) {
+          const row = list.find((r) => r.lead._id === preferLeadId);
+          if (isInfraCallError(row?.lastCall?.error)) return row!.lastCall.error!;
+        }
+        for (const row of list) {
+          const c = row.lastCall;
+          if (!c?.error || !isInfraCallError(c.error)) continue;
+          const at = new Date(c.createdAt).getTime();
+          if (at >= runStartedAt - 5000) return c.error;
+        }
       } catch { /* ignore */ }
       return null;
+    }
+
+    /**
+     * After dialing: watch ~12s for a fast ElevenLabs/bridge fail (or the call ending).
+     * Longer-lived infra fails are caught again before the next dial / while waiting for a free line.
+     */
+    async function waitAfterPlace(leadId: string): Promise<string | null> {
+      for (let i = 0; i < 6 && !stopRun.current; i++) {
+        await sleep(2000);
+        const infra = await findRecentInfraError(leadId);
+        if (infra) return infra;
+        try {
+          const res = await crmFetch(`/api/voice/calls?agentId=${agentId}`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const row = ((data.rows as CalledRow[]) || []).find((r) => r.lead._id === leadId);
+          const status = row?.lastCall ? displayCallStatus(row.lastCall) : "";
+          if (status && !ACTIVE_CALL_STATUSES.includes(status)) return null;
+        } catch { /* keep polling */ }
+      }
+      return findRecentInfraError(leadId);
+    }
+
+    /** Hang up every live/connecting call so the batch really stops. */
+    async function hangupLiveCalls() {
+      try {
+        const res = await crmFetch(`/api/voice/calls?agentId=${agentId}&status=live`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const liveRows = (data.rows as CalledRow[]) || [];
+        await Promise.all(
+          liveRows.map((r) => {
+            const callId = r.lastCall?._id;
+            if (!callId) return Promise.resolve();
+            return crmFetch(`/api/voice/hangup?callId=${callId}`, { method: "POST" }).catch(() => null);
+          }),
+        );
+      } catch { /* ignore */ }
     }
 
     for (const id of ids) {
@@ -199,8 +266,15 @@ export default function VoiceInbox() {
       // wait for a free line (all lines busy = wait for one call to end; ~15 min at most)
       let placed = false;
       for (let t = 0; t < 225 && !stopRun.current && !placed; t++) {
+        // Another concurrent line may have already failed with ElevenLabs - stop before dialing more.
+        const priorInfra = await findRecentInfraError();
+        if (priorInfra) {
+          stopForReason(priorInfra);
+          await hangupLiveCalls();
+          break;
+        }
         const slots = await callSlots();
-        setRun({ total: ids.length, done, failed, current: lead.fullName, max: slots.max });
+        setRun({ total: ids.length, done, failed, current: lead.fullName, max: slots.max, stopReason: stopReason || undefined });
         if (slots.live >= slots.max) { await sleep(4000); continue; }
         const res = await crmFetch(`/api/leads/${id}/call`, {
           method: "POST",
@@ -212,32 +286,37 @@ export default function VoiceInbox() {
         if (!res?.ok) {
           failed++;
           const data = res ? await res.json().catch(() => ({})) : {};
+          const err = (data.error as string) || "Couldn't reach the server.";
           // Setup problems, plan limits, or ElevenLabs errors → stop the whole run.
-          if (!res || res.status === 403 || res.status === 503 || /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed/i.test(data.error || "")) {
-            showToast(data.error || "Calling stopped - couldn't reach the server.", "error");
-            stopRun.current = true;
+          if (!res || res.status === 403 || res.status === 503 || /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge/i.test(err)) {
+            stopForReason(err);
+            await hangupLiveCalls();
           }
         } else {
           done++;
           setPicked((p) => { const n = new Set(p); n.delete(id); return n; });
           setOthers((prev) => prev.filter((l) => l._id !== id)); // called now: off the "Not called" list
-          await sleep(5000); // give the call enough time to connect (or fail fast) before next
           loadCalls(false);
-          // If the call that just connected failed due to an infra error (ElevenLabs unavailable,
-          // AI agent down…), every remaining lead will fail too - stop the run immediately.
-          const infraErr = await checkInfraError(id);
+          // Poll until connect settles or ElevenLabs/bridge fails - don't keep dialing blindly.
+          const infraErr = await waitAfterPlace(id);
+          loadCalls(false);
           if (infraErr) {
-            showToast(`Calling stopped - AI agent error: ${infraErr}`, "error");
-            stopRun.current = true;
+            failed++;
+            done = Math.max(0, done - 1);
+            stopForReason(infraErr);
+            await hangupLiveCalls();
           }
         }
       }
       if (!placed && !stopRun.current) { failed++; }
-      setRun((r) => (r ? { ...r, done, failed } : r));
+      setRun((r) => (r ? { ...r, done, failed, stopReason: stopReason || undefined } : r));
     }
+    if (stopReason) await hangupLiveCalls();
     setRun(null);
     loadCalls(false);
-    showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}${stopRun.current ? " - stopped" : ""}`, failed && !done ? "error" : "success");
+    if (!stopReason) {
+      showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}`, failed && !done ? "error" : "success");
+    }
   }
   const othersReq = useRef(0);
 
@@ -550,14 +629,18 @@ export default function VoiceInbox() {
                             {formatTimestamp(lastCall.createdAt)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                        <div className="flex items-start gap-1.5 mt-0.5 min-w-0">
                           <span
                             className={`inline-flex items-center gap-1 px-1.5 rounded-full text-[9.5px] font-semibold uppercase tracking-wide flex-shrink-0 ${live ? "animate-pulse" : ""}`}
                             style={{ background: meta.bg, color: meta.color }}
                           >
                             {meta.label}
                           </span>
-                          <span className="text-[11px] truncate" style={{ color: "var(--color-text3)" }}>
+                          <span
+                            className={`text-[11px] min-w-0 ${status === "failed" && lastCall.error ? "whitespace-normal break-words" : "truncate"}`}
+                            style={{ color: status === "failed" && lastCall.error ? "#ff6b6b" : "var(--color-text3)" }}
+                            title={callPreview(lastCall)}
+                          >
                             {callPreview(lastCall)}
                           </span>
                         </div>
@@ -627,8 +710,27 @@ export default function VoiceInbox() {
           </div>
 
           {/* Call the picked leads one after another */}
-          {(picked.size > 0 || run) && (
+          {(picked.size > 0 || run || runStopReason) && (
             <div className="flex-shrink-0 border-t p-3 flex flex-col gap-2" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg2)" }}>
+              {runStopReason && !run && (
+                <div
+                  className="flex items-start gap-2 rounded-lg px-2.5 py-2 text-[11.5px] leading-snug"
+                  style={{ background: "rgba(255,107,107,0.12)", color: "#ff6b6b" }}
+                >
+                  <span className="flex-1 min-w-0 break-words">
+                    <b>Calling stopped.</b> {runStopReason}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRunStopReason(null)}
+                    className="flex-shrink-0 p-0.5 rounded border-none cursor-pointer"
+                    style={{ background: "transparent", color: "#ff6b6b" }}
+                    aria-label="Dismiss"
+                  >
+                    <IconX size={13} />
+                  </button>
+                </div>
+              )}
               {run ? (
                 <>
                   <div className="flex items-center justify-between text-[12px]">
@@ -645,12 +747,17 @@ export default function VoiceInbox() {
                       <IconPlayerStop size={12} /> Stop
                     </button>
                   </div>
+                  {run.stopReason && (
+                    <p className="text-[11px] leading-snug m-0 break-words" style={{ color: "#ff6b6b" }}>
+                      Stopping: {run.stopReason}
+                    </p>
+                  )}
                   <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-bg4)" }}>
                     <div className="h-full rounded-full transition-all" style={{ width: `${((run.done + run.failed) / run.total) * 100}%`, background: ACCENT }} />
                   </div>
                   <span className="text-[10.5px]" style={{ color: "var(--color-text3)" }}>{run.max > 1 ? `Up to ${run.max} calls at once - the next lead is dialled as soon as a line frees up.` : "One call at a time - your admin set the limit to 1 call at once."}</span>
                 </>
-              ) : (
+              ) : picked.size > 0 ? (
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] flex-1" style={{ color: "var(--color-text2)" }}><b>{picked.size}</b> selected</span>
                   <button type="button" onClick={() => setPicked(new Set())} title="Clear selection" className="flex p-1.5 rounded-md border-none cursor-pointer" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>
@@ -665,7 +772,7 @@ export default function VoiceInbox() {
                     <IconPhoneCall size={14} /> Call selected
                   </button>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
         </div>

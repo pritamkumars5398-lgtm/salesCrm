@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const order = await createPlanOrder(access.organizationId, access.user._id, planId);
     return NextResponse.json({
       ...order,
-      name: "SalesAgent",
+      name: "SalesOS",
       description: `${PLANS[planId].name} plan - 30 days`,
       prefill: { name: access.user.name, email: access.user.email },
     });
