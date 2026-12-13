@@ -2,7 +2,7 @@
 
 AI sales CRM — Next.js UI + Express API.
 
-```
+```₹
 salesCrm/
 ├── frontend/     Next.js UI (port 3000)
 ├── backend/      Express API + WebSockets + cron (port 4000)
