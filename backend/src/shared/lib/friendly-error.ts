@@ -111,8 +111,16 @@ const RULES: Rule[] = [
     build: (_r, admin) => ({ title: "The AI voice isn't working", message: "The AI voice agent was deleted or can't be found, so the AI can't talk on calls.", fix: admin ? "Create or pick the agent again in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
-    test: /elevenlabs.*(quota|credits|character|exceed)|quota_exceeded/i,
+    test: /free users cannot use library voices|library voice|upgrade your subscription to use this voice|paid plan.*voice/i,
+    build: (_r, admin) => ({ title: "That voice needs a paid ElevenLabs plan", message: "The chosen voice is a library voice. Free ElevenLabs accounts can only use the built-in (premade) voices.", fix: admin ? "In Channels → Voice, pick a premade voice like Sarah, or upgrade the ElevenLabs plan." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+  },
+  {
+    test: /elevenlabs.*(quota|credits|character|exceed)|quota_exceeded|monthly quota is used up/i,
     build: (_r, admin) => ({ title: "AI voice is out of credit", message: "The AI voice service has used up its credit.", fix: admin ? "Top up ElevenLabs or paste a new key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+  },
+  {
+    test: /invalid api key|xi-api-key|unauthorized.*eleven|elevenlabs.*401/i,
+    build: (_r, admin) => ({ title: "The AI voice key is wrong", message: "ElevenLabs rejected the API key.", fix: admin ? "Paste a valid ElevenLabs API key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /elevenlabs|session failed|override for field|convai|voice api key|voice engine/i,

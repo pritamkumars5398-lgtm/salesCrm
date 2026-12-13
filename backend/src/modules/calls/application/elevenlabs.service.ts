@@ -549,6 +549,13 @@ export async function speakSample(apiKey: string, voiceId: string, text: string,
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    const msg = String((data as { detail?: { message?: string } | string })?.detail?.message
+      || (data as { detail?: string })?.detail
+      || (data as { message?: string })?.message
+      || "");
+    if (/free users cannot use library voices|upgrade your subscription to use this voice/i.test(msg)) {
+      throw new Error("Free users cannot use library voices via the API. Pick a premade voice (e.g. Sarah) or upgrade your ElevenLabs plan.");
+    }
     elFail({ status: res.status, data }, "ElevenLabs couldn't speak the sample");
   }
   return Buffer.from(await res.arrayBuffer());
@@ -567,7 +574,13 @@ export async function addLibraryVoiceToAccount(
     method: "POST",
     body: JSON.stringify({ new_name: (voiceName || "Library voice").slice(0, 60) }),
   });
-  if (add.status < 200 || add.status >= 300) elFail(add, "Couldn't add that library voice to your ElevenLabs account");
+  if (add.status < 200 || add.status >= 300) {
+    const msg = errorInfo(add).message;
+    if (/free users cannot use library voices|upgrade your subscription|paid/i.test(msg)) {
+      throw new Error("Free users cannot use library voices via the API. Pick a premade voice (e.g. Sarah) or upgrade your ElevenLabs plan.");
+    }
+    elFail(add, "Couldn't add that library voice to your ElevenLabs account");
+  }
   return add.data?.voice_id || voiceId;
 }
 

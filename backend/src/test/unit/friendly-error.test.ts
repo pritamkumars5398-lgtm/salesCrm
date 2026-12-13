@@ -21,7 +21,8 @@ const cases: [string, string | null, boolean?][] = [
   ["Imported 500 leads", null],
   ["Add at most 5 of your own numbers.", null],
   ["Enter a valid email address.", null],
-  ["Couldn't save: ElevenLabs refused to start a session: invalid api key", "The AI voice isn't working", true],
+  ["Couldn't save: ElevenLabs refused to start a session: invalid api key", "The AI voice key is wrong", true],
+  ["Free users cannot use library voices via the API. Pick a premade voice (e.g. Sarah) or upgrade your ElevenLabs plan.", "That voice needs a paid ElevenLabs plan", true],
   ["Called +91 550 123 4567 - no answer", null],
 ];
 
@@ -44,7 +45,7 @@ describe("friendly errors", () => {
   });
 
   it("run summaries keep their Stopped / Not started label", () => {
-    expect(friendlyRunDetail("Not started - ElevenLabs: Invalid API key")).toMatch(/^Not started - The AI voice isn't working/);
+    expect(friendlyRunDetail("Not started - ElevenLabs: Invalid API key")).toMatch(/^Not started - The AI voice key is wrong/);
     expect(friendlyRunDetail("Imported 6 new leads. No one contacted (sync only).")).toBe("Imported 6 new leads. No one contacted (sync only).");
   });
 
