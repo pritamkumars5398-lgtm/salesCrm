@@ -618,7 +618,7 @@ async function handlePlivoStream(plivoWs, req) {
         return;
       }
       if (/HTTP 404|not_found|document_not_found/i.test(reason)) {
-        endCall(`ElevenLabs agent is missing or deleted (${cfg.elevenAgentId}). Create/fix the agent in Channels → Voice, then try again.`);
+        endCall(`ElevenLabs agent is missing or deleted (${cfg.elevenAgentId}) in the account of the key ending …${String(cfg.elevenApiKey).slice(-4)}. Use an agent from that same account, or Check & fix ElevenLabs, then try again.`);
         return;
       }
       // Don't fall back to an unsigned socket - that surfaces as a vague "agent not available".

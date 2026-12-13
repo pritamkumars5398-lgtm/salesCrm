@@ -202,6 +202,14 @@ export async function placeAiCall(opts: {
     return { ok: false, status: 503, error: "The telephony bridge isn't running. Start the app with `npm run dev:ngrok` / `npm run dev:bridge` (or `npm run start:bridge` in production), not `next dev`." };
   }
 
+  // Same AI voice check schedules run: a missing agent or a refused key stops the call
+  // here, before the lead's phone rings and the call fails with nobody talking.
+  {
+    const { liveVoiceError } = await import("@/modules/calls/application/call-preflight");
+    const voiceError = await liveVoiceError(cfg);
+    if (voiceError) return { ok: false, status: 400, error: voiceError };
+  }
+
   if (!isTest) {
     const windowError = automated ? automatedCallWindowError(cfg) : outsideCallWindow(cfg);
     if (windowError) return { ok: false, status: 400, error: windowError };

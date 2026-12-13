@@ -75,6 +75,10 @@ async function checkElevenLabs(cfg: VoiceConfig): Promise<string | null> {
       { headers: { "xi-api-key": cfg.elevenLabsApiKey }, signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) },
     );
     const body = await res.json().catch(() => null);
+    if (res.status === 404) {
+      // The agent ID isn't in the account this key belongs to (deleted, or keys from two accounts).
+      return `agent ${cfg.elevenLabsAgentId} is missing or deleted in the ElevenLabs account of the key ending …${cfg.elevenLabsApiKey.slice(-4)} (${apiMessage(body, res.status)}). Use an agent from that same account, or press "Check & fix ElevenLabs".`;
+    }
     if (!res.ok || !(body as { signed_url?: string } | null)?.signed_url) {
       return `refused to start a call session: ${apiMessage(body, res.status)}`;
     }
@@ -117,6 +121,19 @@ async function checkPlivo(cfg: VoiceConfig): Promise<string | null> {
     if (Number.isFinite(cash) && cash <= 0) return "account balance is empty - top up Plivo.";
     return null;
   });
+}
+
+/**
+ * The AI voice check on its own (cached): run before any single call so a broken
+ * agent or key stops it before the lead's phone rings.
+ */
+export async function liveVoiceError(cfg: VoiceConfig): Promise<string | null> {
+  if (cfg.voiceProvider === "Google Gemini") {
+    const e = await checkGemini(cfg);
+    return e ? `Gemini: ${e}` : null;
+  }
+  const e = await checkElevenLabs(cfg);
+  return e ? `ElevenLabs: ${e}` : null;
 }
 
 /**
