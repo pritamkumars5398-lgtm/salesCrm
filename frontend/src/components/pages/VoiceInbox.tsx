@@ -43,13 +43,14 @@ interface Stats {
   todayCalls: number;
   todayAnswered: number;
   todayTalkSec: number;
+  todayInterested: number;
   yesterdayCalls: number;
 }
 
 const EMPTY_STATS: Stats = {
   calls: 0, answered: 0, live: 0, talkSec: 0,
   interested: 0, callback: 0, notInterested: 0,
-  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, yesterdayCalls: 0,
+  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, todayInterested: 0, yesterdayCalls: 0,
 };
 
 const FILTERS = [
@@ -448,7 +449,39 @@ export default function VoiceInbox() {
   const todayCalls = stats.todayCalls ?? 0;
   const todayAnswered = stats.todayAnswered ?? 0;
   const todayTalkSec = stats.todayTalkSec ?? 0;
+  const todayInterested = stats.todayInterested ?? 0;
   const todayAnswerRate = todayCalls ? Math.round((todayAnswered / todayCalls) * 100) : 0;
+
+  type TodayChip = "calls" | "answered" | "talk" | "interested" | "live";
+  function openTodayDetails(chip: TodayChip) {
+    setSentiment("");
+    setGroupId("");
+    setFiltersOpen(false);
+    if (chip === "live") {
+      setDatePreset("");
+      setOutcome("");
+      setFilter("live");
+      return;
+    }
+    setDatePreset("today");
+    if (chip === "calls") {
+      setOutcome("");
+      setFilter("all");
+    } else if (chip === "answered" || chip === "talk") {
+      setOutcome("");
+      setFilter("answered");
+    } else if (chip === "interested") {
+      setOutcome("interested");
+      setFilter("answered");
+    }
+  }
+  const chipActive = (chip: TodayChip) => {
+    if (chip === "live") return filter === "live" && !datePreset && !outcome;
+    if (chip === "calls") return datePreset === "today" && filter === "all" && !outcome;
+    if (chip === "answered" || chip === "talk") return datePreset === "today" && filter === "answered" && !outcome;
+    if (chip === "interested") return datePreset === "today" && outcome === "interested";
+    return false;
+  };
 
   return (
     <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
@@ -460,20 +493,43 @@ export default function VoiceInbox() {
         <span className="text-[11px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: ACCENT }}>
           Today
         </span>
-        {[
-          { label: "Calls", val: String(todayCalls) },
-          { label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
-          { label: "Talk time", val: fmtTalkTime(todayTalkSec) },
-        ].map(({ label, val }) => (
-          <span key={label} className="text-[11.5px] px-2.5 py-1 rounded-md flex-shrink-0" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>
-            {label} <b style={{ color: "var(--color-text)" }}>{val}</b>
-          </span>
-        ))}
+        {([
+          { id: "calls" as const, label: "Calls", val: String(todayCalls) },
+          { id: "answered" as const, label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
+          { id: "talk" as const, label: "Talk time", val: fmtTalkTime(todayTalkSec) },
+          { id: "interested" as const, label: "Interested", val: String(todayInterested) },
+        ]).map(({ id, label, val }) => {
+          const on = chipActive(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => openTodayDetails(id)}
+              title={`Show today's ${label.toLowerCase()}`}
+              className="text-[11.5px] px-2.5 py-1 rounded-md flex-shrink-0 border-none cursor-pointer"
+              style={{
+                background: on ? `${ACCENT}1f` : "var(--color-bg3)",
+                color: on ? ACCENT : "var(--color-text3)",
+              }}
+            >
+              {label} <b style={{ color: on ? ACCENT : "var(--color-text)" }}>{val}</b>
+            </button>
+          );
+        })}
         {stats.live > 0 && (
-          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-md flex-shrink-0" style={{ background: "rgba(34,201,122,0.14)", color: "#22c97a" }}>
+          <button
+            type="button"
+            onClick={() => openTodayDetails("live")}
+            title="Show live calls"
+            className="flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-md flex-shrink-0 border-none cursor-pointer"
+            style={{
+              background: chipActive("live") ? "rgba(34,201,122,0.22)" : "rgba(34,201,122,0.14)",
+              color: "#22c97a",
+            }}
+          >
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#22c97a" }} />
             {stats.live} live
-          </span>
+          </button>
         )}
       </div>
 
