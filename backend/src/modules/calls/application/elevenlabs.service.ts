@@ -549,8 +549,8 @@ export async function speakSample(apiKey: string, voiceId: string, text: string,
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const msg = String((data as { detail?: { message?: string } | string })?.detail?.message
-      || (data as { detail?: string })?.detail
+    const detail = (data as { detail?: { message?: string } | string })?.detail;
+    const msg = String((typeof detail === "string" ? detail : detail?.message)
       || (data as { message?: string })?.message
       || "");
     if (/free users cannot use library voices|upgrade your subscription to use this voice/i.test(msg)) {
