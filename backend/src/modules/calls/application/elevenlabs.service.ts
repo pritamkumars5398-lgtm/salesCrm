@@ -226,7 +226,16 @@ export interface ElevenTuning {
   speed: number;
   stability: number;
   similarity: number;
+  /** When true, ignore custom speed/stability/similarity sliders and use the voice's natural ElevenLabs defaults. */
+  naturalVoice?: boolean;
 }
+
+/** Neutral ElevenLabs defaults that preserve a voice's natural tone without pitch/speed distortion. */
+export const NATURAL_VOICE_PRESET = {
+  speed: 1,
+  stability: 0.5,
+  similarity: 0.75,
+} as const;
 
 /** Default voice & brain preset applied across all workspaces unless customized in DB. */
 export const DEFAULT_ELEVEN_TUNING: ElevenTuning = {
@@ -236,6 +245,7 @@ export const DEFAULT_ELEVEN_TUNING: ElevenTuning = {
   speed: 0.96,
   stability: 0.8,
   similarity: 0.61,
+  naturalVoice: false,
 };
 
 /**
@@ -536,15 +546,19 @@ export async function searchLibraryVoices(apiKey: string, q: { language?: string
 }
 
 /** Text → speech in a given voice, for "hear my greeting". Returns MP3 bytes. */
-export async function speakSample(apiKey: string, voiceId: string, text: string, opts: { model?: string; speed?: number; stability?: number; similarity?: number }): Promise<Buffer> {
+export async function speakSample(apiKey: string, voiceId: string, text: string, opts: { model?: string; speed?: number; stability?: number; similarity?: number; naturalVoice?: boolean }): Promise<Buffer> {
+  const payload: Record<string, unknown> = {
+    text: text.slice(0, 400),
+    model_id: opts.model || "eleven_flash_v2_5",
+  };
+  // When naturalVoice is enabled, omit voice_settings so ElevenLabs uses the voice's own original settings.
+  if (!opts.naturalVoice) {
+    payload.voice_settings = { stability: opts.stability ?? 0.5, similarity_boost: opts.similarity ?? 0.8, speed: opts.speed ?? 1 };
+  }
   const res = await fetch(`${API}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({
-      text: text.slice(0, 400),
-      model_id: opts.model || "eleven_flash_v2_5",
-      voice_settings: { stability: opts.stability ?? 0.5, similarity_boost: opts.similarity ?? 0.8, speed: opts.speed ?? 1 },
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) {
@@ -580,7 +594,7 @@ export async function updateAgentVoiceSetup(
   agentId: string,
   input: {
     llm?: string; temperature?: number; voiceId?: string; voiceName?: string; publicOwnerId?: string;
-    ttsModel?: string; speed?: number; stability?: number; similarity?: number;
+    ttsModel?: string; speed?: number; stability?: number; similarity?: number; naturalVoice?: boolean;
   },
 ): Promise<AgentVoiceSetup> {
   let voiceId = input.voiceId;
@@ -591,12 +605,18 @@ export async function updateAgentVoiceSetup(
   const tts: Record<string, unknown> = {};
   if (voiceId) tts.voice_id = voiceId;
   if (input.ttsModel && TTS_MODELS.some((m) => m.id === input.ttsModel)) tts.model_id = input.ttsModel;
-  const speed = clamp(input.speed, 0.7, 1.2);
-  const stability = clamp(input.stability, 0, 1);
-  const similarity = clamp(input.similarity, 0, 1);
-  if (speed !== undefined) tts.speed = speed;
-  if (stability !== undefined) tts.stability = stability;
-  if (similarity !== undefined) tts.similarity_boost = similarity;
+  if (input.naturalVoice) {
+    tts.speed = NATURAL_VOICE_PRESET.speed;
+    tts.stability = NATURAL_VOICE_PRESET.stability;
+    tts.similarity_boost = NATURAL_VOICE_PRESET.similarity;
+  } else {
+    const speed = clamp(input.speed, 0.7, 1.2);
+    const stability = clamp(input.stability, 0, 1);
+    const similarity = clamp(input.similarity, 0, 1);
+    if (speed !== undefined) tts.speed = speed;
+    if (stability !== undefined) tts.stability = stability;
+    if (similarity !== undefined) tts.similarity_boost = similarity;
+  }
   const prompt: Record<string, unknown> = {};
   if (input.llm) prompt.llm = input.llm;
   const temperature = clamp(input.temperature, 0, 1);

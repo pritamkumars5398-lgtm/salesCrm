@@ -7,7 +7,7 @@
  */
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
-import { User } from "@/infrastructure/db/models/User";
+import { User, isAdminRole } from "@/infrastructure/db/models/User";
 import { Agent, IAgent } from "@/infrastructure/db/models/Agent";
 import { Lead, ILead } from "@/infrastructure/db/models/Lead";
 import { Membership, MemberRole } from "@/infrastructure/db/models/Membership";
@@ -48,9 +48,9 @@ export async function getSessionUser(req: Request): Promise<SessionUser | null> 
   const session = await verifySession(readCookie(req.headers.get("cookie"), SESSION_COOKIE));
   if (!session || !Types.ObjectId.isValid(session.uid)) return null;
   await connectDB();
-  const user = await User.findById(session.uid).select("name email sessionVersion").lean();
+  const user = await User.findById(session.uid).select("name email role sessionVersion").lean();
   if (!user || (user.sessionVersion ?? 0) !== session.sv) return null;
-  return { _id: String(user._id), name: user.name, email: user.email, isSuperadmin: isSuperadminEmail(user.email) };
+  return { _id: String(user._id), name: user.name, email: user.email, isSuperadmin: isAdminRole(user.role) };
 }
 
 export async function authorizeUser(req: Request): Promise<{ ok: true; user: SessionUser } | Denied> {

@@ -91,7 +91,7 @@ export async function POST(req: Request) {
 
   // An ElevenLabs agent keeps its own voice: update it there too (same as the admin settings save).
   const s = Object.fromEntries((await Setting.find({ agentId: access.agentId, key: { $in: ["voiceProvider", "voiceApiKey", "elevenLabsAgentId"] } }).lean()).map((r) => [r.key, r.value]));
-  if (s.voiceProvider === "ElevenLabs") {
+  if (s.voiceProvider !== "Google Gemini" && s.voiceProvider !== "Gemini") {
     const apiKey = s.voiceApiKey || process.env.ELEVENLABS_API_KEY;
     const elevenAgentId = s.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
     if (apiKey && elevenAgentId) {

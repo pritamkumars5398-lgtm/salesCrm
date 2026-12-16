@@ -6,7 +6,7 @@ import { IconCheck, IconSend, IconSettings, IconX } from "@tabler/icons-react";
 import { ADMIN_SETUP_SECTIONS } from "@/lib/constants/admin-settings";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import ElevenLabsSetupPanel from "@/components/settings/ElevenLabsSetupPanel";
-import ElevenLabsVoiceStudio from "@/components/settings/ElevenLabsVoiceStudio";
+import ElevenLabsVoiceStudio, { type ElevenLabsVoiceStudioHandle } from "@/components/settings/ElevenLabsVoiceStudio";
 import VoicePicker, { type VoiceOption as LibraryVoiceOption } from "@/components/settings/VoicePicker";
 import { useAppStore } from "@/store/useAppStore";
 import { GEMINI_VOICES } from "@/lib/constants/gemini-voices";
@@ -75,6 +75,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
   const [applyToAll, setApplyToAll] = useState(false);
   const [healthKey, setHealthKey] = useState(0);
   const [voiceStudioKey, setVoiceStudioKey] = useState(0);
+  const voiceStudioRef = useRef<ElevenLabsVoiceStudioHandle | null>(null);
   const [testTo, setTestTo] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -163,20 +164,27 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
       if (f.type === "password" && !draft[f.key]) continue; // empty = keep the saved key
       patch[f.key] = draft[f.key];
     }
-    if (!Object.keys(patch).length) {
+    const studioDirty = isElevenLabsVoice && Boolean(voiceStudioRef.current?.isDirty);
+    if (!Object.keys(patch).length && !studioDirty) {
       showToast("Nothing changed");
       return;
     }
     const targets = applyToAll && customer ? customer.agents.map((a) => a.id) : [agentId];
     setSaving(true);
     try {
-      for (const id of targets) {
-        const res = await crmFetch("/api/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agentId: id, settings: patch }),
-        });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Save failed");
+      if (Object.keys(patch).length) {
+        for (const id of targets) {
+          const res = await crmFetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ agentId: id, settings: patch }),
+          });
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Save failed");
+        }
+      }
+      if (studioDirty && voiceStudioRef.current) {
+        const ok = await voiceStudioRef.current.save();
+        if (!ok) return;
       }
       const fresh = await crmFetch(`/api/settings?agentId=${agentId}`).then((r) => r.json());
       setStored(fresh);
@@ -328,7 +336,7 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                         {f.type === "voices" ? (
                           <VoicesField
                             agentId={agentId}
-                            provider={value("voiceProvider") || "Google Gemini"}
+                            provider={activeVoiceProvider}
                             raw={value(f.key)}
                             reloadKey={stored.voiceApiKey ?? ""}
                             defaultId={value("voiceId")}
@@ -466,6 +474,8 @@ export default function CustomerSetupPanel({ customers, fixedCustomerId, initial
                     agentId={agentId}
                     greeting={stored.callGreeting || ""}
                     hideVoicePicker
+                    hideSaveButton
+                    studioRef={voiceStudioRef}
                     voiceIdOverride={value("voiceId") || undefined}
                     onSaved={(voiceId) => {
                       setStored((s) => ({ ...s, voiceId }));
@@ -723,6 +733,11 @@ function VoicesField({ agentId, provider, raw, onChange, reloadKey, defaultId, o
                 actionLabel="Add"
                 busyId={addingId}
                 onSelect={handleAddLibraryVoice}
+                onRemove={(v) => {
+                  onChange(JSON.stringify(list.filter((x) => x.id !== v.voiceId)));
+                  if (defaultId === v.voiceId) onDefault?.("");
+                  showToast(`Removed "${shortName(v.name)}" from this client's voices.`);
+                }}
               />
             </div>
           )}

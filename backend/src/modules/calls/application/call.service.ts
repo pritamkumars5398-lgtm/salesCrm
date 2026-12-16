@@ -282,8 +282,8 @@ export async function endCallByUser(callId: string): Promise<{ ok: boolean; stat
       : false;
   if (!ok) return { ok: false, status: 502, error: "Plivo didn't accept the hangup - try again." };
 
-  // Never dispatched to Plivo (no UUIDs) or already gone there: close it locally.
-  if (!call.callUuid && !call.requestUuid) {
+  // Canceled while still queued/dialing (no CallUUID yet — Plivo doesn't always fire hangup_url for canceled Requests).
+  if (!call.callUuid) {
     await Call.updateOne({ _id: call._id, active: true }, { $set: { status: "canceled", active: false, endedAt: new Date() } });
     await finalizeCall(String(call._id));
   }

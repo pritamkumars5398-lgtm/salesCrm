@@ -29,6 +29,8 @@ interface Props {
   addedIds?: Set<string>;
   /** button label when adding instead of switching immediately */
   actionLabel?: string;
+  /** optional handler to remove an already-added voice (when libraryOnly is true) */
+  onRemove?: (voice: VoiceOption) => void;
   /** ID currently being added */
   busyId?: string | null;
 }
@@ -41,7 +43,7 @@ const LANGUAGES = [
 
 /** Browse voices, hear each one's sample, pick one. Library voices are added to the account on save. */
 export default function VoicePicker({
-  agentId, accountVoices, selectedId, onSelect,
+  agentId, accountVoices, selectedId, onSelect, onRemove,
   libraryOnly = false, addedIds, actionLabel = "Use", busyId = null,
 }: Props) {
   const askConfirm = useAppStore((s) => s.askConfirm);
@@ -170,23 +172,39 @@ export default function VoicePicker({
                 </div>
                 <p className="truncate text-[11px] text-text3">{[v.gender, v.age, v.accent, v.description].filter(Boolean).join(" · ")}</p>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!isFree) {
-                    const ok = await askConfirm({
-                      title: `${actionLabel} "${v.name}" anyway?`,
-                      message: "This voice needs a paid ElevenLabs plan - on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie - or use Google Gemini.",
-                      confirmLabel: `${actionLabel} this voice`,
-                    });
-                    if (!ok) return;
-                  }
-                  onSelect(v);
-                }}
-                disabled={selected || busy}
-                className="flex items-center gap-1 whitespace-nowrap rounded-md border border-bg4 px-2.5 py-1 text-[11.5px] font-semibold text-text2 disabled:border-transparent disabled:text-emerald-500">
-                {busy ? "Adding…" : selected ? <><IconCheck size={12} /> {libraryOnly ? "Added" : "Selected"}</> : actionLabel}
-              </button>
+              {libraryOnly && selected && onRemove ? (
+                <div className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1 whitespace-nowrap px-2 py-1 text-[11.5px] font-semibold text-emerald-500">
+                    <IconCheck size={12} /> Added
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRemove(v)}
+                    className="whitespace-nowrap rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11.5px] font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!isFree) {
+                      const ok = await askConfirm({
+                        title: `${actionLabel} "${v.name}" anyway?`,
+                        message: "This voice needs a paid ElevenLabs plan - on the Free tier the call will be rejected.\n\nFree voices: Sarah, Jessica, Alice, Laura, Adam, Charlie - or use Google Gemini.",
+                        confirmLabel: `${actionLabel} this voice`,
+                      });
+                      if (!ok) return;
+                    }
+                    onSelect(v);
+                  }}
+                  disabled={selected || busy}
+                  className="flex items-center gap-1 whitespace-nowrap rounded-md border border-bg4 px-2.5 py-1 text-[11.5px] font-semibold text-text2 disabled:border-transparent disabled:text-emerald-500 cursor-pointer disabled:cursor-default">
+                  {busy ? "Adding…" : selected ? <><IconCheck size={12} /> {libraryOnly ? "Added" : "Selected"}</> : actionLabel}
+                </button>
+              )}
             </div>
           );
         })}

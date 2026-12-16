@@ -6,7 +6,7 @@ import { Setting } from "@/infrastructure/db/models/Setting";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
 import { getElevenTuning, getVoiceConfig, saveElevenTuning } from "@/modules/settings/application/settings.service";
 import {
-  TTS_MODELS, getAgentVoiceSetup, listAccountVoices, listAgentLlms, searchLibraryVoices, speakSample, updateAgentVoiceSetup,
+  NATURAL_VOICE_PRESET, TTS_MODELS, getAgentVoiceSetup, listAccountVoices, listAgentLlms, searchLibraryVoices, speakSample, updateAgentVoiceSetup,
 } from "@/modules/calls/application/elevenlabs.service";
 
 /** The workspace's ElevenLabs key + agent, or a 400 explaining what's missing. */
@@ -48,13 +48,16 @@ export async function GET(req: Request) {
       listAccountVoices(ctx.apiKey).catch(() => []),
     ]);
     const approxEq = (a: number, b: number) => Math.abs(a - b) < 0.005;
+    const expectedSpeed = tuning.naturalVoice ? NATURAL_VOICE_PRESET.speed : tuning.speed;
+    const expectedStability = tuning.naturalVoice ? NATURAL_VOICE_PRESET.stability : tuning.stability;
+    const expectedSimilarity = tuning.naturalVoice ? NATURAL_VOICE_PRESET.similarity : tuning.similarity;
     const needsSync =
       liveSetup.llm !== tuning.llm ||
       !approxEq(liveSetup.temperature, tuning.temperature) ||
       liveSetup.ttsModel !== tuning.ttsModel ||
-      !approxEq(liveSetup.speed, tuning.speed) ||
-      !approxEq(liveSetup.stability, tuning.stability) ||
-      !approxEq(liveSetup.similarity, tuning.similarity);
+      !approxEq(liveSetup.speed, expectedSpeed) ||
+      !approxEq(liveSetup.stability, expectedStability) ||
+      !approxEq(liveSetup.similarity, expectedSimilarity);
     const setup = { ...liveSetup, ...tuning };
     // The same ElevenLabs agent can serve several workspaces - a change affects all of them.
     let sharedWith: string[] = [];
@@ -69,7 +72,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST { agentId, voiceId, text, ttsModel?, speed?, stability?, similarity? } → MP3 of the text in that voice. */
+/** POST { agentId, voiceId, text, ttsModel?, speed?, stability?, similarity?, naturalVoice? } → MP3 of the text in that voice. */
 export async function POST(req: Request) {
   await connectDB();
   const body = await req.json().catch(() => ({}));
@@ -80,7 +83,11 @@ export async function POST(req: Request) {
   }
   try {
     const mp3 = await speakSample(ctx.apiKey, String(body.voiceId), body.text, {
-      model: body.ttsModel, speed: Number(body.speed), stability: Number(body.stability), similarity: Number(body.similarity),
+      model: body.ttsModel,
+      speed: Number(body.speed),
+      stability: Number(body.stability),
+      similarity: Number(body.similarity),
+      naturalVoice: Boolean(body.naturalVoice),
     });
     return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (err) {
@@ -95,6 +102,7 @@ export async function PUT(req: Request) {
   const ctx = await context(req, body.agentId);
   if ("error" in ctx) return ctx.error;
   try {
+    const naturalVoice = body.naturalVoice === undefined ? undefined : Boolean(body.naturalVoice);
     const patch = {
       llm: typeof body.llm === "string" ? body.llm : undefined,
       temperature: body.temperature === undefined ? undefined : Number(body.temperature),
@@ -105,19 +113,19 @@ export async function PUT(req: Request) {
       speed: body.speed === undefined ? undefined : Number(body.speed),
       stability: body.stability === undefined ? undefined : Number(body.stability),
       similarity: body.similarity === undefined ? undefined : Number(body.similarity),
+      naturalVoice,
     };
     const setup = await updateAgentVoiceSetup(ctx.apiKey, ctx.elevenAgentId, patch);
-    await saveElevenTuning(ctx.access.agentId, {
+    const savedTuning = await saveElevenTuning(ctx.access.agentId, {
       llm: setup.llm,
       temperature: setup.temperature,
       ttsModel: setup.ttsModel,
-      speed: setup.speed,
-      stability: setup.stability,
-      similarity: setup.similarity,
+      ...(naturalVoice ? {} : { speed: setup.speed, stability: setup.stability, similarity: setup.similarity }),
+      ...(naturalVoice !== undefined ? { naturalVoice } : {}),
     });
     // Keep the CRM's own voice setting in step (used by the voice preview elsewhere).
     if (setup.voiceId) await Setting.updateOne({ agentId: ctx.access.agentId, key: "voiceId" }, { $set: { value: setup.voiceId } }, { upsert: true });
-    return NextResponse.json({ setup, needsSync: false });
+    return NextResponse.json({ setup: { ...setup, naturalVoice: savedTuning.naturalVoice }, needsSync: false });
   } catch (err) {
     return fail(err);
   }

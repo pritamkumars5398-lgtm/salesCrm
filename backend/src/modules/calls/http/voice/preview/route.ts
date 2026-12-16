@@ -18,7 +18,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "text (up to 1000 characters) is required" }, { status: 400 });
     }
     const env = await platformEnv(agentId);
-    const rows = await Setting.find({ agentId, key: { $in: ["voiceApiKey", "voiceId", "voiceProvider", "geminiApiKey", "geminiVoiceModel"] } }).lean();
+    const rows = await Setting.find({
+      agentId,
+      key: { $in: ["voiceApiKey", "voiceId", "voiceProvider", "geminiApiKey", "geminiVoiceModel", "elevenNaturalVoice", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity"] },
+    }).lean();
     const m: Record<string, string> = {};
     rows.forEach((r) => { m[r.key] = r.value; });
 
@@ -95,14 +98,27 @@ export async function POST(req: Request) {
         }
       }
 
+      const naturalVoice = m.elevenNaturalVoice === "true";
+      const ttsBody: Record<string, unknown> = {
+        text,
+        model_id: m.elevenTtsModel || "eleven_multilingual_v2",
+      };
+      if (!naturalVoice) {
+        const speed = Number(m.elevenSpeed);
+        const stability = Number(m.elevenStability);
+        const similarity = Number(m.elevenSimilarity);
+        ttsBody.voice_settings = {
+          stability: Number.isFinite(stability) ? stability : 0.5,
+          similarity_boost: Number.isFinite(similarity) ? similarity : 0.75,
+          ...(Number.isFinite(speed) ? { speed } : {}),
+          style: 0.3,
+          use_speaker_boost: true,
+        };
+      }
       const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(resolvedVoiceId)}`, {
         method: "POST",
         headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text,
-          model_id: "eleven_multilingual_v2",
-          voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.3, use_speaker_boost: true },
-        }),
+        body: JSON.stringify(ttsBody),
       });
 
       if (!res.ok) {

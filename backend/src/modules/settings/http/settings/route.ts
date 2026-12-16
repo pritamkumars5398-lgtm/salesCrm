@@ -206,19 +206,19 @@ export async function POST(req: Request) {
 
   // If voiceId or ElevenLabs agent/key changed for an ElevenLabs workspace, sync voice & DB tuning to ElevenLabs
   const provider = incoming.voiceProvider || currentSettings.voiceProvider || "ElevenLabs";
-  if (provider === "ElevenLabs" && (incoming.voiceId || incoming.elevenLabsAgentId || incoming.voiceApiKey)) {
+  if (provider !== "Google Gemini" && provider !== "Gemini" && (incoming.voiceId || incoming.elevenLabsAgentId || incoming.voiceApiKey)) {
     const apiKey = incoming.voiceApiKey || currentSettings.voiceApiKey || process.env.ELEVENLABS_API_KEY;
     const elevenAgentId = incoming.elevenLabsAgentId || currentSettings.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
     if (apiKey && elevenAgentId) {
-      if (incoming.voiceId) {
-        fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(elevenAgentId)}`, {
+      if (incoming.voiceId && /^[A-Za-z0-9]{20}$/.test(incoming.voiceId)) {
+        await fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(elevenAgentId)}`, {
           method: "PATCH",
           headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
           body: JSON.stringify({ conversation_config: { tts: { voice_id: incoming.voiceId } } }),
         }).catch((e) => console.error("[Settings] ElevenLabs voice sync error:", e));
       }
       if (incoming.elevenLabsAgentId || incoming.voiceApiKey) {
-        getElevenTuning(agentId)
+        await getElevenTuning(agentId)
           .then((tuning) => syncAgentTuning(apiKey, elevenAgentId, tuning))
           .catch((e) => console.error("[Settings] ElevenLabs tuning sync error:", e));
       }

@@ -160,18 +160,30 @@ async function loadSettings(agentId) {
   const m = {};
   for (const r of rows) m[r.key] = r.value;
   const provider = m.callProvider || "Plivo";
-  const voiceProvider = m.voiceProvider || "Google Gemini";
+  const elevenAgentId = String(m.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID || "").trim();
+  const elevenApiKey = String(m.voiceApiKey || process.env.ELEVENLABS_API_KEY || "").trim();
+  const voiceProvider = m.voiceProvider || (elevenAgentId && elevenApiKey ? "ElevenLabs" : "Google Gemini");
   const maxDuration = parseInt(m.callMaxDuration || "", 10);
+  const numOr = (raw, fallback, lo, hi) => {
+    const n = Number(raw);
+    return raw !== undefined && raw !== "" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+  };
   return {
     voiceProvider,
+    voiceId: String(m.voiceId || "").trim(),
+    elevenNaturalVoice: m.elevenNaturalVoice === "true",
+    elevenTtsModel: String(m.elevenTtsModel || "").trim(),
+    elevenSpeed: numOr(m.elevenSpeed, 0.96, 0.7, 1.2),
+    elevenStability: numOr(m.elevenStability, 0.8, 0, 1),
+    elevenSimilarity: numOr(m.elevenSimilarity, 0.61, 0, 1),
     geminiApiKey: m.geminiApiKey || process.env.GEMINI_API_KEY || "",
     geminiVoice: m.voiceId || "Puck",
     geminiModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
     plivoAuthId: m.plivoAuthId || process.env.PLIVO_AUTH_ID || "",
     // Same rule as getVoiceConfig: a legacy callApiKey only counts if it looks like a Plivo token.
     plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && /^[A-Za-z0-9]{40}$/.test(m.callApiKey || "") ? m.callApiKey : "") || process.env.PLIVO_AUTH_TOKEN || "",
-    elevenAgentId: String(m.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID || "").trim(),
-    elevenApiKey: String(m.voiceApiKey || process.env.ELEVENLABS_API_KEY || "").trim(),
+    elevenAgentId,
+    elevenApiKey,
     callScript: String(m.callScript || "").trim(),
     callGreeting: String(m.callGreeting || "").trim(),
     language: ["Hindi", "Hinglish", "English"].includes(m.callLanguage) ? m.callLanguage : "",
@@ -224,6 +236,36 @@ async function plivoSpeak(cfg, callUuid, text, language = "en-IN") {
 }
 
 // ── ElevenLabs helpers ──────────────────────────────────────────────────────
+
+/** Ensure the ElevenLabs agent uses the workspace's chosen voice & TTS tuning before dialing/connecting. */
+async function syncElevenAgentVoice(cfg) {
+  const tts = {};
+  if (/^[A-Za-z0-9]{20}$/.test(cfg.voiceId || "")) tts.voice_id = cfg.voiceId;
+  if (cfg.elevenTtsModel) tts.model_id = cfg.elevenTtsModel;
+  if (cfg.elevenNaturalVoice) {
+    tts.speed = 1;
+    tts.stability = 0.5;
+    tts.similarity_boost = 0.75;
+  } else {
+    tts.speed = cfg.elevenSpeed;
+    tts.stability = cfg.elevenStability;
+    tts.similarity_boost = cfg.elevenSimilarity;
+  }
+  if (!Object.keys(tts).length) return;
+  try {
+    const res = await fetch(`${ELEVEN_API}/convai/agents/${encodeURIComponent(cfg.elevenAgentId)}`, {
+      method: "PATCH",
+      headers: { "xi-api-key": cfg.elevenApiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation_config: { tts } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      console.warn(`[TelephonyBridge] ElevenLabs voice sync HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
+    }
+  } catch (err) {
+    console.warn("[TelephonyBridge] ElevenLabs voice sync failed:", err.message);
+  }
+}
 
 /** Signed URL for private agents; null (with reason) when it can't be obtained. */
 async function getElevenSignedUrl(cfg) {
@@ -547,6 +589,8 @@ async function handlePlivoStream(plivoWs, req) {
       endCall("ElevenLabs isn't set up - missing API key or agent ID in Voice settings.");
       return;
     }
+    await syncElevenAgentVoice(cfg);
+    if (finished) return;
     const signed = await getElevenSignedUrl(cfg);
     if (finished) return;
     if (!signed.url) {

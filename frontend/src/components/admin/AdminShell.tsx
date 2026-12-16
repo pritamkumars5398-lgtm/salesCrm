@@ -3,7 +3,7 @@ import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconArrowLeft, IconShield, IconLogout } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconShield, IconLogout } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import ToastContainer from "@/components/ui/Toast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -28,7 +28,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled) return;
-        if (!d?.user?.isSuperadmin) { router.replace("/"); return; }
+        if (!d?.user) { router.replace("/"); return; }
+        if (!d.user.isSuperadmin) { router.replace("/dashboard/default"); return; }
         setIsSuperadmin(true);
         setMe({ name: d.user.name, email: d.user.email });
       })
@@ -65,9 +66,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ))}
         </nav>
         <div className="p-3 border-t border-bg4 flex flex-col gap-1">
-          <Link href="/dashboard/default" className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold no-underline text-text2 hover:bg-bg3">
-            <IconArrowLeft size={16} /> Back to app
-          </Link>
           <button type="button" onClick={() => { logout(); crmFetch("/api/auth/logout", { method: "POST" }).finally(() => router.replace("/")); }} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold text-text3 bg-transparent border-none cursor-pointer text-left hover:bg-bg3">
             <IconLogout size={16} /> Log out
           </button>
@@ -80,7 +78,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           {MENU.map(({ href, label }) => (
             <Link key={href} href={href} className="shrink-0 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold no-underline" style={{ background: isActive(href) ? "rgba(245,158,11,0.12)" : "transparent", color: isActive(href) ? "#f59e0b" : "var(--color-text2)" }}>{label}</Link>
           ))}
-          <Link href="/dashboard/default" className="shrink-0 px-3 py-1.5 text-[12.5px] text-text3 no-underline">← App</Link>
         </div>
         <main className="flex-1 min-h-0 overflow-y-auto">
           <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">{children}</div>

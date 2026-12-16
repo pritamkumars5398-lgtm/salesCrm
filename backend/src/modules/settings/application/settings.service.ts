@@ -124,7 +124,7 @@ export async function getWhatsAppConfig(agentId: string): Promise<WhatsAppConfig
   };
 }
 
-const TUNING_KEYS = ["elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity"] as const;
+const TUNING_KEYS = ["elevenLlm", "elevenTemperature", "elevenTtsModel", "elevenSpeed", "elevenStability", "elevenSimilarity", "elevenNaturalVoice"] as const;
 
 function numOr(raw: string | undefined, fallback: number, lo: number, hi: number): number {
   if (raw === undefined || raw === "") return fallback;
@@ -142,6 +142,7 @@ export async function getElevenTuning(agentId: string): Promise<ElevenTuning> {
     speed: numOr(m.elevenSpeed, DEFAULT_ELEVEN_TUNING.speed, 0.7, 1.2),
     stability: numOr(m.elevenStability, DEFAULT_ELEVEN_TUNING.stability, 0, 1),
     similarity: numOr(m.elevenSimilarity, DEFAULT_ELEVEN_TUNING.similarity, 0, 1),
+    naturalVoice: m.elevenNaturalVoice === "true",
   };
 }
 
@@ -162,6 +163,9 @@ export async function saveElevenTuning(agentId: string, patch: Partial<ElevenTun
   }
   if (typeof patch.similarity === "number" && Number.isFinite(patch.similarity)) {
     pairs.push(["elevenSimilarity", String(clamp(patch.similarity, 0, 1))]);
+  }
+  if (typeof patch.naturalVoice === "boolean") {
+    pairs.push(["elevenNaturalVoice", patch.naturalVoice ? "true" : "false"]);
   }
   if (pairs.length) {
     await Setting.bulkWrite(

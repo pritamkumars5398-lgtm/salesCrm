@@ -125,6 +125,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       login(me.user.name, me.user.email);
       setIsSuperadmin(me.user.isSuperadmin);
+      if (me.user.isSuperadmin) {
+        router.replace("/admin");
+        return;
+      }
       setOrganizations(me.organizations);
 
       let workspaces = me.workspaces;

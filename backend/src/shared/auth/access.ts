@@ -10,7 +10,7 @@
  */
 import { Types } from "mongoose";
 import { env } from "@/config/env";
-import { User } from "@/infrastructure/db/models/User";
+import { User, isAdminRole } from "@/infrastructure/db/models/User";
 import { Agent, IAgent } from "@/infrastructure/db/models/Agent";
 import { Lead, ILead } from "@/infrastructure/db/models/Lead";
 import { Membership, MemberRole } from "@/infrastructure/db/models/Membership";
@@ -55,9 +55,9 @@ function assertRole(role: MemberRole, minRole: MemberRole = "member") {
 export async function userFromSessionToken(token: string | undefined): Promise<SessionUser | null> {
   const session = await verifySession(token);
   if (!session || !Types.ObjectId.isValid(session.uid)) return null;
-  const user = await User.findById(session.uid).select("name email sessionVersion").lean();
+  const user = await User.findById(session.uid).select("name email role sessionVersion").lean();
   if (!user || (user.sessionVersion ?? 0) !== session.sv) return null;
-  return { _id: String(user._id), name: user.name, email: user.email, isSuperadmin: isSuperadminEmail(user.email) };
+  return { _id: String(user._id), name: user.name, email: user.email, isSuperadmin: isAdminRole(user.role) };
 }
 
 export function assertSuperadmin(user: SessionUser): void {
