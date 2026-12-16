@@ -1,15 +1,17 @@
 // @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
-import { BillingError, confirmPayment, markPaymentFailed, verifyWebhookSignature } from "@/modules/billing/application/billing.service";
+import { BillingError, confirmPayment, markPaymentFailed, readyPaymentConfig, verifyWebhookSignature } from "@/modules/billing/application/billing.service";
 
 /**
  * Razorpay webhook (Dashboard → Webhooks → https://<your-domain>/api/webhooks/razorpay,
- * events: payment.captured, order.paid, payment.failed; secret = RAZORPAY_WEBHOOK_SECRET).
+ * events: payment.captured, order.paid, payment.failed; secret from Admin → Payments or .env).
  * Covers buyers who close the tab before the checkout callback runs.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
+  await connectDB();
+  await readyPaymentConfig();
   if (!verifyWebhookSignature(raw, req.headers.get("x-razorpay-signature"))) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
@@ -22,7 +24,6 @@ export async function POST(req: Request) {
   const payment = event.payload?.payment?.entity;
   if (!payment?.id || !payment.order_id) return NextResponse.json({ ok: true, ignored: true });
 
-  await connectDB();
   try {
     if (event.event === "payment.captured" || event.event === "order.paid") {
       await confirmPayment(payment.order_id, payment.id);

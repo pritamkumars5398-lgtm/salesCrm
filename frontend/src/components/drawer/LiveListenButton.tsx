@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { IconHeadphones, IconHeadphonesOff, IconLoader2, IconVolume, IconVolumeOff } from "@tabler/icons-react";
@@ -127,7 +128,7 @@ export default function LiveListenButton({ callId, live }: Props) {
         }
       };
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start listening");
+      setError(err instanceof Error ? friendlyErrorLine(err.message) : "Couldn't start listening");
       stop();
     }
   }

@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -68,7 +69,7 @@ export default function PracticeChatModal({ leadId, leadName, channel, onClose }
       }
       setTurns([...history, { role: "agent", text: data.body, subject: data.subject, note: notes.join(" ") || undefined }]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The AI couldn't reply.");
+      setError(err instanceof Error ? friendlyErrorLine(err.message) : "The AI couldn't reply.");
     } finally {
       setBusy(false);
     }

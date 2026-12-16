@@ -7,12 +7,14 @@ import { currentMonth } from "@/shared/lib/utils/date";
 import { checkUsageLimit } from "@/shared/lib/usage-check";
 import twilio from "twilio";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
+import { whatsappNeedsTemplateForLead } from "@/modules/messaging/application/whatsapp-session";
 
 export async function POST(req: Request) {
   try {
     await connectDB();
     const {
       agentId: requestedAgentId,
+      leadId,
       to,
       text,
       templateName,
@@ -20,6 +22,7 @@ export async function POST(req: Request) {
       templateParams,
     } = await req.json() as {
       agentId?: string;
+      leadId?: string;
       to?: string;
       text?: string;
       templateName?: string;
@@ -112,6 +115,16 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: `Twilio API error: ${err.message}` }, { status: 500 });
       }
     } else if (provider === "Meta Cloud API") {
+      // Free-form only inside Meta's 24h customer-care window (after the lead replies).
+      if (!usingTemplate && await whatsappNeedsTemplateForLead(agentId, leadId)) {
+        return NextResponse.json(
+          {
+            error: "WhatsApp template required. The lead hasn't replied yet (or the 24h window expired). Send an approved template until they reply.",
+            code: "WA_TEMPLATE_REQUIRED",
+          },
+          { status: 400 },
+        );
+      }
       if (usingTemplate) {
         const params = Array.isArray(templateParams) ? templateParams.map((p) => String(p ?? "")) : [];
         const payload = {

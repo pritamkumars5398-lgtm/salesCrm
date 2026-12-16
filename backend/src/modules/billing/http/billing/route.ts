@@ -4,14 +4,14 @@ import { connectDB } from "@/infrastructure/db/connection";
 import { Payment } from "@/infrastructure/db/models/Payment";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
-import { daysLeft, razorpayConfig, PLAN_PERIOD_DAYS } from "@/modules/billing/application/billing.service";
+import { daysLeft, readyPaymentConfig, PLAN_PERIOD_DAYS } from "@/modules/billing/application/billing.service";
 
 /** GET ?agentId - the organization's plan period, days left and payment history. */
 export async function GET(req: Request) {
   await connectDB();
   const access = await authorizeWorkspace(req, new URL(req.url).searchParams.get("agentId"));
   if (!access.ok) return access.response;
-  const { enabled, mode } = razorpayConfig();
+  const { enabled, mode } = await readyPaymentConfig();
   if (!access.organizationId) {
     return NextResponse.json({ enabled: false, mode, canPay: false, plan: null, payments: [] });
   }

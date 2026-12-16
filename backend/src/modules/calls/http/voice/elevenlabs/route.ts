@@ -1,10 +1,11 @@
 // @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
+import { shareAccountSetup } from "@/modules/settings/application/account-setup.service";
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { getElevenTuning, getSettingsMap } from "@/modules/settings/application/settings.service";
-import { platformEnv } from "@/modules/settings/application/platform-credentials";
+import { platformEnv, pickPair } from "@/modules/settings/application/platform-credentials";
 import { authorizeWorkspace, deny } from "@/shared/auth/access-next";
 import { isMaskedValue } from "@/shared/lib/secret-settings";
 import {
@@ -35,14 +36,17 @@ export async function POST(req: Request) {
   ]);
   // The form shows the stored key masked; a masked value means "use what's saved".
   const typedKey = typeof body.apiKey === "string" && !isMaskedValue(body.apiKey) ? body.apiKey.trim() : "";
-  const apiKey = typedKey || saved.voiceApiKey || env("ELEVENLABS_API_KEY");
-  let elevenAgentId = String(body.elevenAgentId || saved.elevenLabsAgentId || env("ELEVENLABS_AGENT_ID")).trim();
+  // Never mix: the saved agent with the platform key (or the other way round).
+  const pair = pickPair({ key: saved.voiceApiKey, agent: saved.elevenLabsAgentId }, { key: "ELEVENLABS_API_KEY", agent: "ELEVENLABS_AGENT_ID" }, env);
+  const apiKey = typedKey || pair.key;
+  let elevenAgentId = String(body.elevenAgentId || (typedKey && pair.source === "platform" ? "" : pair.agent)).trim();
   const callLanguage = saved.callLanguage || "";
 
   const save = async (values: Record<string, string>) => {
     await Promise.all(Object.entries(values).map(([key, value]) =>
       Setting.updateOne({ agentId, key }, { $set: { value } }, { upsert: true })
     ));
+    await shareAccountSetup(agentId, Object.keys(values));
   };
   const keyToSave: Record<string, string> = typedKey && typedKey !== saved.voiceApiKey ? { voiceApiKey: typedKey } : {};
   const tuning = await getElevenTuning(agentId);

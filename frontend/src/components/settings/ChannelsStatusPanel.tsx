@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -90,7 +91,7 @@ export default function ChannelsStatusPanel() {
       if (!res.ok) throw new Error(data.error || "Couldn't load the status.");
       setChannels(data.channels);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load the status.");
+      setError(err instanceof Error ? friendlyErrorLine(err.message) : "Couldn't load the status.");
     } finally {
       setLoading(false);
     }

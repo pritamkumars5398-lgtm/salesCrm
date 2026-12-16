@@ -4,6 +4,7 @@ import { clearRateLimit, enforceRateLimit } from "@/shared/auth/rate-limit";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/shared/auth/session";
 import { clientIp } from "@/shared/http/client-ip";
 import { parseInput } from "@/shared/http/validate";
+import { notifyAdminsOfAccessRequest } from "@/modules/admin/application/platform-admin-alert.service";
 import type { AuthService } from "../application/auth.service";
 import { changePasswordSchema, loginSchema, renameSchema, requestAccessSchema, signupSchema } from "./auth.schemas";
 
@@ -64,6 +65,14 @@ export class AuthController {
   requestAccess = async (req: Request, res: Response) => {
     enforceRateLimit(`request-access:${clientIp(req)}`, "requests");
     const input = parseInput(requestAccessSchema, req.body);
-    res.status(201).json(await this.auth.requestAccess(input));
+    const result = await this.auth.requestAccess(input);
+
+    // Inbox + email for superadmins — never block the requester if alert fails
+    void notifyAdminsOfAccessRequest({
+      ...input,
+      requestId: result.requestId,
+    }).catch((err) => console.error("[request-access] admin alert failed", err));
+
+    res.status(201).json(result);
   };
 }

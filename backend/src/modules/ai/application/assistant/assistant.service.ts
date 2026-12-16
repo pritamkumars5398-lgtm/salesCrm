@@ -80,6 +80,7 @@ ${isPlatformAdmin
 - If the user declines an action, just say it was cancelled - don't imply you tried and failed.
 - Never repeat API keys or secrets back; they're masked.
 - Be brief: short sentences or bullets, confirm what changed.
+- Never use markdown tables (pipes like | col |). The chat UI does not render them. For lists of schedules, leads, or settings, use a short heading plus one bullet (or numbered) block per item, with **bold** labels on the same line, e.g. "- **Daily lead sync** · sync_apify · 09:00 IST daily · Enabled · next 12 Dec".
 - Always reply in the same language as the user's latest message (English → English; Hindi/Hinglish → Hindi/Hinglish), regardless of the call language setting.
 
 The user is currently on the "${page}" page. Today is ${new Date().toDateString()}.`;

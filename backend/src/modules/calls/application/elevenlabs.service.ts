@@ -112,7 +112,7 @@ export const WHATSAPP_TOOL_NAME = "send_whatsapp_details";
 const WHATSAPP_TOOL_CONFIG = {
   type: "client",
   name: WHATSAPP_TOOL_NAME,
-  description: "Send the lead a WhatsApp message with our company details (website, booking link, contact). Use when the lead asks for details or information on WhatsApp, or after they agree to a meeting or callback. Then tell them it has been sent.",
+  description: "Send the lead our company details (website, booking link, contact), preferably on WhatsApp. Use when they ask for details on WhatsApp, or after they agree to a meeting or callback. Read the tool result: if it says emailed instead, tell them to check email — never claim WhatsApp unless the result confirms WhatsApp.",
   parameters: {
     type: "object",
     properties: {
@@ -563,6 +563,13 @@ export async function speakSample(apiKey: string, voiceId: string, text: string,
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    const detail = (data as { detail?: { message?: string } | string })?.detail;
+    const msg = String((typeof detail === "string" ? detail : detail?.message)
+      || (data as { message?: string })?.message
+      || "");
+    if (/free users cannot use library voices|upgrade your subscription to use this voice/i.test(msg)) {
+      throw new Error("Free users cannot use library voices via the API. Pick a premade voice (e.g. Sarah) or upgrade your ElevenLabs plan.");
+    }
     elFail({ status: res.status, data }, "ElevenLabs couldn't speak the sample");
   }
   return Buffer.from(await res.arrayBuffer());
@@ -581,8 +588,65 @@ export async function addLibraryVoiceToAccount(
     method: "POST",
     body: JSON.stringify({ new_name: (voiceName || "Library voice").slice(0, 60) }),
   });
-  if (add.status < 200 || add.status >= 300) elFail(add, "Couldn't add that library voice to your ElevenLabs account");
+  if (add.status < 200 || add.status >= 300) {
+    const msg = errorInfo(add).message;
+    if (/free users cannot use library voices|upgrade your subscription|paid/i.test(msg)) {
+      throw new Error("Free users cannot use library voices via the API. Pick a premade voice (e.g. Sarah) or upgrade your ElevenLabs plan.");
+    }
+    elFail(add, "Couldn't add that library voice to your ElevenLabs account");
+  }
   return add.data?.voice_id || voiceId;
+}
+
+/** A real ElevenLabs voice ID (Gemini names like "Puck" are not). */
+export function isElevenVoiceId(v: unknown): v is string {
+  return typeof v === "string" && /^[A-Za-z0-9]{20}$/.test(v.trim());
+}
+
+const voiceOverrideOk = new Map<string, number>();
+
+/** TTS fields we send per call so each workspace keeps its admin-picked voice and pitch. */
+const TTS_OVERRIDE_FLAGS = {
+  voice_id: true,
+  stability: true,
+  similarity_boost: true,
+  speed: true,
+  model_id: true,
+} as const;
+
+function ttsOverridesReady(tts: Record<string, unknown> | undefined): boolean {
+  if (!tts) return false;
+  return (Object.keys(TTS_OVERRIDE_FLAGS) as (keyof typeof TTS_OVERRIDE_FLAGS)[]).every((k) => tts[k] === true);
+}
+
+/**
+ * Let calls pick their own voice + pitch on this agent, so each workspace sharing
+ * the agent keeps the admin's choices and nobody's save changes the others.
+ * Keeps the agent's other allowed overrides. Remembered for an hour per agent.
+ */
+export async function allowVoiceOverride(apiKey: string, agentId: string): Promise<{ ok: boolean; error?: string }> {
+  const seen = voiceOverrideOk.get(agentId);
+  if (seen && Date.now() - seen < 60 * 60 * 1000) return { ok: true };
+  const r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`);
+  if (r.status !== 200) return { ok: false, error: errorInfo(r).message };
+  const cur = r.data?.platform_settings?.overrides?.conversation_config_override || {};
+  if (ttsOverridesReady(cur.tts)) {
+    voiceOverrideOk.set(agentId, Date.now());
+    return { ok: true };
+  }
+  const agent = cur.agent || {};
+  const next = {
+    ...cur,
+    agent: { ...agent, first_message: true, language: true, prompt: { ...(agent.prompt || {}), prompt: true } },
+    tts: { ...(cur.tts || {}), ...TTS_OVERRIDE_FLAGS },
+  };
+  const p = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ platform_settings: { overrides: { ...(r.data?.platform_settings?.overrides || {}), conversation_config_override: next } } }),
+  });
+  if (p.status < 200 || p.status >= 300) return { ok: false, error: errorInfo(p).message };
+  voiceOverrideOk.set(agentId, Date.now());
+  return { ok: true };
 }
 
 /**

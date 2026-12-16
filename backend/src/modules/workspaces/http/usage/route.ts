@@ -4,9 +4,11 @@ import { connectDB } from "@/infrastructure/db/connection";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { Organization } from "@/infrastructure/db/models/Organization";
-import { PLANS, type PlanId } from "@/shared/lib/plans";
+import { PLANS, planCredits, type PlanId } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { emptyCredits } from "@/shared/lib/topups";
+import { CREDIT_RATES } from "@/shared/lib/credits";
+import { getOrgCreditSnapshot } from "@/shared/lib/usage-check";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
 
@@ -25,10 +27,11 @@ export async function GET(req: Request) {
   const month = currentMonth();
 
   if (access.organizationId) {
-    const [{ planId, limits }, usage, org] = await Promise.all([
+    const [{ planId, limits }, usage, org, wallet] = await Promise.all([
       getOrganizationLimits(access.organizationId),
       getOrganizationUsage(access.organizationId, month),
       Organization.findById(access.organizationId).select("topUpCredits").lean(),
+      getOrgCreditSnapshot(access.organizationId),
     ]);
     const plan = PLANS[planId];
     const credits = { ...emptyCredits(), ...(org?.topUpCredits ?? {}) };
@@ -36,10 +39,21 @@ export async function GET(req: Request) {
       month,
       planId,
       scope: "organization",
-      plan: { name: plan.name, priceINR: plan.priceINR, color: plan.color, limits },
+      plan: {
+        name: plan.name,
+        priceINR: plan.priceINR,
+        color: plan.color,
+        limits,
+        creditsPerMonth: plan.creditsPerMonth ?? planCredits(planId),
+      },
       usage,
-      /** bought top-up units still left per feature (used after the monthly limit) */
+      /** bought top-up units still left (unified credits + legacy per-feature) */
       credits,
+      /** Shared credit wallet — primary gating for calls/WA/email/… */
+      wallet: {
+        ...wallet,
+        rates: CREDIT_RATES,
+      },
       canBuy: access.role === "owner" || access.role === null,
     });
   }

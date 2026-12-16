@@ -11,6 +11,8 @@ import AdminShell from "@/components/admin/AdminShell";
 import Topbar from "@/components/layout/Topbar";
 import ConversationDrawer from "@/components/drawer/ConversationDrawer";
 import ToastContainer from "@/components/ui/Toast";
+import ErrorAlert from "@/components/ui/ErrorAlert";
+import ScheduleRunDock from "@/components/crons/ScheduleRunDock";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import AddLeadModal from "@/components/ui/AddLeadModal";
 import SyncPanel from "@/components/ui/SyncPanel";
@@ -259,8 +261,10 @@ function Shell({ children }: { children: React.ReactNode }) {
         }}
       />
       <AssistantPanel />
+      <ScheduleRunDock />
       <ToastContainer />
       <ConfirmDialog />
+      <ErrorAlert />
     </div>
   );
 }

@@ -48,13 +48,29 @@ export async function POST(req: Request) {
   const results: { id: string; name: string; action: string; ok: boolean; detail?: string }[] = [];
 
   for (const job of dueCrons) {
+    let nextRunAt: Date;
+    try {
+      nextRunAt = computeNextRun(job.cronExpression, now);
+    } catch (err) {
+      results.push({
+        id: String(job._id),
+        name: job.name,
+        action: job.action,
+        ok: false,
+        detail: `Invalid schedule expression: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      // Park far ahead so a bad expression doesn't hammer every tick.
+      await CronJob.updateOne({ _id: job._id }, { nextRunAt: new Date(now.getTime() + 24 * 60 * 60 * 1000) });
+      continue;
+    }
+
     // Claim the schedule slot BEFORE executing so an overlapping scheduler tick
     // (or a slow run) can't execute the same job twice.
     const claimed = await CronJob.findOneAndUpdate(
       { _id: job._id, nextRunAt: job.nextRunAt },
       {
         lastRunAt: now,
-        nextRunAt: computeNextRun(job.cronExpression),
+        nextRunAt,
         $inc: { runCount: 1 },
       }
     );

@@ -172,6 +172,34 @@ export async function GET(req: Request) {
               $cond: [{ $gte: ["$createdAt", todayStart] }, { $ifNull: ["$durationSec", 0] }, 0],
             },
           },
+          todayInterested: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $gte: ["$createdAt", todayStart] },
+                    { $in: ["$outcome", OUTCOME_GROUPS.interested] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          todayCallback: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $gte: ["$createdAt", todayStart] },
+                    { $in: ["$outcome", OUTCOME_GROUPS.callback] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
           yesterdayCalls: {
             $sum: {
               $cond: [
@@ -186,12 +214,14 @@ export async function GET(req: Request) {
     ]),
   ]);
 
-  const daily = dailyAgg[0] ?? { todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, yesterdayCalls: 0 };
+  const daily = dailyAgg[0] ?? { todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, todayInterested: 0, todayCallback: 0, yesterdayCalls: 0 };
   const stats = {
     ...(statsAgg[0] ?? { calls: 0, answered: 0, live: 0, talkSec: 0, interested: 0, callback: 0, notInterested: 0 }),
     todayCalls: daily.todayCalls,
     todayAnswered: daily.todayAnswered,
     todayTalkSec: daily.todayTalkSec,
+    todayInterested: daily.todayInterested,
+    todayCallback: daily.todayCallback,
     yesterdayCalls: daily.yesterdayCalls,
   };
   delete (stats as { _id?: unknown })._id;

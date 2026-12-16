@@ -154,36 +154,73 @@ function tokenMatches(expected, given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * May this workspace use the platform's .env keys? Same rule as
+ * platform-credentials.ts: only accounts the admin switched on (or workspaces
+ * from before accounts existed, or ALLOW_ENV_CREDENTIALS_FOR_ALL=true).
+ */
+async function platformKeysAllowed(agentOid) {
+  if (process.env.ALLOW_ENV_CREDENTIALS_FOR_ALL === "true") return true;
+  const agent = await col("agents").findOne({ _id: agentOid }, { projection: { organizationId: 1 } });
+  if (!agent) return false;
+  if (!agent.organizationId) return true;
+  const org = await col("organizations").findOne({ _id: agent.organizationId }, { projection: { usesPlatformCredentials: 1 } });
+  return !!(org && org.usesPlatformCredentials);
+}
+
+/** All parts of a provider's keys from one place - never the workspace's agent with the platform's key. */
+function pickPair(own, envNames, env) {
+  const keys = Object.keys(envNames);
+  const hasOwn = keys.some((k) => String(own[k] || "").trim());
+  const out = {};
+  for (const k of keys) out[k] = hasOwn ? String(own[k] || "").trim() : env(envNames[k]).trim();
+  return out;
+}
+
 async function loadSettings(agentId) {
   const agentOid = mongoose.Types.ObjectId.isValid(agentId) ? new mongoose.Types.ObjectId(agentId) : agentId;
   const rows = await col("settings").find({ $or: [{ agentId: agentOid }, { agentId: String(agentId) }] }).toArray();
   const m = {};
   for (const r of rows) m[r.key] = r.value;
+  const allowed = await platformKeysAllowed(agentOid);
+  const env = (name) => (allowed ? process.env[name] || "" : "");
   const provider = m.callProvider || "Plivo";
-  const elevenAgentId = String(m.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID || "").trim();
-  const elevenApiKey = String(m.voiceApiKey || process.env.ELEVENLABS_API_KEY || "").trim();
-  const voiceProvider = m.voiceProvider || (elevenAgentId && elevenApiKey ? "ElevenLabs" : "Google Gemini");
+  const eleven = pickPair({ key: m.voiceApiKey, agent: m.elevenLabsAgentId }, { key: "ELEVENLABS_API_KEY", agent: "ELEVENLABS_AGENT_ID" }, env);
+  const plivo = pickPair(
+    { id: m.plivoAuthId, token: m.plivoAuthToken || (provider === "Plivo" && /^[A-Za-z0-9]{40}$/.test(m.callApiKey || "") ? m.callApiKey : "") },
+    { id: "PLIVO_AUTH_ID", token: "PLIVO_AUTH_TOKEN" },
+    env,
+  );
+  const voiceProvider = m.voiceProvider || (eleven.agent && eleven.key ? "ElevenLabs" : "Google Gemini");
   const maxDuration = parseInt(m.callMaxDuration || "", 10);
-  const numOr = (raw, fallback, lo, hi) => {
-    const n = Number(raw);
-    return raw !== undefined && raw !== "" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+  const clamp01 = (v, fallback) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
   };
+  const clampSpeed = (v, fallback) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.min(1.2, Math.max(0.7, n)) : fallback;
+  };
+  const ttsModel = String(m.elevenTtsModel || "").trim();
+  const naturalVoice = m.elevenNaturalVoice === "true";
   return {
     voiceProvider,
-    voiceId: String(m.voiceId || "").trim(),
-    elevenNaturalVoice: m.elevenNaturalVoice === "true",
-    elevenTtsModel: String(m.elevenTtsModel || "").trim(),
-    elevenSpeed: numOr(m.elevenSpeed, 0.96, 0.7, 1.2),
-    elevenStability: numOr(m.elevenStability, 0.8, 0, 1),
-    elevenSimilarity: numOr(m.elevenSimilarity, 0.61, 0, 1),
-    geminiApiKey: m.geminiApiKey || process.env.GEMINI_API_KEY || "",
+    geminiApiKey: m.geminiApiKey || env("GEMINI_API_KEY"),
     geminiVoice: m.voiceId || "Puck",
     geminiModel: m.geminiVoiceModel || "gemini-2.5-flash-native-audio-preview-12-2025",
-    plivoAuthId: m.plivoAuthId || process.env.PLIVO_AUTH_ID || "",
+    plivoAuthId: plivo.id,
     // Same rule as getVoiceConfig: a legacy callApiKey only counts if it looks like a Plivo token.
-    plivoAuthToken: m.plivoAuthToken || (provider === "Plivo" && /^[A-Za-z0-9]{40}$/.test(m.callApiKey || "") ? m.callApiKey : "") || process.env.PLIVO_AUTH_TOKEN || "",
-    elevenAgentId,
-    elevenApiKey,
+    plivoAuthToken: plivo.token,
+    elevenAgentId: eleven.agent,
+    elevenApiKey: eleven.key,
+    // This workspace's own voice + pitch. Sent with each call, so workspaces sharing one
+    // ElevenLabs agent each keep the admin's choices.
+    elevenVoiceId: /^[A-Za-z0-9]{20}$/.test(String(m.voiceId || "").trim()) ? String(m.voiceId).trim() : "",
+    elevenNaturalVoice: naturalVoice,
+    elevenStability: naturalVoice ? 0.5 : clamp01(m.elevenStability, 0.8),
+    elevenSimilarity: naturalVoice ? 0.75 : clamp01(m.elevenSimilarity, 0.61),
+    elevenSpeed: naturalVoice ? 1 : clampSpeed(m.elevenSpeed, 1),
+    elevenTtsModel: ttsModel === "eleven_flash_v2_5" || ttsModel === "eleven_turbo_v2_5" ? ttsModel : "",
     callScript: String(m.callScript || "").trim(),
     callGreeting: String(m.callGreeting || "").trim(),
     language: ["Hindi", "Hinglish", "English"].includes(m.callLanguage) ? m.callLanguage : "",
@@ -317,7 +354,7 @@ function buildLeadVars(lead, call) {
     business_type: (lead && lead.jobTitle) || "business",
     location: (lead && lead.location) || "",
     website: ownWebsite,
-    phone: (lead && lead.phone) || call.to || "",
+    phone: (lead && lead.phone) || (call.direction === "inbound" ? call.from : call.to) || "",
   };
 }
 
@@ -370,7 +407,7 @@ function buildCallPrompt(cfg, vars, lead) {
     `- Talk only about THIS business: ${vars.company_name}, a ${vars.business_type}${vars.location ? ` in ${vars.location}` : ""}. Pick the 2-3 parts of what we offer (above) that matter most to a ${vars.business_type} and explain the benefit for them in plain words. Never read out a list.`,
     "- Never mention any other company or client by name, never offer anything not listed above, and never invent facts about their business.",
     "- Goal: understand their situation, then offer a free 15-minute call with our team. If they agree, confirm a convenient day and time.",
-    "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time), then tell them you've sent it. If the tool reports a problem, say our team will share the details shortly. Never say you sent something unless the tool succeeded.",
+    "- When the lead asks for details/information on WhatsApp, or agrees to a meeting or callback, use the send_whatsapp_details tool with a short topic (what they need and any agreed day/time). If the tool says details were emailed instead, tell them to check email — never claim WhatsApp. If the tool reports a problem, say our team will share the details shortly. Never say you sent something unless the tool succeeded.",
     "- If they are busy, ask for a better time to call back. If they are not interested, thank them politely and end the call. If it is a wrong number, apologise and end the call.",
     "- If you hear an automated phone menu, hold music or a recorded greeting (\"Press 1…\", \"Welcome to…\", \"Press 0 for operator\"), do not talk to it - end the call immediately.",
     "- Whenever the conversation is over (goodbye, not interested, wrong number, meeting or callback confirmed), say one short goodbye and then use the end_call tool. Never keep the line open in silence.",
@@ -434,6 +471,9 @@ async function handlePlivoStream(plivoWs, req) {
   // 1 = prompt only, 0 = the agent's own config. Start at 2: the greeting goes
   // in as the {{greeting}} variable; 3 is only tried for agents without it.
   let overrideLevel = 2;
+  // Send the workspace's voice with the call; dropped once if the agent refuses it.
+  let sendVoice = !!cfg.elevenVoiceId;
+  let voiceSent = false;
   let agentSpoke = false;
   let inputFormat = null;
   let outputFormat = null;
@@ -487,11 +527,21 @@ async function handlePlivoStream(plivoWs, req) {
       // Older agents with a fixed greeting only change it through the override.
       if (overrideLevel > 2) agent.first_message = greeting;
       if (overrideLevel > 1 && speechLang) agent.language = speechLang;
-      // Do NOT send tts.voice_id here. Most agents (and our own create/fix defaults until
-      // platform_settings allow it) reject the session with:
-      //   "Override for field 'voice_id' is not allowed by config."
-      // Voice is set on the agent itself when Channels / Voice settings are saved.
       payload.conversation_config_override = { agent };
+    }
+    // Workspace voice + pitch from admin settings. Saving a voice allows these on the
+    // agent; if ElevenLabs still refuses a field, we retry without TTS overrides so the
+    // call continues (agent defaults) instead of failing the whole session.
+    voiceSent = sendVoice || cfg.elevenStability != null || cfg.elevenSimilarity != null;
+    if (voiceSent) {
+      const tts = {
+        stability: cfg.elevenStability,
+        similarity_boost: cfg.elevenSimilarity,
+        speed: cfg.elevenSpeed,
+      };
+      if (sendVoice) tts.voice_id = cfg.elevenVoiceId;
+      if (cfg.elevenTtsModel) tts.model_id = cfg.elevenTtsModel;
+      payload.conversation_config_override = { ...(payload.conversation_config_override || {}), tts };
     }
     return payload;
   }
@@ -507,10 +557,32 @@ async function handlePlivoStream(plivoWs, req) {
       });
       const r = await res.json().catch(() => ({}));
       if (r.ok) {
-        console.log(`[TelephonyBridge] WhatsApp details ${r.alreadySent ? "were already sent" : "sent"} for call ${callId}`);
-        return { ok: true, text: r.alreadySent ? "Already sent on WhatsApp earlier in this call." : "Sent on WhatsApp - the lead now has our website, booking link and contact details." };
+        const viaEmail = r.channel === "email";
+        console.log(`[TelephonyBridge] Call details ${r.alreadySent ? "were already sent" : "sent"} via ${viaEmail ? "email" : "WhatsApp"}${r.alsoEmailed ? "+email" : ""} for call ${callId}`);
+        if (viaEmail) {
+          return {
+            ok: true,
+            text: r.alreadySent
+              ? "Already emailed the details earlier in this call (WhatsApp could not deliver)."
+              : "WhatsApp could not deliver right now, so the details were emailed instead. Tell the lead to check their email (not WhatsApp).",
+          };
+        }
+        if (r.alsoEmailed) {
+          return {
+            ok: true,
+            text: r.alreadySent
+              ? "Already sent earlier in this call (WhatsApp template + email)."
+              : "Sent a WhatsApp notification template, and emailed the full demo details (website, booking link). Tell them to check email for the demo link — WhatsApp only got a short Difmo intro until they reply.",
+          };
+        }
+        return {
+          ok: true,
+          text: r.alreadySent
+            ? "Already sent on WhatsApp earlier in this call."
+            : "Sent on WhatsApp - the lead now has our website, booking link and contact details.",
+        };
       }
-      return { ok: false, text: `Couldn't send the WhatsApp message (${r.error || "unknown error"}). Offer to email the details instead, then use send_email_details.` };
+      return { ok: false, text: `Couldn't send the details (${r.error || "unknown error"}). Offer to email them, then use send_email_details if you have a confirmed address.` };
     } catch (err) {
       return { ok: false, text: "Couldn't send the WhatsApp message right now. Offer to email the details instead, then use send_email_details." };
     }
@@ -600,7 +672,7 @@ async function handlePlivoStream(plivoWs, req) {
         return;
       }
       if (/HTTP 404|not_found|document_not_found/i.test(reason)) {
-        endCall(`ElevenLabs agent is missing or deleted (${cfg.elevenAgentId}). Create/fix the agent in Channels → Voice, then try again.`);
+        endCall(`ElevenLabs agent is missing or deleted (${cfg.elevenAgentId}) in the account of the key ending …${String(cfg.elevenApiKey).slice(-4)}. Use an agent from that same account, or Check & fix ElevenLabs, then try again.`);
         return;
       }
       // Don't fall back to an unsigned socket - that surfaces as a vague "agent not available".
@@ -697,6 +769,17 @@ async function handlePlivoStream(plivoWs, req) {
     ws.on("close", (code, reasonBuf) => {
       if (ws !== elevenWs || finished) return;
       const reason = (reasonBuf && reasonBuf.toString()) || lastError || `code ${code}`;
+      if (!agentSpoke && voiceSent && !elevenReady && /voice_id|override|stability|similarity|model_id|speed/i.test(reason) && elevenAttempts < 3) {
+        console.warn(`[TelephonyBridge] Agent refused this workspace's voice/pitch (${reason}) - retrying with the agent's own TTS.`);
+        sendVoice = false;
+        // Drop pitch overrides too so a refused stability/model field can't loop the session.
+        cfg.elevenStability = undefined;
+        cfg.elevenSimilarity = undefined;
+        cfg.elevenSpeed = undefined;
+        cfg.elevenTtsModel = "";
+        connectEleven();
+        return;
+      }
       if (!agentSpoke) {
         endCall(`ElevenLabs session failed: ${reason}`);
       } else {

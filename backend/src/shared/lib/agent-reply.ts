@@ -16,7 +16,7 @@ import { getPlaybook, businessBrief, leadAiContext, aiFillInstructions, applyAiF
 import { findKnowledge } from "@/modules/knowledge/application/knowledge.service";
 import { getFieldDefs } from "@/modules/leads/application/lead-groups.service";
 import { getLeadHistory, historyPromptBlock } from "@/modules/leads/application/lead-history.service";
-import { notifyOwnerOfInterest } from "@/modules/messaging/application/owner-alert.service";
+import { notifyOwnerOfInterest, notifyOwnerOfReply } from "@/modules/messaging/application/owner-alert.service";
 
 export async function handleAgentReply(
   lead: any,
@@ -68,12 +68,20 @@ export async function handleAgentReply(
     const parsed = await writeAgentReply(lead, agentId, clientMessageContent, channel);
 
     // Tell the business owner when the lead shows clear interest (whether or not our reply goes out).
-    if (parsed.interested === true && parsed.status !== "closed" && (channel === "whatsapp" || channel === "email" || channel === "sms")) {
-      notifyOwnerOfInterest({
-        agentId, lead, channel,
-        reason: parsed.interestReason ? String(parsed.interestReason).slice(0, 200) : "Replied with interest",
-        said: clientMessageContent,
-      });
+    if (channel === "whatsapp" || channel === "email" || channel === "sms") {
+      if (parsed.interested === true && parsed.status !== "closed") {
+        await notifyOwnerOfInterest({
+          agentId, lead, channel: channel as "whatsapp" | "email" | "sms",
+          reason: parsed.interestReason ? String(parsed.interestReason).slice(0, 200) : "Replied with interest",
+          said: clientMessageContent,
+        });
+      } else if (parsed.status !== "closed") {
+        await notifyOwnerOfReply({
+          agentId, lead, channel: channel as "whatsapp" | "email" | "sms",
+          reason: "Replied to your outreach",
+          said: clientMessageContent,
+        });
+      }
     }
 
     // 5. Deliver first - only record the reply as sent once the provider accepted it.

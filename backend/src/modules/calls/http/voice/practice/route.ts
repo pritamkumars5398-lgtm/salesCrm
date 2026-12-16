@@ -1,10 +1,11 @@
 // @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
+import { allowVoiceOverride } from "@/modules/calls/application/elevenlabs.service";
 import { NextResponse } from "@/shared/http/next-response";
 import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-import { getVoiceConfig } from "@/modules/settings/application/settings.service";
+import { getElevenTuning, getVoiceConfig } from "@/modules/settings/application/settings.service";
 import { buildCallInstructions } from "@/modules/calls/application/call-prompt";
 import { getEffectiveVoice, isElevenLabsVoiceId } from "@/modules/settings/application/voice-options.service";
 
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
   const voice = await getEffectiveVoice(access.agentId);
 
   if (isGemini) {
-    const geminiKey = cfg.geminiApiKey || process.env.GEMINI_API_KEY;
+    const geminiKey = cfg.geminiApiKey;
     if (!geminiKey) {
       return NextResponse.json({ error: "Google Gemini API key not configured (Settings → Voice Calls).", provider: "Google Gemini" }, { status: 400 });
     }
@@ -56,14 +57,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "ElevenLabs isn't set up for this workspace (Settings → Voice Calls).", provider: "ElevenLabs" }, { status: 400 });
   }
 
-  // Ensure ElevenLabs agent entity on ElevenLabs servers matches the selected voice
-  if (isElevenLabsVoiceId(voice.voiceId) && voice.voiceId === cfg.voiceId) {
-    await fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(cfg.elevenLabsAgentId)}`, {
-      method: "PATCH",
-      headers: { "xi-api-key": cfg.elevenLabsApiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ conversation_config: { tts: { voice_id: voice.voiceId } } }),
-    }).catch(() => {});
-  }
+  // Workspace voice + pitch go with the session (like phone calls). Only sent once the agent allows overrides.
+  const overridesOk = (await allowVoiceOverride(cfg.elevenLabsApiKey, cfg.elevenLabsAgentId).catch(() => ({ ok: false }))).ok;
+  const ownVoice = overridesOk && isElevenLabsVoiceId(voice.voiceId) && voice.voiceId === cfg.voiceId ? voice.voiceId : "";
+  const tuning = await getElevenTuning(access.agentId);
+  const ttsOverride: Record<string, unknown> = overridesOk
+    ? {
+        stability: tuning.stability,
+        similarity_boost: tuning.similarity,
+        speed: tuning.speed,
+        ...(ownVoice ? { voice_id: ownVoice } : {}),
+        ...(tuning.ttsModel ? { model_id: tuning.ttsModel } : {}),
+      }
+    : {};
 
   const res = await fetch(
     `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(cfg.elevenLabsAgentId)}`,
@@ -80,9 +86,6 @@ export async function POST(req: Request) {
   const lang = SPEECH_LANG[cfg.callLanguage];
   if (lang) agentOverride.language = lang;
 
-  // Do not send tts.voice_id in conversation_config_override - ElevenLabs rejects the
-  // session when the agent's platform_settings don't allow that field. Voice is applied
-  // on the agent above (PATCH) when it matches the workspace setting.
   return NextResponse.json({
     provider: "ElevenLabs",
     voiceId: voice.voiceId,
@@ -100,6 +103,7 @@ export async function POST(req: Request) {
       },
       conversation_config_override: {
         agent: agentOverride,
+        ...(Object.keys(ttsOverride).length ? { tts: ttsOverride } : {}),
       },
     },
     preview: { greeting: firstMessage, prompt, leadName: lead?.fullName || "Sample lead" },

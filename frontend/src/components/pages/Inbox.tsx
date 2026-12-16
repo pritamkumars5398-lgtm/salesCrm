@@ -1,9 +1,10 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { IconBrandWhatsapp, IconMail, IconMessage } from "@tabler/icons-react";
+import { IconBrandWhatsapp, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import type { Channel } from "@/store/types";
 import ChannelInboxPanel from "@/components/inbox/ChannelInboxPanel";
+import VoiceInbox from "@/components/pages/VoiceInbox";
 import SoonBadge from "@/components/ui/SoonBadge";
 import { isComingSoonChannel } from "@/lib/constants/coming-soon";
 
@@ -11,6 +12,7 @@ const TABS: { id: Channel; label: string; Icon: React.ElementType; color: string
   { id: "whatsapp", label: "WhatsApp", Icon: IconBrandWhatsapp, color: "#22c97a" },
   { id: "email", label: "Email", Icon: IconMail, color: "#4dabf7" },
   { id: "sms", label: "SMS", Icon: IconMessage, color: "#cc99ff" },
+  { id: "call", label: "Call", Icon: IconPhone, color: "#f5a623" },
 ];
 
 export default function Inbox() {
@@ -59,7 +61,13 @@ export default function Inbox() {
         })}
       </div>
 
-      <ChannelInboxPanel key={channel} channel={channel} agentId={activeAgent._id} />
+      {channel === "call" ? (
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <VoiceInbox />
+        </div>
+      ) : (
+        <ChannelInboxPanel key={channel} channel={channel} agentId={activeAgent._id} />
+      )}
     </div>
   );
 }

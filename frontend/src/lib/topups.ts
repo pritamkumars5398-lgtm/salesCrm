@@ -1,10 +1,17 @@
 import { SMS_COMING_SOON } from "@/lib/constants/coming-soon";
+import { CREDIT_RATES } from "@/lib/credits";
+
 /**
- * Top-up packs: extra units of one feature, bought on top of the monthly plan.
- * Credits never expire and are only used once the plan's monthly limit runs out.
- * Change the packs or prices here.
+ * Top-ups: unified credit packs (primary). Legacy per-feature packs kept for old receipts.
  */
-export type TopUpField = "callsMade" | "messagesSent" | "smsSent" | "emailsSent" | "leadsScraped" | "assistantTokens";
+export type TopUpField =
+  | "credits"
+  | "callsMade"
+  | "messagesSent"
+  | "smsSent"
+  | "emailsSent"
+  | "leadsScraped"
+  | "assistantTokens";
 
 export interface TopUpPack {
   id: string;
@@ -14,6 +21,9 @@ export interface TopUpPack {
 }
 
 const ALL_TOPUP_PACKS: TopUpPack[] = [
+  { id: "credits-500", field: "credits", units: 500, priceINR: 499 },
+  { id: "credits-2000", field: "credits", units: 2000, priceINR: 1799 },
+  { id: "credits-10000", field: "credits", units: 10000, priceINR: 7999 },
   { id: "calls-25", field: "callsMade", units: 25, priceINR: 499 },
   { id: "calls-100", field: "callsMade", units: 100, priceINR: 1799 },
   { id: "whatsapp-500", field: "messagesSent", units: 500, priceINR: 299 },
@@ -23,11 +33,13 @@ const ALL_TOPUP_PACKS: TopUpPack[] = [
   { id: "assistant-500k", field: "assistantTokens", units: 500000, priceINR: 299 },
 ];
 
-/** Packs on sale now (SMS packs are hidden while SMS is coming soon). */
-export const TOPUP_PACKS: TopUpPack[] = ALL_TOPUP_PACKS.filter((p) => !(SMS_COMING_SOON && p.field === "smsSent"));
+/** Packs on sale — credit wallet only. */
+export const TOPUP_PACKS: TopUpPack[] = ALL_TOPUP_PACKS.filter((p) => p.field === "credits");
 
-/** Plain names for each feature, as customers see them. */
+export const ALL_TOPUP_PACKS_INCLUDING_LEGACY = ALL_TOPUP_PACKS;
+
 export const FEATURE_LABEL: Record<TopUpField, { name: string; unit: string }> = {
+  credits: { name: "Credits", unit: "credits" },
   callsMade: { name: "AI calls", unit: "calls" },
   messagesSent: { name: "WhatsApp messages", unit: "messages" },
   smsSent: { name: "SMS", unit: "SMS" },
@@ -39,11 +51,20 @@ export const FEATURE_LABEL: Record<TopUpField, { name: string; unit: string }> =
 export const TOPUP_FIELDS = Object.keys(FEATURE_LABEL) as TopUpField[];
 
 export function findPack(id: string): TopUpPack | undefined {
-  return TOPUP_PACKS.find((p) => p.id === id);
+  return ALL_TOPUP_PACKS.find((p) => p.id === id);
 }
 
-export type TopUpCredits = Record<TopUpField, number>;
+export type TopUpCredits = Record<Exclude<TopUpField, "credits">, number> & { credits?: number };
 
 export function emptyCredits(): TopUpCredits {
-  return { callsMade: 0, messagesSent: 0, smsSent: 0, emailsSent: 0, leadsScraped: 0, assistantTokens: 0 };
+  return { callsMade: 0, messagesSent: 0, smsSent: 0, emailsSent: 0, leadsScraped: 0, assistantTokens: 0, credits: 0 };
 }
+
+export function creditPackHint(units: number): string {
+  const mins = Math.floor(units / CREDIT_RATES.callMinute);
+  const wa = Math.floor(units / CREDIT_RATES.whatsappMessage);
+  return `≈ ${mins.toLocaleString("en-IN")} call min or ${wa.toLocaleString("en-IN")} WhatsApp`;
+}
+
+// silence unused when SMS_COMING_SOON flips packs
+void SMS_COMING_SOON;

@@ -1,4 +1,5 @@
 // @ts-nocheck - ported from Next App Router; tighten when this module is rewritten.
+import { shareAccountSetup } from "@/modules/settings/application/account-setup.service";
 import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Setting } from "@/infrastructure/db/models/Setting";
@@ -6,11 +7,12 @@ import { resolveGroqModel } from "@/infrastructure/providers/llm.provider";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { canUsePlatformCredentials } from "@/modules/settings/application/platform-credentials";
 import { isMaskedValue, isSecretSettingKey, maskSecretValue } from "@/shared/lib/secret-settings";
-import { getElevenTuning, getPublicAppUrl } from "@/modules/settings/application/settings.service";
-import { syncAgentTuning } from "@/modules/calls/application/elevenlabs.service";
+import { getElevenTuning, getPublicAppUrl, getVoiceConfig } from "@/modules/settings/application/settings.service";
+import { allowVoiceOverride, syncAgentTuning } from "@/modules/calls/application/elevenlabs.service";
 import { DEFAULT_PIPELINE_LABELS } from "@/shared/lib/constants/business-templates";
 import { clearChannelStatusCache } from "@/modules/settings/application/channel-status.service";
 import { HIDDEN_FROM_CUSTOMER_KEYS, isAdminOnlyKey } from "@/shared/lib/constants/admin-settings";
+import { INBOUND_MODES, validateOwnNumbers } from "@/modules/calls/application/inbound.service";
 
 /** Never writable through this route: billing is set by plans / superadmin only. */
 const PROTECTED_KEYS = new Set(["plan", "custom_limits"]);
@@ -149,6 +151,21 @@ export async function POST(req: Request) {
     incoming[key] = str;
   }
 
+  // Incoming calls: check what the customer typed before saving.
+  if (incoming.ownNumbers !== undefined) {
+    const checked = await validateOwnNumbers(agentId, incoming.ownNumbers);
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+    incoming.ownNumbers = checked.value;
+  }
+  if (incoming.inboundMode !== undefined && !(INBOUND_MODES as string[]).includes(incoming.inboundMode)) {
+    return NextResponse.json({ error: "Incoming calls must be Off, Always or Calling hours only." }, { status: 400 });
+  }
+  for (const k of ["inboundGreeting", "inboundAfterHoursMessage"]) {
+    if (incoming[k] !== undefined && incoming[k].length > 400) {
+      return NextResponse.json({ error: "Keep the incoming-call message under 400 characters (it's spoken on the phone)." }, { status: 400 });
+    }
+  }
+
   if (incoming.pipelineLabels !== undefined) {
     try {
       const parsed = JSON.parse(incoming.pipelineLabels);
@@ -203,19 +220,21 @@ export async function POST(req: Request) {
   }));
   if (ops.length) await Setting.bulkWrite(ops);
   if (ops.length) clearChannelStatusCache(agentId);
+  // One key setup per account: the same keys go to every workspace.
+  if (ops.length && isPlatformAdmin) await shareAccountSetup(agentId, Object.keys(incoming));
 
   // If voiceId or ElevenLabs agent/key changed for an ElevenLabs workspace, sync voice & DB tuning to ElevenLabs
   const provider = incoming.voiceProvider || currentSettings.voiceProvider || "ElevenLabs";
   if (provider !== "Google Gemini" && provider !== "Gemini" && (incoming.voiceId || incoming.elevenLabsAgentId || incoming.voiceApiKey)) {
-    const apiKey = incoming.voiceApiKey || currentSettings.voiceApiKey || process.env.ELEVENLABS_API_KEY;
-    const elevenAgentId = incoming.elevenLabsAgentId || currentSettings.elevenLabsAgentId || process.env.ELEVENLABS_AGENT_ID;
+    const voiceCfg = await getVoiceConfig(agentId);
+    const apiKey = voiceCfg.elevenLabsApiKey;
+    const elevenAgentId = voiceCfg.elevenLabsAgentId;
     if (apiKey && elevenAgentId) {
-      if (incoming.voiceId && /^[A-Za-z0-9]{20}$/.test(incoming.voiceId)) {
-        await fetch(`https://api.elevenlabs.io/v1/convai/agents/${encodeURIComponent(elevenAgentId)}`, {
-          method: "PATCH",
-          headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ conversation_config: { tts: { voice_id: incoming.voiceId } } }),
-        }).catch((e) => console.error("[Settings] ElevenLabs voice sync error:", e));
+      // The voice is this workspace's own: it goes with each call, not onto the shared agent.
+      if (incoming.voiceId || incoming.elevenLabsAgentId || incoming.voiceApiKey) {
+        await allowVoiceOverride(apiKey, elevenAgentId)
+          .then((r) => { if (!r.ok) console.error("[Settings] couldn't allow per-call voice:", r.error); })
+          .catch((e) => console.error("[Settings] ElevenLabs voice override error:", e));
       }
       if (incoming.elevenLabsAgentId || incoming.voiceApiKey) {
         await getElevenTuning(agentId)

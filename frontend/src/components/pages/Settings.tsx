@@ -1,7 +1,7 @@
 "use client";
 import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState, Fragment } from "react";
-import { IconDatabase, IconEye, IconEyeOff, IconCopy, IconPhone, IconMicrophone, IconPlayerPlay, IconAlertTriangle, IconMessage, IconCheck, IconTrash, IconBrain, IconMail, IconBrandWhatsapp, IconCalendar, IconSparkles } from "@tabler/icons-react";
+import { IconDatabase, IconEye, IconEyeOff, IconCopy, IconPhone, IconMicrophone, IconPlayerPlay, IconAlertTriangle, IconMessage, IconCheck, IconTrash, IconBrain, IconMail, IconBrandWhatsapp, IconCalendar, IconSparkles, IconPhoneIncoming } from "@tabler/icons-react";
 import ChannelsStatusPanel from "@/components/settings/ChannelsStatusPanel";
 import { useAppStore } from "@/store/useAppStore";
 import { GENERAL_CARDS, INTEGRATION_CARDS, WORKSPACE_CARDS, CUSTOMER_CARDS, CUSTOMER_TAB_ALIASES, type SettingsCard } from "@/lib/constants/settings";
@@ -12,6 +12,7 @@ import LeadFieldsPanel from "@/components/settings/LeadFieldsPanel";
 import LeadGroupsPanel from "@/components/settings/LeadGroupsPanel";
 import KnowledgePanel from "@/components/settings/KnowledgePanel";
 import TeamPanel from "@/components/settings/TeamPanel";
+import IncomingCallsPanel from "@/components/settings/IncomingCallsPanel";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import SettingsNavItem from "@/components/settings/SettingsNavItem";
 import SettingsToggle from "@/components/settings/SettingsToggle";
@@ -527,6 +528,20 @@ export default function Settings() {
             <p className="text-[10.5px] leading-tight mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>Active channels & live preview</p>
           </div>
         </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange("incoming")}
+          className="flex items-center gap-2.5 w-full text-left transition-all duration-150"
+          style={{ padding: "8px 10px", borderRadius: 10, background: customerTab === "incoming" ? "rgba(31,122,58,0.08)" : "transparent", border: "none", cursor: "pointer", marginBottom: "4px" }}
+        >
+          <span className="shrink-0 flex items-center justify-center" style={{ width: 30, height: 30, borderRadius: 8, background: customerTab === "incoming" ? "rgba(31,122,58,0.12)" : "var(--color-bg3)" }}>
+            <IconPhoneIncoming size={15} style={{ color: customerTab === "incoming" ? "var(--color-primary)" : "var(--color-text3)" }} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[12.5px] font-semibold leading-none truncate" style={{ color: customerTab === "incoming" ? "var(--color-primary)" : "var(--color-text)" }}>Incoming calls</p>
+            <p className="text-[10.5px] leading-tight mt-0.5 truncate" style={{ color: "var(--color-text3)" }}>AI answers · your own number</p>
+          </div>
+        </button>
 
         {isSuperadmin && (
           <div className="mt-auto pt-4 border-t border-bg4">
@@ -555,6 +570,8 @@ export default function Settings() {
             <KnowledgePanel readOnly={readOnly} />
           ) : customerTab === "team" ? (
             <TeamPanel />
+          ) : customerTab === "incoming" ? (
+            <IncomingCallsPanel key={activeAgent?._id} readOnly={isRoleMember} />
           ) : (
             <ChannelsStatusPanel />
           )}

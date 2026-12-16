@@ -66,16 +66,19 @@ export async function openRazorpayCheckout(
       amount: order.amount,
       currency: order.currency,
       order_id: order.orderId,
-      name: order.name,
+      name: order.name || "SalesOS",
       description: order.description,
       prefill: order.prefill,
-      theme: { color: "var(--color-primary)" },
+      // Razorpay needs a real hex - CSS vars are ignored and fall back to blue.
+      theme: { color: "#1f7a3a" },
       handler: (resp: RazorpaySuccess) => {
         settled = true;
         resolve(resp);
       },
       modal: {
         ondismiss: () => { if (!settled) resolve(null); },
+        // Keep the checkout expanded so payment options stay visible.
+        confirm_close: true,
       },
     });
     rzp.on("payment.failed", (resp) => {

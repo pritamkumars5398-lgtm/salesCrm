@@ -1,4 +1,5 @@
 "use client";
+import { friendlyErrorLine } from "@/lib/friendly-error";
 import { sourceLabel } from "@/lib/utils/lead-source";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -1309,7 +1310,7 @@ export default function Leads({ onAddLead }: Props) {
                       <span
                         className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full cursor-help"
                         style={{ background: "rgba(255,107,107,0.1)", color: "#ff6b6b" }}
-                        title={lead.lastOutreachError || "Send failed - will retry on the next run"}
+                        title={lead.lastOutreachError ? friendlyErrorLine(lead.lastOutreachError) : "Send failed - will retry on the next run"}
                       >
                         Failed
                       </span>

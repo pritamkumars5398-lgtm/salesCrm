@@ -59,6 +59,10 @@ export interface ICall extends Document {
   /** full agent instructions + opening line, built from the workspace playbook when the call is placed */
   aiPrompt?: string;
   aiFirstMessage?: string;
+  /** outbound = we dialled; inbound = they rang our number */
+  direction?: "outbound" | "inbound";
+  /** inbound via the customer's own number forwarded to ours */
+  forwardedFrom?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -112,6 +116,8 @@ const CallSchema = new Schema<ICall>(
     finalizedAt:   { type: Date, default: null },
     aiPrompt:       { type: String, select: false },
     aiFirstMessage: { type: String, select: false },
+    direction:      { type: String, enum: ["outbound", "inbound"], default: "outbound" },
+    forwardedFrom:  { type: String },
   },
   { timestamps: true }
 );
@@ -119,6 +125,8 @@ const CallSchema = new Schema<ICall>(
 CallSchema.index({ leadId: 1, createdAt: -1 });
 CallSchema.index({ agentId: 1, createdAt: -1 });
 CallSchema.index({ requestUuid: 1 });
+CallSchema.index({ callUuid: 1 });
+CallSchema.index({ agentId: 1, direction: 1, from: 1, createdAt: -1 });
 // At most one in-flight call per lead (test calls have no lead and are exempt).
 CallSchema.index(
   { leadId: 1, active: 1 },

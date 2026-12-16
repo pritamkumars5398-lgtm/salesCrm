@@ -51,7 +51,15 @@ export default function AuthModal({ mode: initialMode, onClose, onAuth }: Props)
 
   const [mode, setMode] = useState(initialMode);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  // Prefill from the landing hero's email box (stored in sessionStorage, never in the URL).
+  const [email, setEmail] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return sessionStorage.getItem("salesos:signup-email") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);

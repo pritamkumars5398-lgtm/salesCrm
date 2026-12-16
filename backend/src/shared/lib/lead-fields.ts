@@ -49,7 +49,7 @@ export const MAX_TAGS_PER_LEAD = 30;
 export const BUILTIN_RULE_FIELDS: { key: string; label: string; type: LeadFieldType | "tags"; options?: string[] }[] = [
   { key: "status", label: "Status", type: "select", options: ["new", "in_outreach", "replied", "meeting_booked", "closed"] },
   { key: "pipelineStage", label: "Pipeline stage", type: "select", options: ["new", "contacted", "replied", "qualified", "closed"] },
-  { key: "source", label: "Source", type: "select", options: ["LinkedIn", "Google Maps", "JustDial", "Manual", "Apify", "Referral", "LLM"] },
+  { key: "source", label: "Source", type: "select", options: ["LinkedIn", "Google Maps", "JustDial", "Manual", "Apify", "Referral", "LLM", "Inbound call"] },
   { key: "outreachStatus", label: "Outreach status", type: "select", options: ["none", "pending", "sending", "sent", "failed"] },
   { key: "jobTitle", label: "Business type / job title", type: "text" },
   { key: "company", label: "Company", type: "text" },

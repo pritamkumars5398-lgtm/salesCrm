@@ -53,8 +53,14 @@ export const GENERAL_CARDS: SettingsCard[] = [
       { label: "Business Website", key: "businessWebsite", placeholder: "https://yourwebsite.com", hint: "Used by AI in responses" },
       { label: "Business Phone", key: "businessPhone", placeholder: "+91 xxxxx xxxxx", hint: "Used by AI in responses" },
       { label: "Follow-up Limit (Days/Messages)", key: "followUpDays", options: ["3", "Disabled", "1", "2", "4", "5", "6", "7"], hint: "Automatically follow up daily if lead doesn't reply" },
-      { label: "Email me when a lead is interested", key: "ownerInterestAlerts", options: ["On", "Off"], hint: "Alert on interest from a call, WhatsApp or email - at most one email per lead a day" },
-      { label: "Send interest alerts to", key: "ownerAlertEmail", placeholder: "you@yourbusiness.com", hint: "Leave empty to use the account owner's login email. Separate several with commas." },
+      { label: "Lead is interested", key: "ownerInterestAlerts", options: ["On", "Off"], hint: "Alert on interest from a call, WhatsApp or email - at most one email per lead a day" },
+      { label: "Meeting booked", key: "ownerMeetingAlerts", options: ["On", "Off"], hint: "When a meeting is booked in the app or via Calendly" },
+      { label: "Lead replied", key: "ownerReplyAlerts", options: ["On", "Off"], hint: "Any reply that isn't already flagged as interested" },
+      { label: "Missed / unanswered call", key: "ownerMissedCallAlerts", options: ["On", "Off"], hint: "When a lead doesn't pick up or the line is busy" },
+      { label: "Lead said not interested", key: "ownerNotInterestedAlerts", options: ["On", "Off"], hint: "On a call or when they click Not interested in an email" },
+      { label: "Schedule started / finished", key: "ownerScheduleAlerts", options: ["On", "Off"], hint: "An email when a schedule starts, and when it ends with what it did for each lead" },
+      { label: "Someone called your number", key: "ownerInboundCallAlerts", options: ["On", "Off"], hint: "An email when a caller rings, and when a call is missed" },
+      { label: "Send alerts to", key: "ownerAlertEmail", placeholder: "you@yourbusiness.com", hint: "Leave empty to use the account owner's login email. Add several addresses in Business setup." },
     ],
   },
   {
@@ -118,6 +124,8 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
       { label: "WhatsApp Number (Twilio)", key: "twilioPhoneNumber", placeholder: "e.g. +14154239886", hint: "Your Twilio Sender Number (Sandbox or Production)" },
       { label: "Webhook Verify Token", key: "waVerifyToken", type: "password", placeholder: "Enter webhook verification token (Meta only)", hint: "Required for Meta Webhook setup verification" },
       { label: "Webhook URL", key: "waWebhookUrl", type: "webhook-url", hint: "Copy → paste as Meta Callback URL. Without this, outbound works but replies never arrive." },
+      { label: "Call follow-up template", key: "waCallFollowUpTemplate", placeholder: "e.g. difmo_services_intro", hint: "Approved Meta template name used mid-call when the lead hasn't messaged you in 24h. Leave empty to email instead." },
+      { label: "Call follow-up template language", key: "waCallFollowUpLang", placeholder: "en", hint: "Language code for the call follow-up template (e.g. en, en_US, hi)." },
     ],
   },
   {
@@ -133,7 +141,7 @@ export const INTEGRATION_CARDS: SettingsCard[] = [
       { label: "Call Provider", key: "callProvider", placeholder: "", options: ["Plivo", "Twilio Voice", "Vapi.ai", "Bland.ai"], hint: "Telephony provider for placing and receiving phone calls (Plivo recommended for India)" },
       { label: "Plivo Auth ID", key: "plivoAuthId", placeholder: "MAMDE2YTGYZDQTMGFMNS", hint: "Plivo Account Auth ID (from Plivo Console)" },
       { label: "Plivo Auth Token", key: "plivoAuthToken", type: "password", placeholder: "Enter Plivo Auth Token...", hint: "Plivo Account Auth Token" },
-      { label: "Caller Phone Number (Outbound DID)", key: "callerPhone", placeholder: "918065535939", hint: "Outbound DID number registered with your call provider (e.g. 918065535939)" },
+      { label: "AI phone number (Plivo)", key: "callerPhone", placeholder: "918065535939", hint: "The Plivo number the AI calls from - shown to leads as the caller ID. With incoming calls on, the AI also answers this number, and the client can forward their own number to it." },
       { label: "Call API Key (Vapi / Alternative)", key: "callApiKey", type: "password", placeholder: "Enter API key...", hint: "Used if call provider is Vapi or Bland.ai" },
 
       // ── 2. Voice / Conversational AI Engine ──

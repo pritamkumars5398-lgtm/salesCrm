@@ -3,12 +3,13 @@ import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { PLANS, type PlanId } from "@/shared/lib/plans";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-import { BillingError, createPlanOrder, isFakePayment, applyFakeSubscription } from "@/modules/billing/application/billing.service";
+import { BillingError, createPlanOrder, isFakePayment, applyFakeSubscription, readyPaymentConfig } from "@/modules/billing/application/billing.service";
 
 /** POST { agentId, planId } - start a Razorpay checkout for 30 days of a plan (organization owner only). */
 export async function POST(req: Request) {
   try {
     await connectDB();
+    await readyPaymentConfig();
     const body = await req.json().catch(() => ({}));
     const access = await authorizeWorkspace(req, body.agentId, { minRole: "owner" });
     if (!access.ok) return access.response;
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     const order = await createPlanOrder(access.organizationId, access.user._id, planId);
     return NextResponse.json({
       ...order,
-      name: "SalesAgent",
+      name: "SalesOS",
       description: `${PLANS[planId].name} plan - 30 days`,
       prefill: { name: access.user.name, email: access.user.email },
     });

@@ -232,10 +232,31 @@ body {
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
+/* Public pages (landing, legal) page colour. Sections that are not themed yet
+   keep their own hard-coded light backgrounds. */
+:root {
+  --sos-landing-bg: #f4f7f2;
+  --sos-landing-ink: #122016;
+}
+html[data-theme="dark"] {
+  --sos-landing-bg: #0b120e;
+  --sos-landing-ink: #f2f7f3;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --sos-landing-bg: #0b120e;
+    --sos-landing-ink: #f2f7f3;
+  }
+}
+
 /* Same display face on every heading, app-wide - inline styles that set their
    own font-size/weight still cascade this unless they also set font-family. */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
+  /* Even line lengths, and only ever break between words. */
+  text-wrap: balance;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* ── Reduced Motion ───────────────────────────────────────────── */
@@ -1309,3 +1330,91 @@ html[data-theme="dark"] .card {
   background-color: var(--color-bg2) !important;
 }
 
+
+/* ── Landing: How it works + Pricing (light values, then dark) ─────────── */
+.sos-hiw, .sos-pricing {
+  --lp-ink: #122016;
+  --lp-body: #374151;
+  --lp-muted: #6b7280;
+  --lp-brand: #1f7a3a;
+}
+.sos-hiw {
+  --hiw-bg: #fff;
+  --hiw-card: #f4f7f2;
+}
+.sos-pricing {
+  --lp-body: #5b6b5f;
+  --pr-bg: #e8efe9;
+  --pr-card: #fff;
+  --pr-card-shadow: 0 10px 28px rgba(18,32,22,0.06);
+}
+.sos-plan { --lp-body: #374151; --acc-on: #fff; }
+.sos-plan[data-plan="free"] { --acc: #64748b; }
+.sos-plan[data-plan="starter"] { --acc: #1f7a3a; }
+.sos-plan[data-plan="growth"] { --acc: #2f9b4a; --pr-popular-bg: #fff; --pr-popular-shadow: 0 0 36px rgba(47,155,74,0.30), 0 22px 50px rgba(47,155,74,0.22); }
+.sos-plan[data-plan="pro"] { --acc: #d4a017; }
+
+html[data-theme="dark"] .sos-hiw, html[data-theme="dark"] .sos-pricing {
+  --lp-ink: #f2f7f3;
+  --lp-body: #c9d6cd;
+  --lp-muted: #8fa395;
+  --lp-brand: #4cc46a;
+}
+html[data-theme="dark"] .sos-hiw {
+  --hiw-bg: #0d1410;
+  --hiw-card: #18221c;
+}
+html[data-theme="dark"] .sos-pricing {
+  --pr-bg: #0b120e;
+  --pr-card: #161f19;
+  --pr-card-shadow: none;
+}
+html[data-theme="dark"] .sos-plan { --lp-body: #c9d6cd; }
+html[data-theme="dark"] .sos-plan[data-plan="free"] { --acc: #a3b1c2; --acc-on: #0b120e; }
+html[data-theme="dark"] .sos-plan[data-plan="starter"] { --acc: #4cc46a; --acc-on: #0b120e; }
+html[data-theme="dark"] .sos-plan[data-plan="growth"] { --acc: #4cc46a; --acc-on: #0b120e; --pr-popular-bg: #1a3423; --pr-popular-shadow: 0 0 44px rgba(76,196,106,0.22), 0 18px 56px rgba(76,196,106,0.18); }
+html[data-theme="dark"] .sos-plan[data-plan="pro"] { --acc: #f5d547; --acc-on: #0b120e; }
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .sos-hiw, html:not([data-theme="light"]) .sos-pricing {
+    --lp-ink: #f2f7f3;
+    --lp-body: #c9d6cd;
+    --lp-muted: #8fa395;
+    --lp-brand: #4cc46a;
+  }
+  html:not([data-theme="light"]) .sos-hiw {
+    --hiw-bg: #0d1410;
+    --hiw-card: #18221c;
+  }
+  html:not([data-theme="light"]) .sos-pricing {
+    --pr-bg: #0b120e;
+    --pr-card: #161f19;
+    --pr-card-shadow: none;
+  }
+  html:not([data-theme="light"]) .sos-plan { --lp-body: #c9d6cd; }
+  html:not([data-theme="light"]) .sos-plan[data-plan="free"] { --acc: #a3b1c2; --acc-on: #0b120e; }
+  html:not([data-theme="light"]) .sos-plan[data-plan="starter"] { --acc: #4cc46a; --acc-on: #0b120e; }
+  html:not([data-theme="light"]) .sos-plan[data-plan="growth"] { --acc: #4cc46a; --acc-on: #0b120e; --pr-popular-bg: #1a3423; --pr-popular-shadow: 0 0 44px rgba(76,196,106,0.22), 0 18px 56px rgba(76,196,106,0.18); }
+  html:not([data-theme="light"]) .sos-plan[data-plan="pro"] { --acc: #f5d547; --acc-on: #0b120e; }
+}
+
+/* ── Smooth theme switch (see applyTheme in src/lib/theme.ts) ──────────── */
+/* View Transitions: circle reveal from the click, or a soft cross-fade. */
+html.theme-vt-reveal::view-transition-old(root),
+html.theme-vt-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-vt-fade::view-transition-old(root),
+html.theme-vt-fade::view-transition-new(root) {
+  animation-duration: 380ms;
+  animation-timing-function: ease;
+}
+/* Fallback: ease colours for the length of the switch only. */
+html.theme-fading,
+html.theme-fading *,
+html.theme-fading *::before,
+html.theme-fading *::after {
+  transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease,
+    fill 400ms ease, stroke 400ms ease, box-shadow 400ms ease !important;
+}

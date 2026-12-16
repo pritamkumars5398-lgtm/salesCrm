@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { accountSetupStatus, useSetupForWholeAccount } from "@/modules/settings/application/account-setup.service";
 import { Organization } from "@/infrastructure/db/models/Organization";
 import { Agent } from "@/infrastructure/db/models/Agent";
 import { User } from "@/infrastructure/db/models/User";
@@ -23,7 +24,7 @@ export const EXPIRING_DAYS = 5;
 export type ClientStatus = "active" | "expiring" | "expired" | "free";
 
 /** Feature switches map onto the plan limits: a limit of 0 = switched off for this client. */
-export const FEATURE_LIMIT: Record<TopUpField, keyof PlanLimits> = {
+export const FEATURE_LIMIT: Record<Exclude<TopUpField, "credits">, keyof PlanLimits> = {
   callsMade: "callsPerMonth",
   messagesSent: "messagesPerMonth",
   smsSent: "smsPerMonth",
@@ -115,7 +116,10 @@ export async function platformOverview() {
     Payment.find({ status: "paid", updatedAt: { $gte: monthStart } }).select("amount kind").lean(),
     Payment.aggregate<{ total: number }>([{ $match: { status: "paid" } }, { $group: { _id: null, total: { $sum: "$amount" } } }]),
   ]);
-  const usage = Object.fromEntries(TOPUP_FIELDS.map((f) => [f, clients.reduce((s, c) => s + (c.usage[f] ?? 0), 0)])) as Record<TopUpField, number>;
+  const usageFields = TOPUP_FIELDS.filter((f): f is Exclude<TopUpField, "credits"> => f !== "credits");
+  const usage = Object.fromEntries(
+    usageFields.map((f) => [f, clients.reduce((s, c) => s + (c.usage[f] ?? 0), 0)]),
+  ) as Record<Exclude<TopUpField, "credits">, number>;
   const count = (s: ClientStatus) => clients.filter((c) => c.status === s).length;
   return {
     month: currentMonth(),
@@ -135,7 +139,10 @@ export async function platformOverview() {
         if (c.status === "expiring") reasons.push("Plan ends soon");
         if (c.status === "expired") reasons.push("Plan expired");
         for (const f of TOPUP_FIELDS) {
-          const lim = c.limits[FEATURE_LIMIT[f]];
+          if (f === "credits") continue;
+          const limKey = FEATURE_LIMIT[f as Exclude<TopUpField, "credits">];
+          if (!limKey) continue;
+          const lim = c.limits[limKey];
           if (lim > 0 && c.usage[f] >= lim * 0.8 && !c.credits[f]) reasons.push(`${FEATURE_LABEL[f].name} ${c.usage[f].toLocaleString("en-IN")}/${lim.toLocaleString("en-IN")}`);
         }
         if (c.workspaces.length && c.channelsReady.length === 0) reasons.push("Nothing set up yet");
@@ -181,6 +188,7 @@ export async function getClient(orgId: string) {
       allWorkspaces: m.allWorkspaces,
     })),
     workspaces: base.workspaces.map((w) => ({ ...w, setup: setup(w.id) })),
+    keySetup: await accountSetupStatus(orgId),
     payments: payments.map((p) => ({
       id: String(p._id), kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
       amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
@@ -196,6 +204,10 @@ export interface ClientUpdate {
   /** per-feature monthly limit override: number (-1 unlimited, 0 off) or null to use the plan's */
   limits?: Partial<Record<keyof PlanLimits, number | null>>;
   usesPlatformCredentials?: boolean;
+  /** Use this workspace's keys for every workspace of the account (one setup). */
+  useSetupFrom?: string;
+  /** true = one key setup for every workspace; false = each workspace sets its own keys. */
+  sharedSetup?: boolean;
   /** free credits to add (or remove with a negative number) */
   grantCredits?: Partial<Record<TopUpField, number>>;
   name?: string;
@@ -231,6 +243,20 @@ export async function updateClient(orgId: string, u: ClientUpdate) {
     org.usesPlatformCredentials = !!u.usesPlatformCredentials;
     clearPlatformCredentialCache();
   }
+  if (u.useSetupFrom !== undefined) {
+    const from = await Agent.findOne({ _id: Types.ObjectId.isValid(u.useSetupFrom) ? u.useSetupFrom : null, organizationId: org._id, deletedAt: null }).select("_id").lean();
+    if (!from) throw new Error("That workspace isn't in this account.");
+    await useSetupForWholeAccount(String(from._id));
+    org.sharedSetup = true;
+  } else if (u.sharedSetup === true && !org.sharedSetup) {
+    // Turning it on only works as-is when every workspace already has the same keys.
+    const status = await accountSetupStatus(String(org._id));
+    if (!status.same) throw new Error("The workspaces have different keys - pick which workspace's keys to use for all.");
+    org.sharedSetup = true;
+  } else if (u.sharedSetup === false) {
+    // Each workspace keeps a copy of today's keys and can change them on its own.
+    org.sharedSetup = false;
+  }
   await org.save();
   if (u.grantCredits) {
     const inc: Record<string, number> = {};
@@ -257,4 +283,88 @@ export async function listPayments() {
     amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
     fake: String(p.razorpayOrderId).startsWith("fake_"), failureReason: p.failureReason,
   }));
+}
+
+/**
+ * Every organization's current subscription for the admin Subscriptions page:
+ * plan, status, expiry, list price, and latest paid plan payment.
+ */
+export async function listSubscriptions() {
+  const clients = await listClients();
+  const orgIds = clients.map((c) => new Types.ObjectId(c.id));
+  const paidPlans = await Payment.find({
+    organizationId: { $in: orgIds },
+    status: "paid",
+    kind: { $ne: "topup" },
+  })
+    .sort({ createdAt: -1 })
+    .select("organizationId planId amount createdAt periodEnd razorpayOrderId")
+    .lean();
+
+  const lastByOrg = new Map<string, (typeof paidPlans)[number]>();
+  const paidCountByOrg = new Map<string, number>();
+  const paidTotalByOrg = new Map<string, number>();
+  for (const p of paidPlans) {
+    const id = String(p.organizationId);
+    paidCountByOrg.set(id, (paidCountByOrg.get(id) ?? 0) + 1);
+    paidTotalByOrg.set(id, (paidTotalByOrg.get(id) ?? 0) + (p.amount ?? 0));
+    if (!lastByOrg.has(id)) lastByOrg.set(id, p);
+  }
+
+  const subscriptions = clients.map((c) => {
+    const last = lastByOrg.get(c.id);
+    const catalog = PLANS[c.purchasedPlan] ?? PLANS.free;
+    const daysLeft =
+      c.expiresAt && c.status !== "expired" && c.purchasedPlan !== "free"
+        ? Math.max(0, Math.ceil((new Date(c.expiresAt).getTime() - Date.now()) / DAY_MS))
+        : null;
+    return {
+      id: c.id,
+      client: c.name,
+      owner: c.owner,
+      plan: c.plan,
+      purchasedPlan: c.purchasedPlan,
+      status: c.status,
+      expiresAt: c.expiresAt,
+      daysLeft,
+      priceINR: catalog.priceINR,
+      workspaces: c.workspaces.length,
+      members: c.members,
+      createdAt: c.createdAt,
+      payments: paidCountByOrg.get(c.id) ?? 0,
+      revenueINR: Math.round((paidTotalByOrg.get(c.id) ?? 0) / 100),
+      lastPayment: last
+        ? {
+            planId: last.planId ?? c.purchasedPlan,
+            amountINR: (last.amount ?? 0) / 100,
+            paidAt: last.createdAt,
+            periodEnd: last.periodEnd ?? null,
+            fake: String(last.razorpayOrderId || "").startsWith("fake_"),
+          }
+        : null,
+    };
+  });
+
+  // Active / ending first, then expired, then free; within each group newest first.
+  const rank: Record<ClientStatus, number> = { active: 0, expiring: 1, expired: 2, free: 3 };
+  subscriptions.sort((a, b) => {
+    const d = rank[a.status] - rank[b.status];
+    if (d !== 0) return d;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const count = (s: ClientStatus) => subscriptions.filter((x) => x.status === s).length;
+  return {
+    summary: {
+      total: subscriptions.length,
+      active: count("active"),
+      expiring: count("expiring"),
+      expired: count("expired"),
+      free: count("free"),
+      mrrINR: subscriptions
+        .filter((s) => s.status === "active" || s.status === "expiring")
+        .reduce((sum, s) => sum + (s.priceINR || 0), 0),
+    },
+    subscriptions,
+  };
 }

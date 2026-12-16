@@ -6,7 +6,7 @@ import { SMS_COMING_SOON } from "@/lib/constants/coming-soon";
 
 export type ClientStatus = "active" | "expiring" | "expired" | "free";
 
-export const LIMIT_KEY: Record<TopUpField, string> = {
+export const LIMIT_KEY: Record<Exclude<TopUpField, "credits">, string> = {
   callsMade: "callsPerMonth",
   messagesSent: "messagesPerMonth",
   smsSent: "smsPerMonth",
@@ -15,8 +15,10 @@ export const LIMIT_KEY: Record<TopUpField, string> = {
   assistantTokens: "assistantTokensPerMonth",
 };
 
-/** Features shown in the admin panel (SMS is hidden while it's coming soon). */
-export const TOPUP_FIELDS = ALL_TOPUP_FIELDS.filter((f) => !(SMS_COMING_SOON && f === "smsSent"));
+/** Features shown in the admin panel (SMS hidden while coming soon; credits are the wallet, not a limit row). */
+export const TOPUP_FIELDS = ALL_TOPUP_FIELDS.filter(
+  (f) => f !== "credits" && !(SMS_COMING_SOON && f === "smsSent"),
+) as Exclude<TopUpField, "credits">[];
 
 export { FEATURE_LABEL };
 

@@ -442,7 +442,7 @@ export default function Sidebar() {
                 const value   = soon ? COMING_SOON_LABEL : outreach[valueKey] || (channelStates[key === "voice" ? "calls" : key] === "active" ? "Active" : "");
                 const isVoice = key === "voice";
                 const isActive = isVoice
-                  ? currentPage === "voice-inbox"
+                  ? currentPage === "voice-inbox" || (currentPage === "inbox" && activeChannel === "call")
                   : currentPage === "inbox" && activeChannel === key;
                 return (
                   <button
@@ -450,7 +450,7 @@ export default function Sidebar() {
                     disabled={soon}
                     onClick={() => {
                       const agentId = activeAgent?._id || "default";
-                      if (isVoice) navigate(`/voice-inbox/${agentId}`);
+                      if (isVoice) navigate(`/inbox/${agentId}?channel=call`);
                       else navigate(`/inbox/${agentId}?channel=${key}`);
                     }}
                     className={isActive ? "nav-item active" : "nav-item"}

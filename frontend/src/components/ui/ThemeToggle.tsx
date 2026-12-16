@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IconSun, IconMoon, IconDeviceDesktop, IconCheck } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
-import type { Theme } from "@/lib/theme";
+import { rememberThemeOrigin, type Theme } from "@/lib/theme";
 
 const OPTIONS: { value: Theme; label: string; Icon: React.ElementType }[] = [
   { value: "light", label: "Light", Icon: IconSun },
@@ -11,7 +11,12 @@ const OPTIONS: { value: Theme; label: string; Icon: React.ElementType }[] = [
   { value: "system", label: "System", Icon: IconDeviceDesktop },
 ];
 
-export default function ThemeToggle() {
+type ThemeToggleProps = {
+  /** White icon + translucent hover for dark / green backgrounds (e.g. landing nav). */
+  onDark?: boolean;
+};
+
+export default function ThemeToggle({ onDark = false }: ThemeToggleProps) {
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
   const [open, setOpen] = useState(false);
@@ -33,7 +38,11 @@ export default function ThemeToggle() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Change theme"
         title="Change theme"
-        className="flex items-center justify-center rounded-full p-1 text-text3 transition-colors hover:bg-bg3 hover:text-text"
+        className={
+          onDark
+            ? "flex items-center justify-center rounded-full p-1 text-white/90 transition-colors hover:bg-white/12 hover:text-white"
+            : "flex items-center justify-center rounded-full p-1 text-text3 transition-colors hover:bg-bg3 hover:text-text"
+        }
       >
         <Active size={14} stroke={1.75} />
       </button>
@@ -47,7 +56,8 @@ export default function ThemeToggle() {
           {OPTIONS.map(({ value, label, Icon }) => (
             <button
               key={value}
-              onClick={() => {
+              onClick={(e) => {
+                rememberThemeOrigin(e);
                 setTheme(value);
                 setOpen(false);
               }}

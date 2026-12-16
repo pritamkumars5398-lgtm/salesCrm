@@ -3,7 +3,7 @@ import { NextResponse } from "@/shared/http/next-response";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Payment } from "@/infrastructure/db/models/Payment";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-import { BillingError, confirmPayment, verifyCheckoutSignature } from "@/modules/billing/application/billing.service";
+import { BillingError, confirmPayment, readyPaymentConfig, verifyCheckoutSignature } from "@/modules/billing/application/billing.service";
 
 /**
  * POST { agentId, razorpay_order_id, razorpay_payment_id, razorpay_signature }
@@ -13,6 +13,7 @@ import { BillingError, confirmPayment, verifyCheckoutSignature } from "@/modules
 export async function POST(req: Request) {
   try {
     await connectDB();
+    await readyPaymentConfig();
     const body = await req.json().catch(() => ({}));
     const access = await authorizeWorkspace(req, body.agentId);
     if (!access.ok) return access.response;

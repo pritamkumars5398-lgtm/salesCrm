@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { shareAccountSetup } from "@/modules/settings/application/account-setup.service";
 import { Setting } from "@/infrastructure/db/models/Setting";
 import { Lead } from "@/infrastructure/db/models/Lead";
 import { Agent } from "@/infrastructure/db/models/Agent";
@@ -300,14 +301,14 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         const r = await createElevenLabsAgent(cfg.elevenLabsApiKey, `${m.agentName || agent?.name || "CRM"} - phone agent`, cfg.callLanguage);
         if (!r.ok || !r.agentId) return { error: `ElevenLabs: ${r.error}` };
         elevenAgentId = r.agentId;
-        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true });
+        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true }); await shareAccountSetup(agentId, ["elevenLabsAgentId"]);
       } else if (args.action === "fix_agent") {
         const r = await fixElevenLabsAgent(cfg.elevenLabsApiKey, elevenAgentId, cfg.callLanguage);
         if (!r.ok) return { error: `ElevenLabs: ${r.error}` };
       } else if (args.action === "use_agent") {
         if (!args.elevenAgentId) return { error: "elevenAgentId is required" };
         elevenAgentId = args.elevenAgentId;
-        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true });
+        await Setting.updateOne({ agentId, key: "elevenLabsAgentId" }, { $set: { value: elevenAgentId } }, { upsert: true }); await shareAccountSetup(agentId, ["elevenLabsAgentId"]);
       }
       const check = await checkElevenLabs(cfg.elevenLabsApiKey, elevenAgentId, cfg.callLanguage);
       return {
@@ -453,24 +454,30 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   {
     name: "create_schedule",
     adminOnly: true,
-    description: "Create an automation schedule. action: start_outreach (contact new leads via the sequence), sync_apify (scrape new leads then contact them), pause_agent, resume_agent. cronExpression is standard 5-field cron in server time, e.g. \"0 10 * * 1-5\" = weekdays 10:00.",
+    description: "Create an automation schedule. action: start_outreach, sync_apify (import new leads only - contacts NO ONE), sync_and_contact (import, then contact only the leads just imported), call_leads (AI-dial N uncalled leads), pause_agent, resume_agent. Calls only start after a check that voice (ElevenLabs/Gemini), Plivo, credits and calling hours are all OK. cronExpression is standard 5-field cron in Asia/Kolkata, e.g. \"0 10 * * 1-5\" = weekdays 10:00 IST. batchSize (1-100) caps how many leads each run contacts/calls.",
     parameters: {
       type: "object",
       properties: {
         name: { type: "string" },
-        action: { type: "string", enum: ["start_outreach", "sync_apify", "pause_agent", "resume_agent"] },
+        action: { type: "string", enum: ["start_outreach", "sync_apify", "sync_and_contact", "call_leads", "pause_agent", "resume_agent"] },
         cronExpression: { type: "string" },
+        batchSize: { type: "number", description: "Leads per run for outreach/sync/call (default 10)" },
       },
       required: ["name", "action", "cronExpression"],
     },
     confirm: true,
     changes: ["schedules"],
-    summarize: (a) => `Create schedule “${a.name}”: ${a.action.replace(/_/g, " ")} at cron \`${a.cronExpression}\``,
-    run: async (args: { name: string; action: string; cronExpression: string }, { agentId }) => {
+    summarize: (a) => `Create schedule “${a.name}”: ${a.action.replace(/_/g, " ")}${a.batchSize ? ` ×${a.batchSize}` : ""} at cron \`${a.cronExpression}\``,
+    run: async (args: { name: string; action: string; cronExpression: string; batchSize?: number }, { agentId }) => {
       let nextRunAt: Date;
       try { nextRunAt = computeNextRun(args.cronExpression); } catch { return { error: `Invalid cron expression "${args.cronExpression}".` }; }
-      const job = await CronJob.create({ agentId, name: args.name, action: args.action, cronExpression: args.cronExpression, enabled: true, nextRunAt });
-      return { created: true, id: String(job._id), nextRunAt };
+      const raw = typeof args.batchSize === "number" ? args.batchSize : 10;
+      const batchSize = Math.min(100, Math.max(1, Math.round(Number.isFinite(raw) ? raw : 10)));
+      const job = await CronJob.create({
+        agentId, name: args.name, action: args.action, cronExpression: args.cronExpression,
+        batchSize, enabled: true, nextRunAt,
+      });
+      return { created: true, id: String(job._id), nextRunAt, batchSize };
     },
   },
   {

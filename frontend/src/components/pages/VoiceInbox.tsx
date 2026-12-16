@@ -8,6 +8,7 @@ import Avatar from "@/components/ui/Avatar";
 import CallConvo, { CALL_STATUS_META, ACTIVE_CALL_STATUSES, fmtDuration, displayCallStatus } from "@/components/drawer/CallConvo";
 import { formatTimestamp } from "@/components/inbox/InboxLeadList";
 import GroupFilterSelect from "@/components/leads/GroupFilterSelect";
+import CallStopAlert from "@/components/calls/CallStopAlert";
 
 const ACCENT = "#f5a623";
 
@@ -42,13 +43,15 @@ interface Stats {
   todayCalls: number;
   todayAnswered: number;
   todayTalkSec: number;
+  todayInterested: number;
+  todayCallback: number;
   yesterdayCalls: number;
 }
 
 const EMPTY_STATS: Stats = {
   calls: 0, answered: 0, live: 0, talkSec: 0,
   interested: 0, callback: 0, notInterested: 0,
-  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, yesterdayCalls: 0,
+  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, todayInterested: 0, todayCallback: 0, yesterdayCalls: 0,
 };
 
 const FILTERS = [
@@ -92,6 +95,14 @@ function presetRange(preset: DatePreset): [string, string] | [] {
 function fmtTalkTime(sec: number) {
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+
+/** Infra / AI-agent failures that will break every following dial in a batch. */
+const INFRA_CALL_ERROR_RE =
+  /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field|isn't set up|aren't ready|voice.*not/i;
+
+function isInfraCallError(error?: string | null): boolean {
+  return !!(error && INFRA_CALL_ERROR_RE.test(error));
 }
 
 function callPreview(c: LastCall): string {
@@ -141,7 +152,10 @@ export default function VoiceInbox() {
 
   // Pick several leads and let the AI call them one after another.
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [run, setRun] = useState<{ total: number; done: number; failed: number; current: string; max: number } | null>(null);
+  const [run, setRun] = useState<{ total: number; done: number; failed: number; current: string; max: number; stopReason?: string } | null>(null);
+  /** Shown after a batch stops for ElevenLabs / bridge / setup errors. */
+  const [runStopReason, setRunStopReason] = useState<string | null>(null);
+  const [runStopCounts, setRunStopCounts] = useState<{ done: number; total: number } | null>(null);
   const stopRun = useRef(false);
 
   function togglePick(id: string) {
@@ -167,6 +181,7 @@ export default function VoiceInbox() {
   /**
    * Call the picked leads several at a time: dial as long as a line is free (up to the
    * workspace's "calls at once" limit), and dial the next lead as soon as a call ends.
+   * ElevenLabs / bridge / setup failures stop the whole run, hang up live lines, and show why.
    */
   async function callPicked() {
     if (!agentId || run) return;
@@ -174,23 +189,79 @@ export default function VoiceInbox() {
     const ids = [...picked].filter((id) => leadById.has(id));
     if (!ids.length) return;
     stopRun.current = false;
+    setRunStopReason(null);
     let done = 0;
     let failed = 0;
+    let stopReason = "";
+    const runStartedAt = Date.now();
     const first = await callSlots();
     setRun({ total: ids.length, done, failed, current: "", max: first.max });
 
-    /** Fetch the latest call row for a lead and return its error if it's an infrastructure failure. */
-    async function checkInfraError(leadId: string): Promise<string | null> {
+    function stopForReason(reason: string) {
+      stopReason = reason;
+      stopRun.current = true;
+      setRunStopReason(reason);
+      setRunStopCounts({ done, total: ids.length });
+      setRun((r) => (r ? { ...r, stopReason: reason } : r));
+    }
+
+    /** Any recent failed call (this batch window) with an infra/AI error. */
+    async function findRecentInfraError(preferLeadId?: string): Promise<string | null> {
       try {
         const res = await crmFetch(`/api/voice/calls?agentId=${agentId}`);
         if (!res.ok) return null;
         const data = await res.json();
-        const row = (data.rows as CalledRow[]).find((r) => r.lead._id === leadId);
-        const err = row?.lastCall?.error || "";
-        // ElevenLabs / AI-agent infrastructure errors that make every subsequent call fail too.
-        if (err && /elevenlabs|not available|session failed|agent.*unavail|voice.*not|ai agent/i.test(err)) return err;
+        const list = (data.rows as CalledRow[]) || [];
+        if (preferLeadId) {
+          const row = list.find((r) => r.lead._id === preferLeadId);
+          if (isInfraCallError(row?.lastCall?.error)) return row!.lastCall.error!;
+        }
+        for (const row of list) {
+          const c = row.lastCall;
+          if (!c?.error || !isInfraCallError(c.error)) continue;
+          const at = new Date(c.createdAt).getTime();
+          if (at >= runStartedAt - 5000) return c.error;
+        }
       } catch { /* ignore */ }
       return null;
+    }
+
+    /**
+     * After dialing: watch ~12s for a fast ElevenLabs/bridge fail (or the call ending).
+     * Longer-lived infra fails are caught again before the next dial / while waiting for a free line.
+     */
+    async function waitAfterPlace(leadId: string): Promise<string | null> {
+      for (let i = 0; i < 6 && !stopRun.current; i++) {
+        await sleep(2000);
+        const infra = await findRecentInfraError(leadId);
+        if (infra) return infra;
+        try {
+          const res = await crmFetch(`/api/voice/calls?agentId=${agentId}`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const row = ((data.rows as CalledRow[]) || []).find((r) => r.lead._id === leadId);
+          const status = row?.lastCall ? displayCallStatus(row.lastCall) : "";
+          if (status && !ACTIVE_CALL_STATUSES.includes(status)) return null;
+        } catch { /* keep polling */ }
+      }
+      return findRecentInfraError(leadId);
+    }
+
+    /** Hang up every live/connecting call so the batch really stops. */
+    async function hangupLiveCalls() {
+      try {
+        const res = await crmFetch(`/api/voice/calls?agentId=${agentId}&status=live`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const liveRows = (data.rows as CalledRow[]) || [];
+        await Promise.all(
+          liveRows.map((r) => {
+            const callId = r.lastCall?._id;
+            if (!callId) return Promise.resolve();
+            return crmFetch(`/api/voice/hangup?callId=${callId}`, { method: "POST" }).catch(() => null);
+          }),
+        );
+      } catch { /* ignore */ }
     }
 
     for (const id of ids) {
@@ -199,8 +270,15 @@ export default function VoiceInbox() {
       // wait for a free line (all lines busy = wait for one call to end; ~15 min at most)
       let placed = false;
       for (let t = 0; t < 225 && !stopRun.current && !placed; t++) {
+        // Another concurrent line may have already failed with ElevenLabs - stop before dialing more.
+        const priorInfra = await findRecentInfraError();
+        if (priorInfra) {
+          stopForReason(priorInfra);
+          await hangupLiveCalls();
+          break;
+        }
         const slots = await callSlots();
-        setRun({ total: ids.length, done, failed, current: lead.fullName, max: slots.max });
+        setRun({ total: ids.length, done, failed, current: lead.fullName, max: slots.max, stopReason: stopReason || undefined });
         if (slots.live >= slots.max) { await sleep(4000); continue; }
         const res = await crmFetch(`/api/leads/${id}/call`, {
           method: "POST",
@@ -212,32 +290,37 @@ export default function VoiceInbox() {
         if (!res?.ok) {
           failed++;
           const data = res ? await res.json().catch(() => ({})) : {};
+          const err = (data.error as string) || "Couldn't reach the server.";
           // Setup problems, plan limits, or ElevenLabs errors → stop the whole run.
-          if (!res || res.status === 403 || res.status === 503 || /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed/i.test(data.error || "")) {
-            showToast(data.error || "Calling stopped - couldn't reach the server.", "error");
-            stopRun.current = true;
+          if (!res || res.status === 403 || res.status === 503 || /limit|not set up|isn't set up|configured|aren't ready|elevenlabs|not available|session failed|bridge/i.test(err)) {
+            stopForReason(err);
+            await hangupLiveCalls();
           }
         } else {
           done++;
           setPicked((p) => { const n = new Set(p); n.delete(id); return n; });
           setOthers((prev) => prev.filter((l) => l._id !== id)); // called now: off the "Not called" list
-          await sleep(5000); // give the call enough time to connect (or fail fast) before next
           loadCalls(false);
-          // If the call that just connected failed due to an infra error (ElevenLabs unavailable,
-          // AI agent down…), every remaining lead will fail too - stop the run immediately.
-          const infraErr = await checkInfraError(id);
+          // Poll until connect settles or ElevenLabs/bridge fails - don't keep dialing blindly.
+          const infraErr = await waitAfterPlace(id);
+          loadCalls(false);
           if (infraErr) {
-            showToast(`Calling stopped - AI agent error: ${infraErr}`, "error");
-            stopRun.current = true;
+            failed++;
+            done = Math.max(0, done - 1);
+            stopForReason(infraErr);
+            await hangupLiveCalls();
           }
         }
       }
       if (!placed && !stopRun.current) { failed++; }
-      setRun((r) => (r ? { ...r, done, failed } : r));
+      setRun((r) => (r ? { ...r, done, failed, stopReason: stopReason || undefined } : r));
     }
+    if (stopReason) await hangupLiveCalls();
     setRun(null);
     loadCalls(false);
-    showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}${stopRun.current ? " - stopped" : ""}`, failed && !done ? "error" : "success");
+    if (!stopReason) {
+      showToast(`${done} call${done === 1 ? "" : "s"} placed${failed ? `, ${failed} failed` : ""}`, failed && !done ? "error" : "success");
+    }
   }
   const othersReq = useRef(0);
 
@@ -367,7 +450,44 @@ export default function VoiceInbox() {
   const todayCalls = stats.todayCalls ?? 0;
   const todayAnswered = stats.todayAnswered ?? 0;
   const todayTalkSec = stats.todayTalkSec ?? 0;
+  const todayInterested = stats.todayInterested ?? 0;
+  const todayCallback = stats.todayCallback ?? 0;
   const todayAnswerRate = todayCalls ? Math.round((todayAnswered / todayCalls) * 100) : 0;
+
+  type TodayChip = "calls" | "answered" | "talk" | "interested" | "callback" | "live";
+  function openTodayDetails(chip: TodayChip) {
+    setSentiment("");
+    setGroupId("");
+    setFiltersOpen(false);
+    if (chip === "live") {
+      setDatePreset("");
+      setOutcome("");
+      setFilter("live");
+      return;
+    }
+    setDatePreset("today");
+    if (chip === "calls") {
+      setOutcome("");
+      setFilter("all");
+    } else if (chip === "answered" || chip === "talk") {
+      setOutcome("");
+      setFilter("answered");
+    } else if (chip === "interested") {
+      setOutcome("interested");
+      setFilter("answered");
+    } else if (chip === "callback") {
+      setOutcome("callback");
+      setFilter("answered");
+    }
+  }
+  const chipActive = (chip: TodayChip) => {
+    if (chip === "live") return filter === "live" && !datePreset && !outcome;
+    if (chip === "calls") return datePreset === "today" && filter === "all" && !outcome;
+    if (chip === "answered" || chip === "talk") return datePreset === "today" && filter === "answered" && !outcome;
+    if (chip === "interested") return datePreset === "today" && outcome === "interested";
+    if (chip === "callback") return datePreset === "today" && outcome === "callback";
+    return false;
+  };
 
   return (
     <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
@@ -379,20 +499,44 @@ export default function VoiceInbox() {
         <span className="text-[11px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: ACCENT }}>
           Today
         </span>
-        {[
-          { label: "Calls", val: String(todayCalls) },
-          { label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
-          { label: "Talk time", val: fmtTalkTime(todayTalkSec) },
-        ].map(({ label, val }) => (
-          <span key={label} className="text-[11.5px] px-2.5 py-1 rounded-md flex-shrink-0" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>
-            {label} <b style={{ color: "var(--color-text)" }}>{val}</b>
-          </span>
-        ))}
+        {([
+          { id: "calls" as const, label: "Calls", val: String(todayCalls) },
+          { id: "answered" as const, label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
+          { id: "talk" as const, label: "Talk time", val: fmtTalkTime(todayTalkSec) },
+          { id: "interested" as const, label: "Interested", val: String(todayInterested) },
+          { id: "callback" as const, label: "Callback", val: String(todayCallback) },
+        ]).map(({ id, label, val }) => {
+          const on = chipActive(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => openTodayDetails(id)}
+              title={`Show today's ${label.toLowerCase()}`}
+              className="text-[11.5px] px-2.5 py-1 rounded-md flex-shrink-0 border-none cursor-pointer"
+              style={{
+                background: on ? `${ACCENT}1f` : "var(--color-bg3)",
+                color: on ? ACCENT : "var(--color-text3)",
+              }}
+            >
+              {label} <b style={{ color: on ? ACCENT : "var(--color-text)" }}>{val}</b>
+            </button>
+          );
+        })}
         {stats.live > 0 && (
-          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-md flex-shrink-0" style={{ background: "rgba(34,201,122,0.14)", color: "#22c97a" }}>
+          <button
+            type="button"
+            onClick={() => openTodayDetails("live")}
+            title="Show live calls"
+            className="flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-md flex-shrink-0 border-none cursor-pointer"
+            style={{
+              background: chipActive("live") ? "rgba(34,201,122,0.22)" : "rgba(34,201,122,0.14)",
+              color: "#22c97a",
+            }}
+          >
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#22c97a" }} />
             {stats.live} live
-          </span>
+          </button>
         )}
       </div>
 
@@ -550,14 +694,18 @@ export default function VoiceInbox() {
                             {formatTimestamp(lastCall.createdAt)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                        <div className="flex items-start gap-1.5 mt-0.5 min-w-0">
                           <span
                             className={`inline-flex items-center gap-1 px-1.5 rounded-full text-[9.5px] font-semibold uppercase tracking-wide flex-shrink-0 ${live ? "animate-pulse" : ""}`}
                             style={{ background: meta.bg, color: meta.color }}
                           >
                             {meta.label}
                           </span>
-                          <span className="text-[11px] truncate" style={{ color: "var(--color-text3)" }}>
+                          <span
+                            className={`text-[11px] min-w-0 ${status === "failed" && lastCall.error ? "whitespace-normal break-words" : "truncate"}`}
+                            style={{ color: status === "failed" && lastCall.error ? "#ff6b6b" : "var(--color-text3)" }}
+                            title={callPreview(lastCall)}
+                          >
                             {callPreview(lastCall)}
                           </span>
                         </div>
@@ -627,6 +775,14 @@ export default function VoiceInbox() {
           </div>
 
           {/* Call the picked leads one after another */}
+          {runStopReason && !run && (
+            <CallStopAlert
+              reason={runStopReason}
+              done={runStopCounts?.done}
+              total={runStopCounts?.total}
+              onClose={() => { setRunStopReason(null); setRunStopCounts(null); }}
+            />
+          )}
           {(picked.size > 0 || run) && (
             <div className="flex-shrink-0 border-t p-3 flex flex-col gap-2" style={{ borderColor: "var(--color-bg4)", background: "var(--color-bg2)" }}>
               {run ? (
@@ -645,12 +801,17 @@ export default function VoiceInbox() {
                       <IconPlayerStop size={12} /> Stop
                     </button>
                   </div>
+                  {run.stopReason && (
+                    <p className="text-[11px] leading-snug m-0 break-words" style={{ color: "#ff6b6b" }}>
+                      Stopping: {run.stopReason}
+                    </p>
+                  )}
                   <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-bg4)" }}>
                     <div className="h-full rounded-full transition-all" style={{ width: `${((run.done + run.failed) / run.total) * 100}%`, background: ACCENT }} />
                   </div>
                   <span className="text-[10.5px]" style={{ color: "var(--color-text3)" }}>{run.max > 1 ? `Up to ${run.max} calls at once - the next lead is dialled as soon as a line frees up.` : "One call at a time - your admin set the limit to 1 call at once."}</span>
                 </>
-              ) : (
+              ) : picked.size > 0 ? (
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] flex-1" style={{ color: "var(--color-text2)" }}><b>{picked.size}</b> selected</span>
                   <button type="button" onClick={() => setPicked(new Set())} title="Clear selection" className="flex p-1.5 rounded-md border-none cursor-pointer" style={{ background: "var(--color-bg3)", color: "var(--color-text3)" }}>
@@ -665,7 +826,7 @@ export default function VoiceInbox() {
                     <IconPhoneCall size={14} /> Call selected
                   </button>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
         </div>

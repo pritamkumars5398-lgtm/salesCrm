@@ -1,13 +1,16 @@
 /**
  * Minimal but correct 5-field cron next-run calculator.
- * Supports `*`, `a`, `a-b`, `a,b,c`, `* /n` and `a-b/n` in every field, and
- * standard day-of-month / day-of-week OR semantics (when both are restricted,
- * the job fires if EITHER matches).
+ * Supports wildcards, lists, ranges, and steps in every field, and standard
+ * day-of-month / day-of-week OR semantics (when both are restricted, the job
+ * fires if EITHER matches).
  *
- * Times are interpreted in the server's local timezone (same as before).
+ * Times are interpreted in Asia/Kolkata (IST) so the Schedules time picker
+ * matches what Indian users expect, regardless of server UTC.
  */
 
-/** Does `value` satisfy one cron field (e.g. "*", "1-5", "0,30", "* /2")? */
+export const CRON_TIMEZONE = process.env.CRON_TIMEZONE || "Asia/Kolkata";
+
+/** Does `value` satisfy one cron field (star, list, range, or step)? */
 function fieldMatches(field: string, value: number, min: number, max: number): boolean {
   for (const part of field.split(",")) {
     let expr = part;
@@ -25,6 +28,7 @@ function fieldMatches(field: string, value: number, min: number, max: number): b
     if (expr !== "*") {
       if (expr.includes("-")) {
         const [a, b] = expr.split("-").map((n) => parseInt(n, 10));
+        if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
         start = a;
         end = b;
       } else {
@@ -42,41 +46,78 @@ function fieldMatches(field: string, value: number, min: number, max: number): b
   return false;
 }
 
-/** Compute the next date a cron expression will fire strictly after `from`. */
-export function computeNextRun(expression: string, from: Date = new Date()): Date {
-  const oneDayLater = () => new Date(from.getTime() + 24 * 60 * 60 * 1000);
-  try {
-    const parts = expression.trim().split(/\s+/);
-    if (parts.length !== 5) throw new Error("expected 5 cron fields");
-    const [minF, hourF, domF, monF, dowF] = parts;
+const DOW_MAP: Record<string, number> = {
+  Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+};
 
-    const next = new Date(from);
-    next.setSeconds(0, 0);
-    next.setMinutes(next.getMinutes() + 1); // never return `from` itself
-
-    const domRestricted = domF !== "*";
-    const dowRestricted = dowF !== "*";
-
-    // Search minute-by-minute up to ~1 year ahead - cheap and always correct.
-    for (let i = 0; i < 366 * 24 * 60; i++) {
-      const dayByDom = fieldMatches(domF, next.getDate(), 1, 31);
-      const dayByDow = fieldMatches(dowF, next.getDay(), 0, 6);
-      // Standard cron: if both day fields are set, either one matching is enough.
-      const dayOk =
-        domRestricted && dowRestricted ? dayByDom || dayByDow : dayByDom && dayByDow;
-
-      if (
-        dayOk &&
-        fieldMatches(minF, next.getMinutes(), 0, 59) &&
-        fieldMatches(hourF, next.getHours(), 0, 23) &&
-        fieldMatches(monF, next.getMonth() + 1, 1, 12)
-      ) {
-        return new Date(next);
-      }
-      next.setMinutes(next.getMinutes() + 1);
-    }
-    return oneDayLater();
-  } catch {
-    return oneDayLater();
+/** Calendar parts of `date` in the cron timezone. */
+export function zonedParts(date: Date, timeZone = CRON_TIMEZONE): {
+  minute: number; hour: number; day: number; month: number; dow: number;
+} {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+    weekday: "short",
+  });
+  const bag: Record<string, string> = {};
+  for (const p of fmt.formatToParts(date)) {
+    if (p.type !== "literal") bag[p.type] = p.value;
   }
+  return {
+    minute: parseInt(bag.minute || "0", 10),
+    hour: parseInt(bag.hour || "0", 10),
+    day: parseInt(bag.day || "1", 10),
+    month: parseInt(bag.month || "1", 10),
+    dow: DOW_MAP[bag.weekday || "Sun"] ?? 0,
+  };
+}
+
+/** True when the expression is a valid 5-field cron string. */
+export function isValidCron(expression: string): boolean {
+  const parts = expression.trim().split(/\s+/);
+  if (parts.length !== 5) return false;
+  // Each field must be non-empty and only use cron characters.
+  return parts.every((p) => /^[\d*,\-\/]+$/.test(p) && p.length > 0);
+}
+
+/** Compute the next date a cron expression will fire strictly after `from` (IST wall clock). */
+export function computeNextRun(expression: string, from: Date = new Date()): Date {
+  const parts = expression.trim().split(/\s+/);
+  if (parts.length !== 5) throw new Error("expected 5 cron fields");
+  if (!isValidCron(expression)) throw new Error("invalid cron expression");
+  const [minF, hourF, domF, monF, dowF] = parts;
+
+  const next = new Date(from);
+  next.setUTCSeconds(0, 0);
+  // Step one minute so we never return `from` itself.
+  next.setTime(next.getTime() + 60_000);
+
+  const domRestricted = domF !== "*";
+  const dowRestricted = dowF !== "*";
+
+  // Search minute-by-minute up to ~1 year ahead - cheap and always correct.
+  for (let i = 0; i < 366 * 24 * 60; i++) {
+    const z = zonedParts(next);
+    const dayByDom = fieldMatches(domF, z.day, 1, 31);
+    const dayByDow = fieldMatches(dowF, z.dow, 0, 6);
+    // Standard cron: if both day fields are set, either one matching is enough.
+    const dayOk =
+      domRestricted && dowRestricted ? dayByDom || dayByDow : dayByDom && dayByDow;
+
+    if (
+      dayOk &&
+      fieldMatches(minF, z.minute, 0, 59) &&
+      fieldMatches(hourF, z.hour, 0, 23) &&
+      fieldMatches(monF, z.month, 1, 12)
+    ) {
+      return new Date(next);
+    }
+    next.setTime(next.getTime() + 60_000);
+  }
+  throw new Error("no next run found within a year");
 }
