@@ -44,13 +44,14 @@ interface Stats {
   todayAnswered: number;
   todayTalkSec: number;
   todayInterested: number;
+  todayCallback: number;
   yesterdayCalls: number;
 }
 
 const EMPTY_STATS: Stats = {
   calls: 0, answered: 0, live: 0, talkSec: 0,
   interested: 0, callback: 0, notInterested: 0,
-  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, todayInterested: 0, yesterdayCalls: 0,
+  todayCalls: 0, todayAnswered: 0, todayTalkSec: 0, todayInterested: 0, todayCallback: 0, yesterdayCalls: 0,
 };
 
 const FILTERS = [
@@ -450,9 +451,10 @@ export default function VoiceInbox() {
   const todayAnswered = stats.todayAnswered ?? 0;
   const todayTalkSec = stats.todayTalkSec ?? 0;
   const todayInterested = stats.todayInterested ?? 0;
+  const todayCallback = stats.todayCallback ?? 0;
   const todayAnswerRate = todayCalls ? Math.round((todayAnswered / todayCalls) * 100) : 0;
 
-  type TodayChip = "calls" | "answered" | "talk" | "interested" | "live";
+  type TodayChip = "calls" | "answered" | "talk" | "interested" | "callback" | "live";
   function openTodayDetails(chip: TodayChip) {
     setSentiment("");
     setGroupId("");
@@ -473,6 +475,9 @@ export default function VoiceInbox() {
     } else if (chip === "interested") {
       setOutcome("interested");
       setFilter("answered");
+    } else if (chip === "callback") {
+      setOutcome("callback");
+      setFilter("answered");
     }
   }
   const chipActive = (chip: TodayChip) => {
@@ -480,6 +485,7 @@ export default function VoiceInbox() {
     if (chip === "calls") return datePreset === "today" && filter === "all" && !outcome;
     if (chip === "answered" || chip === "talk") return datePreset === "today" && filter === "answered" && !outcome;
     if (chip === "interested") return datePreset === "today" && outcome === "interested";
+    if (chip === "callback") return datePreset === "today" && outcome === "callback";
     return false;
   };
 
@@ -498,6 +504,7 @@ export default function VoiceInbox() {
           { id: "answered" as const, label: "Answered", val: `${todayAnswered}${todayCalls ? ` (${todayAnswerRate}%)` : ""}` },
           { id: "talk" as const, label: "Talk time", val: fmtTalkTime(todayTalkSec) },
           { id: "interested" as const, label: "Interested", val: String(todayInterested) },
+          { id: "callback" as const, label: "Callback", val: String(todayCallback) },
         ]).map(({ id, label, val }) => {
           const on = chipActive(id);
           return (

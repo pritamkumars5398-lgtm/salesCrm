@@ -591,9 +591,23 @@ export function isElevenVoiceId(v: unknown): v is string {
 
 const voiceOverrideOk = new Map<string, number>();
 
+/** TTS fields we send per call so each workspace keeps its admin-picked voice and pitch. */
+const TTS_OVERRIDE_FLAGS = {
+  voice_id: true,
+  stability: true,
+  similarity_boost: true,
+  speed: true,
+  model_id: true,
+} as const;
+
+function ttsOverridesReady(tts: Record<string, unknown> | undefined): boolean {
+  if (!tts) return false;
+  return (Object.keys(TTS_OVERRIDE_FLAGS) as (keyof typeof TTS_OVERRIDE_FLAGS)[]).every((k) => tts[k] === true);
+}
+
 /**
- * Let calls pick their own voice on this agent, so each workspace sharing the agent
- * keeps its own voice and nobody's choice changes the agent for the others.
+ * Let calls pick their own voice + pitch on this agent, so each workspace sharing
+ * the agent keeps the admin's choices and nobody's save changes the others.
  * Keeps the agent's other allowed overrides. Remembered for an hour per agent.
  */
 export async function allowVoiceOverride(apiKey: string, agentId: string): Promise<{ ok: boolean; error?: string }> {
@@ -602,7 +616,7 @@ export async function allowVoiceOverride(apiKey: string, agentId: string): Promi
   const r = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`);
   if (r.status !== 200) return { ok: false, error: errorInfo(r).message };
   const cur = r.data?.platform_settings?.overrides?.conversation_config_override || {};
-  if (cur.tts?.voice_id === true) {
+  if (ttsOverridesReady(cur.tts)) {
     voiceOverrideOk.set(agentId, Date.now());
     return { ok: true };
   }
@@ -610,7 +624,7 @@ export async function allowVoiceOverride(apiKey: string, agentId: string): Promi
   const next = {
     ...cur,
     agent: { ...agent, first_message: true, language: true, prompt: { ...(agent.prompt || {}), prompt: true } },
-    tts: { ...(cur.tts || {}), voice_id: true },
+    tts: { ...(cur.tts || {}), ...TTS_OVERRIDE_FLAGS },
   };
   const p = await el(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`, {
     method: "PATCH",

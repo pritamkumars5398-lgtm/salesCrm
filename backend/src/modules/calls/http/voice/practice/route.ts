@@ -5,7 +5,7 @@ import { Types } from "mongoose";
 import { connectDB } from "@/infrastructure/db/connection";
 import { Lead } from "@/infrastructure/db/models/Lead";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-import { getVoiceConfig } from "@/modules/settings/application/settings.service";
+import { getElevenTuning, getVoiceConfig } from "@/modules/settings/application/settings.service";
 import { buildCallInstructions } from "@/modules/calls/application/call-prompt";
 import { getEffectiveVoice, isElevenLabsVoiceId } from "@/modules/settings/application/voice-options.service";
 
@@ -57,11 +57,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "ElevenLabs isn't set up for this workspace (Settings → Voice Calls).", provider: "ElevenLabs" }, { status: 400 });
   }
 
-  // This workspace's voice goes with the session (like phone calls), so other
-  // workspaces sharing the agent keep theirs. Only sent once the agent allows it.
-  const ownVoice = isElevenLabsVoiceId(voice.voiceId) && voice.voiceId === cfg.voiceId
-    && (await allowVoiceOverride(cfg.elevenLabsApiKey, cfg.elevenLabsAgentId).catch(() => ({ ok: false }))).ok
-    ? voice.voiceId : "";
+  // Workspace voice + pitch go with the session (like phone calls). Only sent once the agent allows overrides.
+  const overridesOk = (await allowVoiceOverride(cfg.elevenLabsApiKey, cfg.elevenLabsAgentId).catch(() => ({ ok: false }))).ok;
+  const ownVoice = overridesOk && isElevenLabsVoiceId(voice.voiceId) && voice.voiceId === cfg.voiceId ? voice.voiceId : "";
+  const tuning = await getElevenTuning(access.agentId);
+  const ttsOverride: Record<string, unknown> = overridesOk
+    ? {
+        stability: tuning.stability,
+        similarity_boost: tuning.similarity,
+        speed: tuning.speed,
+        ...(ownVoice ? { voice_id: ownVoice } : {}),
+        ...(tuning.ttsModel ? { model_id: tuning.ttsModel } : {}),
+      }
+    : {};
 
   const res = await fetch(
     `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(cfg.elevenLabsAgentId)}`,
@@ -95,7 +103,7 @@ export async function POST(req: Request) {
       },
       conversation_config_override: {
         agent: agentOverride,
-        ...(ownVoice ? { tts: { voice_id: ownVoice } } : {}),
+        ...(Object.keys(ttsOverride).length ? { tts: ttsOverride } : {}),
       },
     },
     preview: { greeting: firstMessage, prompt, leadName: lead?.fullName || "Sample lead" },

@@ -210,6 +210,12 @@ export async function placeAiCall(opts: {
     if (voiceError) return { ok: false, status: 400, error: voiceError };
   }
 
+  // Ensure the agent accepts per-call voice + pitch overrides (admin picks in Channels → Voice).
+  if (cfg.voiceProvider !== "Google Gemini" && cfg.elevenLabsApiKey && cfg.elevenLabsAgentId) {
+    const { allowVoiceOverride } = await import("@/modules/calls/application/elevenlabs.service");
+    await allowVoiceOverride(cfg.elevenLabsApiKey, cfg.elevenLabsAgentId).catch(() => null);
+  }
+
   if (!isTest) {
     const windowError = automated ? automatedCallWindowError(cfg) : outsideCallWindow(cfg);
     if (windowError) return { ok: false, status: 400, error: windowError };

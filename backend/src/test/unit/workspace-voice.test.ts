@@ -23,7 +23,7 @@ describe("each workspace keeps its own call voice", () => {
     expect(isElevenVoiceId("")).toBe(false);
   });
 
-  it("allows a per-call voice and keeps the agent's other overrides", async () => {
+  it("allows a per-call voice and pitch and keeps the agent's other overrides", async () => {
     const calls = stubEleven({
       platform_settings: { overrides: { custom_llm_extra_body: true, conversation_config_override: { agent: { first_message: true, prompt: { prompt: true } } } } },
     });
@@ -33,18 +33,37 @@ describe("each workspace keeps its own call voice", () => {
     const o = patch.body.platform_settings.overrides;
     expect(o.custom_llm_extra_body).toBe(true);
     expect(o.conversation_config_override.tts.voice_id).toBe(true);
+    expect(o.conversation_config_override.tts.stability).toBe(true);
+    expect(o.conversation_config_override.tts.similarity_boost).toBe(true);
+    expect(o.conversation_config_override.tts.speed).toBe(true);
+    expect(o.conversation_config_override.tts.model_id).toBe(true);
     expect(o.conversation_config_override.agent.prompt.prompt).toBe(true);
     expect(o.conversation_config_override.agent.language).toBe(true);
     // never touches the agent's own voice
     expect(patch.body.conversation_config).toBeUndefined();
   });
 
-  it("does not change an agent that already allows it, and remembers", async () => {
-    const calls = stubEleven({ platform_settings: { overrides: { conversation_config_override: { tts: { voice_id: true } } } } });
+  it("does not change an agent that already allows voice+pitch, and remembers", async () => {
+    const calls = stubEleven({
+      platform_settings: {
+        overrides: {
+          conversation_config_override: {
+            tts: { voice_id: true, stability: true, similarity_boost: true, speed: true, model_id: true },
+          },
+        },
+      },
+    });
     expect((await allowVoiceOverride("key", "agent_two")).ok).toBe(true);
     expect((await allowVoiceOverride("key", "agent_two")).ok).toBe(true);
     expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
     expect(calls).toHaveLength(1);
+  });
+
+  it("upgrades an agent that only allowed voice_id so pitch can be sent too", async () => {
+    const calls = stubEleven({ platform_settings: { overrides: { conversation_config_override: { tts: { voice_id: true } } } } });
+    expect((await allowVoiceOverride("key", "agent_upgrade")).ok).toBe(true);
+    const patch = calls.find((c) => c.method === "PATCH")!;
+    expect(patch.body.platform_settings.overrides.conversation_config_override.tts.stability).toBe(true);
   });
 
   it("reports when ElevenLabs refuses", async () => {

@@ -193,6 +193,15 @@ async function loadSettings(agentId) {
     { id: "PLIVO_AUTH_ID", token: "PLIVO_AUTH_TOKEN" },
     env,
   );
+  const clamp01 = (v, fallback) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
+  };
+  const clampSpeed = (v, fallback) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.min(1.2, Math.max(0.7, n)) : fallback;
+  };
+  const ttsModel = String(m.elevenTtsModel || "").trim();
   return {
     voiceProvider,
     geminiApiKey: m.geminiApiKey || env("GEMINI_API_KEY"),
@@ -203,9 +212,13 @@ async function loadSettings(agentId) {
     plivoAuthToken: plivo.token,
     elevenAgentId: eleven.agent,
     elevenApiKey: eleven.key,
-    // This workspace's own voice. Sent with each call, so workspaces sharing one
-    // ElevenLabs agent each keep their own voice.
+    // This workspace's own voice + pitch. Sent with each call, so workspaces sharing one
+    // ElevenLabs agent each keep the admin's choices.
     elevenVoiceId: /^[A-Za-z0-9]{20}$/.test(String(m.voiceId || "").trim()) ? String(m.voiceId).trim() : "",
+    elevenStability: clamp01(m.elevenStability, 0.8),
+    elevenSimilarity: clamp01(m.elevenSimilarity, 0.61),
+    elevenSpeed: clampSpeed(m.elevenSpeed, 1),
+    elevenTtsModel: ttsModel === "eleven_flash_v2_5" || ttsModel === "eleven_turbo_v2_5" ? ttsModel : "",
     callScript: String(m.callScript || "").trim(),
     callGreeting: String(m.callGreeting || "").trim(),
     language: ["Hindi", "Hinglish", "English"].includes(m.callLanguage) ? m.callLanguage : "",
@@ -484,12 +497,19 @@ async function handlePlivoStream(plivoWs, req) {
       if (overrideLevel > 1 && speechLang) agent.language = speechLang;
       payload.conversation_config_override = { agent };
     }
-    // The workspace's own voice. Saving a voice allows this on the agent; an agent that
-    // still refuses ("Override for field 'voice_id' is not allowed") gets one retry
-    // without it, so the call goes ahead in the agent's own voice instead of failing.
-    voiceSent = sendVoice;
-    if (sendVoice) {
-      payload.conversation_config_override = { ...(payload.conversation_config_override || {}), tts: { voice_id: cfg.elevenVoiceId } };
+    // Workspace voice + pitch from admin settings. Saving a voice allows these on the
+    // agent; if ElevenLabs still refuses a field, we retry without TTS overrides so the
+    // call continues (agent defaults) instead of failing the whole session.
+    voiceSent = sendVoice || cfg.elevenStability != null || cfg.elevenSimilarity != null;
+    if (voiceSent) {
+      const tts = {
+        stability: cfg.elevenStability,
+        similarity_boost: cfg.elevenSimilarity,
+        speed: cfg.elevenSpeed,
+      };
+      if (sendVoice) tts.voice_id = cfg.elevenVoiceId;
+      if (cfg.elevenTtsModel) tts.model_id = cfg.elevenTtsModel;
+      payload.conversation_config_override = { ...(payload.conversation_config_override || {}), tts };
     }
     return payload;
   }
@@ -715,9 +735,14 @@ async function handlePlivoStream(plivoWs, req) {
     ws.on("close", (code, reasonBuf) => {
       if (ws !== elevenWs || finished) return;
       const reason = (reasonBuf && reasonBuf.toString()) || lastError || `code ${code}`;
-      if (!agentSpoke && voiceSent && !elevenReady && /voice_id|override/i.test(reason) && elevenAttempts < 3) {
-        console.warn(`[TelephonyBridge] Agent refused this workspace's voice (${reason}) - retrying with the agent's own voice.`);
+      if (!agentSpoke && voiceSent && !elevenReady && /voice_id|override|stability|similarity|model_id|speed/i.test(reason) && elevenAttempts < 3) {
+        console.warn(`[TelephonyBridge] Agent refused this workspace's voice/pitch (${reason}) - retrying with the agent's own TTS.`);
         sendVoice = false;
+        // Drop pitch overrides too so a refused stability/model field can't loop the session.
+        cfg.elevenStability = undefined;
+        cfg.elevenSimilarity = undefined;
+        cfg.elevenSpeed = undefined;
+        cfg.elevenTtsModel = "";
         connectEleven();
         return;
       }
