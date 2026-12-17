@@ -9,6 +9,7 @@ import CallConvo, { CALL_STATUS_META, ACTIVE_CALL_STATUSES, fmtDuration, display
 import { formatTimestamp } from "@/components/inbox/InboxLeadList";
 import GroupFilterSelect from "@/components/leads/GroupFilterSelect";
 import CallStopAlert from "@/components/calls/CallStopAlert";
+import LeadDetailPanel from "@/components/ui/LeadDetailPanel";
 
 const ACCENT = "#f5a623";
 
@@ -115,8 +116,9 @@ function callPreview(c: LastCall): string {
 }
 
 export default function VoiceInbox() {
-  const { activeAgent, showToast } = useAppStore();
+  const { activeAgent, showToast, leads } = useAppStore();
   const agentId = activeAgent?._id;
+  const [detailLeadOpen, setDetailLeadOpen] = useState(false);
 
   const [rows, setRows] = useState<CalledRow[]>([]);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
@@ -492,7 +494,15 @@ export default function VoiceInbox() {
   return (
     <div className="flex flex-col h-full" style={{ background: "var(--color-bg2)" }}>
       {/* Header: today's stats + filters */}
-      <div className="flex items-center gap-2 px-4 border-b flex-shrink-0 overflow-x-auto" style={{ borderColor: "var(--color-bg4)", height: 52 }}>
+      <div
+        className="flex items-center gap-2 px-4 border-b flex-shrink-0 overflow-x-auto"
+        style={{ borderColor: "var(--color-bg4)", height: 52 }}
+        onWheel={(e) => {
+          if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }
+        }}
+      >
         <span className="flex items-center gap-1.5 text-[12.5px] font-semibold px-3 rounded-[9px] flex-shrink-0" style={{ height: 34, background: `${ACCENT}1f`, color: ACCENT }}>
           <IconPhone size={15} /> Voice calls
         </span>
@@ -636,7 +646,7 @@ export default function VoiceInbox() {
             </div>
 
             {/* Status pills */}
-            <div className="flex gap-1 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+            <div className="flex flex-wrap gap-1">
               {FILTERS.map(({ id, label }) => (
                 <button
                   key={id}
@@ -836,8 +846,9 @@ export default function VoiceInbox() {
           {selectedLead ? (
             <CallConvo
               key={selectedLead._id}
-              lead={selectedLead}
+              lead={leads.find((l) => l._id === selectedLead._id) ?? selectedLead}
               refreshKey={refreshKey}
+              onOpenLeadDetails={() => setDetailLeadOpen(true)}
               onCallStarted={() => {
                 // it's been called now: take it off "Not called" right away
                 const id = selectedLead._id;
@@ -858,6 +869,13 @@ export default function VoiceInbox() {
           )}
         </div>
       </div>
+      {detailLeadOpen && selectedLead && (
+        <LeadDetailPanel
+          lead={leads.find((l) => l._id === selectedLead._id) ?? selectedLead}
+          hideCallButtons
+          onClose={() => setDetailLeadOpen(false)}
+        />
+      )}
     </div>
   );
 }

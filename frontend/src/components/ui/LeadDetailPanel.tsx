@@ -61,10 +61,12 @@ const labelStyle: React.CSSProperties = {
 interface Props {
   lead: Lead;
   onClose: () => void;
-  onStartOutreach: (lead: Lead) => void;
+  onStartOutreach?: (lead: Lead) => void;
+  /** Hide AI Call / Dial buttons when opened from the Call Inbox (which already has Call now) */
+  hideCallButtons?: boolean;
 }
 
-export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Props) {
+export default function LeadDetailPanel({ lead, onClose, onStartOutreach, hideCallButtons = false }: Props) {
   const { openDrawer, updateLead, showToast, activeAgent } = useAppStore();
   const [visible, setVisible] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -321,7 +323,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
             {isEditing ? "Edit Lead details" : "Lead details"}
           </p>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {!isEditing && lead.phone && (
+            {!hideCallButtons && !isEditing && lead.phone && (
               <>
                 <button
                   onClick={() => handleCall("ai_call")}
@@ -955,7 +957,7 @@ export default function LeadDetailPanel({ lead, onClose, onStartOutreach }: Prop
                 return (
                   <div style={{ marginBottom: 8 }}>
                     <button
-                      onClick={() => { if (!noContact) { onStartOutreach(lead); handleClose(); } }}
+                      onClick={() => { if (!noContact) { onStartOutreach?.(lead); handleClose(); } }}
                       disabled={noContact}
                       title={noContact ? "Add email or phone before starting outreach" : undefined}
                       style={{

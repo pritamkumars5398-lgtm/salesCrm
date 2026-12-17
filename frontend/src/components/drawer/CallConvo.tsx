@@ -3,7 +3,7 @@ import FriendlyErrorText from "@/components/ui/FriendlyErrorText";
 import { crmFetch } from "@/lib/api/client";
 import { useCallback, useEffect, useState } from "react";
 import {
-  IconPhone, IconPhoneCall, IconPhoneOff, IconMicrophone, IconBrandWhatsapp, IconChevronDown, IconChevronRight, IconAlertTriangle, IconLoader2, IconBookmark, IconBookmarkFilled,
+  IconPhone, IconPhoneCall, IconPhoneOff, IconMicrophone, IconBrandWhatsapp, IconChevronDown, IconChevronRight, IconAlertTriangle, IconLoader2, IconBookmark, IconBookmarkFilled, IconUser,
 } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import type { Lead, CallRecord, CallStatus } from "@/store/types";
@@ -18,6 +18,8 @@ interface Props {
   refreshKey: number;
   /** called after a call was successfully dispatched */
   onCallStarted?: () => void;
+  /** open the lead details / notes / edit drawer */
+  onOpenLeadDetails?: () => void;
 }
 
 export const ACTIVE_CALL_STATUSES: CallStatus[] = ["queued", "ringing", "in_progress"];
@@ -90,7 +92,7 @@ function useNow(enabled: boolean) {
   return now;
 }
 
-export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
+export default function CallConvo({ lead, refreshKey, onCallStarted, onOpenLeadDetails }: Props) {
   const { showToast, updateLead, activeAgent, askConfirm } = useAppStore();
   const [calls, setCalls] = useState<CallRecord[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -234,6 +236,16 @@ export default function CallConvo({ lead, refreshKey, onCallStarted }: Props) {
           >
             <IconMicrophone size={14} /> Practice
           </button>
+          {onOpenLeadDetails && (
+            <button
+              type="button"
+              onClick={onOpenLeadDetails}
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-bg4 px-3 py-1.5 text-[12px] font-semibold text-text2 flex-shrink-0 hover:bg-bg3 cursor-pointer"
+              title="View lead details, notes, history, and edit"
+            >
+              <IconUser size={14} /> Details
+            </button>
+          )}
         </div>
         {practicing && <PracticeCallModal leadId={lead._id} leadName={lead.fullName || lead.company || "this lead"} onClose={() => setPracticing(false)} />}
 
