@@ -6,6 +6,7 @@ import { PLANS, type PlanId, type Plan, type PlanLimits } from "@/lib/plans";
 import { apiFetch, apiGet, apiPost } from "@/lib/api/client";
 import { openRazorpayCheckout, type CheckoutOrder } from "@/lib/razorpay-checkout";
 import TopUpPacks from "@/components/billing/TopUpPacks";
+import CreditCalculator, { SERVICE_COLORS, type PricingConfigPayload } from "@/components/billing/CreditCalculator";
 import { USAGE_CHANGED_EVENT } from "@/lib/topup-checkout";
 import type { TopUpCredits } from "@/lib/topups";
 import PlanStatusBanner, { type BillingPlan } from "@/components/billing/PlanStatusBanner";
@@ -43,7 +44,17 @@ interface UsageData {
     monthlyLeft: number;
     purchasedCredits: number;
     available: number;
+    rates?: Record<string, number>;
+    breakdown?: {
+      calls: number;
+      whatsapp: number;
+      leads: number;
+      email: number;
+      sms: number;
+      assistant: number;
+    };
   };
+  pricing?: PricingConfigPayload;
   canBuy?: boolean;
 }
 
@@ -81,7 +92,7 @@ function UsageMeter({ label, used, limit, color, extra = 0 }: { label: string; u
 }
 
 function PlanCard({
-  planId, currentPlanId, onSelect, busy, canPay, paymentsEnabled, isFake,
+  planId, currentPlanId, onSelect, busy, canPay, paymentsEnabled, isFake, dynPlan,
 }: {
   planId: PlanId;
   currentPlanId: PlanId;
@@ -90,8 +101,10 @@ function PlanCard({
   canPay: boolean;
   paymentsEnabled: boolean;
   isFake?: boolean;
+  dynPlan?: { name: string; priceINR: number; creditsPerMonth: number };
 }) {
-  const plan = PLANS[planId];
+  const basePlan = PLANS[planId];
+  const plan = dynPlan ? { ...basePlan, name: dynPlan.name, priceINR: dynPlan.priceINR, creditsPerMonth: dynPlan.creditsPerMonth } : basePlan;
   const Icon = PLAN_ICONS[planId];
   const isCurrent = planId === currentPlanId;
   const isDowngrade = Object.keys(PLANS).indexOf(planId) < Object.keys(PLANS).indexOf(currentPlanId);
@@ -304,7 +317,7 @@ export default function Plans() {
   const limits = data.plan.limits;
 
   return (
-    <div style={{ maxWidth: 900, padding: "28px 28px 60px" }}>
+    <div style={{ width: "100%", maxWidth: 1120, margin: "0 auto", padding: "24px 24px 60px", boxSizing: "border-box" }}>
       <div style={{ marginBottom: 28 }}>
         <p style={{ fontSize: 13, color: "var(--color-text3)", margin: 0 }}>
           {new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })} usage
@@ -362,44 +375,179 @@ export default function Plans() {
             <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>
               {(data.plan as { creditsPerMonth?: number }).creditsPerMonth?.toLocaleString("en-IN")
                 ?? plan.creditsPerMonth.toLocaleString("en-IN")}{" "}
-              credits / month · AI call 20/min · WhatsApp 1/msg · Email 1/msg
+              credits / month · AI call {data.wallet?.rates?.callMinute ?? 20}/min · WhatsApp {data.wallet?.rates?.whatsappMessage ?? 1}/msg · Email {data.wallet?.rates?.email ?? 1}/msg
             </p>
           </div>
         </div>
-        {data.wallet && (
-          <div style={{ marginBottom: 16 }}>
-            <UsageMeter
-              label="Credits this month"
-              used={data.wallet.monthlyUsed}
-              extra={data.wallet.purchasedCredits}
-              limit={data.wallet.monthlyGrant}
-              color={plan.color}
-            />
-            <p style={{ fontSize: 11.5, color: "var(--color-text3)", margin: "6px 0 0" }}>
-              {data.wallet.available.toLocaleString("en-IN")} available
-              {data.wallet.purchasedCredits > 0
-                ? ` (${data.wallet.purchasedCredits.toLocaleString("en-IN")} from purchased packs)`
-                : ""}
-              {(usage.callMinutes ?? 0) > 0
-                ? ` · ${usage.callMinutes} call min used`
-                : ""}
-            </p>
-          </div>
-        )}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px 28px" }}>
-          <UsageMeter label="Leads (activity)" used={usage.leadsScraped} extra={0} limit={limits.leadsPerMonth} color={plan.color} />
-          <UsageMeter label="WhatsApp (activity)" used={usage.messagesSent} extra={0} limit={limits.messagesPerMonth} color={plan.color} />
-          <UsageMeter label="AI calls (activity)" used={usage.callsMade} extra={0} limit={limits.callsPerMonth} color={plan.color} />
-          <UsageMeter label="Emails (activity)" used={usage.emailsSent} extra={0} limit={limits.emailsPerMonth} color={plan.color} />
+        {data.wallet && (() => {
+          const w = data.wallet;
+          const totalPool = Math.max(1, w.monthlyGrant + w.purchasedCredits);
+          const bd = w.breakdown ?? { calls: 0, whatsapp: 0, leads: 0, email: 0, sms: 0, assistant: 0 };
+          const segments = [
+            { key: "calls", label: "AI Calls", credits: bd.calls, detail: `${usage.callMinutes ?? 0} min`, color: SERVICE_COLORS.calls },
+            { key: "whatsapp", label: "WhatsApp", credits: bd.whatsapp, detail: `${usage.messagesSent} msgs`, color: SERVICE_COLORS.whatsapp },
+            { key: "leads", label: "Leads", credits: bd.leads, detail: `${usage.leadsScraped} leads`, color: SERVICE_COLORS.leads },
+            { key: "email", label: "Email", credits: bd.email, detail: `${usage.emailsSent} emails`, color: SERVICE_COLORS.email },
+            { key: "assistant", label: "AI Assistant", credits: bd.assistant, detail: `${Math.ceil((usage.assistantTokens ?? 0) / 1000)}k tokens`, color: SERVICE_COLORS.assistant },
+          ];
+          const sumBreakdown = segments.reduce((a, s) => a + s.credits, 0);
+          return (
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+                <span style={{ fontSize: 12.5, color: "var(--color-text2)", fontWeight: 700 }}>
+                  Total Credits (Shared Pool)
+                </span>
+                <span style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--color-text2)" }}>
+                  <strong style={{ color: "var(--color-text)" }}>{w.available.toLocaleString("en-IN")}</strong> remaining / {totalPool.toLocaleString("en-IN")} total
+                </span>
+              </div>
+              <div style={{ height: 10, borderRadius: 999, background: "var(--color-bg3)", overflow: "hidden", display: "flex" }}>
+                {segments.map((s) => {
+                  const pct = (s.credits / totalPool) * 100;
+                  if (pct <= 0) return null;
+                  return (
+                    <div
+                      key={s.key}
+                      title={`${s.label}: ${s.credits.toLocaleString("en-IN")} credits (${s.detail})`}
+                      style={{ width: `${Math.min(100, pct)}%`, background: s.color, height: "100%", transition: "width 0.4s ease" }}
+                    />
+                  );
+                })}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", marginTop: 10 }}>
+                {segments.map((s) => (
+                  <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--color-text2)" }}>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: s.color, display: "inline-block" }} />
+                    <span>{s.label}:</span>
+                    <strong style={{ fontFamily: "var(--font-mono)", color: "var(--color-text)" }}>{s.credits.toLocaleString("en-IN")} CRD</strong>
+                    <span style={{ color: "var(--color-text3)" }}>({s.detail})</span>
+                  </span>
+                ))}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--color-text2)", marginLeft: "auto" }}>
+                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-bg4)", display: "inline-block" }} />
+                  <span>Remaining:</span>
+                  <strong style={{ fontFamily: "var(--font-mono)", color: "var(--color-primary)" }}>{w.available.toLocaleString("en-IN")} credits</strong>
+                </span>
+              </div>
+              {sumBreakdown === 0 && w.monthlyUsed > 0 && (
+                <p style={{ fontSize: 11, color: "var(--color-text3)", margin: "6px 0 0" }}>
+                  {w.monthlyUsed.toLocaleString("en-IN")} credits used this month.
+                </p>
+              )}
+            </div>
+          );
+        })()}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          {[
+            {
+              label: "Leads fetched",
+              used: usage.leadsScraped.toLocaleString("en-IN"),
+              credits: data.wallet?.breakdown?.leads ?? 0,
+              rate: `${data.wallet?.rates?.lead ?? 2} CRD / lead`,
+              disabled: limits.leadsPerMonth === 0,
+            },
+            {
+              label: "WhatsApp messages",
+              used: usage.messagesSent.toLocaleString("en-IN"),
+              credits: data.wallet?.breakdown?.whatsapp ?? 0,
+              rate: `${data.wallet?.rates?.whatsappMessage ?? 1} CRD / msg`,
+              disabled: limits.messagesPerMonth === 0,
+            },
+            {
+              label: "AI calls",
+              used: `${usage.callsMade.toLocaleString("en-IN")} calls · ${usage.callMinutes ?? 0} min`,
+              credits: data.wallet?.breakdown?.calls ?? 0,
+              rate: `${data.wallet?.rates?.callMinute ?? 20} CRD / min`,
+              disabled: limits.callsPerMonth === 0,
+            },
+            {
+              label: "Emails",
+              used: usage.emailsSent.toLocaleString("en-IN"),
+              credits: data.wallet?.breakdown?.email ?? 0,
+              rate: `${data.wallet?.rates?.email ?? 1} CRD / email`,
+              disabled: limits.emailsPerMonth === 0,
+            },
+            {
+              label: "AI assistant (LLM)",
+              used: `${(usage.assistantTokens ?? 0).toLocaleString("en-IN")} tokens`,
+              credits: data.wallet?.breakdown?.assistant ?? 0,
+              rate: `${data.wallet?.rates?.assistant1k ?? 1} CRD / 1k tokens`,
+              disabled: limits.assistantTokensPerMonth === 0,
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "var(--color-bg3)",
+                border: "1px solid var(--color-bg4)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--color-text2)" }}>{item.label}</span>
+                <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: item.disabled ? "var(--color-red)" : "var(--color-text3)" }}>
+                  {item.disabled ? "Disabled" : item.rate}
+                </span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, fontFamily: "var(--font-mono)", color: "var(--color-text)" }}>
+                  {item.used}
+                </span>
+                <span style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", color: "var(--color-text3)" }}>
+                  {item.credits.toLocaleString("en-IN")} CRD
+                </span>
+              </div>
+            </div>
+          ))}
           {SMS_COMING_SOON ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <span style={{ fontSize: 12, color: "var(--color-text2)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>SMS <SoonBadge label="Coming soon" /></span>
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "var(--color-bg3)",
+                border: "1px solid var(--color-bg4)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              <span style={{ fontSize: 12, color: "var(--color-text2)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+                SMS <SoonBadge label="Coming soon" />
+              </span>
               <span style={{ fontSize: 11, color: "var(--color-text3)" }}>Text messages to leads are on the way.</span>
             </div>
           ) : (
-            <UsageMeter label="SMS (activity)" used={usage.smsSent} extra={0} limit={limits.smsPerMonth} color={plan.color} />
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "var(--color-bg3)",
+                border: "1px solid var(--color-bg4)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--color-text2)" }}>SMS</span>
+                <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: "var(--color-text3)" }}>
+                  {data.wallet?.rates?.sms ?? 2} CRD / SMS
+                </span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, fontFamily: "var(--font-mono)", color: "var(--color-text)" }}>
+                  {usage.smsSent.toLocaleString("en-IN")}
+                </span>
+                <span style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", color: "var(--color-text3)" }}>
+                  {(data.wallet?.breakdown?.sms ?? 0).toLocaleString("en-IN")} CRD
+                </span>
+              </div>
+            </div>
           )}
-          <UsageMeter label="AI assistant tokens" used={usage.assistantTokens ?? 0} extra={0} limit={limits.assistantTokensPerMonth ?? -1} color={plan.color} />
         </div>
       </div>
 
@@ -412,15 +560,26 @@ export default function Plans() {
           <p style={{ fontSize: 12.5, color: "var(--color-text3)", margin: "0 0 14px" }}>
             One shared wallet for calls (per minute), WhatsApp, email, leads, and assistant. Purchased credits never expire.
           </p>
-          <TopUpPacks credits={data.credits} canBuy={!!data.canBuy && !!billing?.enabled} onBought={load} />
+          <TopUpPacks
+            credits={data.credits}
+            canBuy={!!data.canBuy && !!billing?.enabled}
+            onBought={load}
+            packs={data.pricing?.topUpPacks}
+            rates={data.pricing?.creditRates}
+          />
         </div>
       )}
+
+      {/* Credit Calculator */}
+      <div style={{ marginBottom: 32 }}>
+        <CreditCalculator config={data.pricing} />
+      </div>
 
       {/* Plan cards */}
       <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--color-text3)", marginBottom: 14 }}>
         Choose a plan
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
         {(Object.keys(PLANS) as PlanId[]).map((id) => (
           <PlanCard
             key={id}
@@ -431,6 +590,7 @@ export default function Plans() {
             canPay={billing?.canPay ?? false}
             paymentsEnabled={billing?.enabled ?? false}
             isFake={billing?.mode === "fake"}
+            dynPlan={data.pricing?.plans?.[id]}
           />
         ))}
       </div>

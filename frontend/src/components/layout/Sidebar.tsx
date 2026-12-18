@@ -13,6 +13,8 @@ import { useAppStore } from "@/store/useAppStore";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import type { Page } from "@/store/types";
 import { PLANS, type PlanId } from "@/lib/plans";
+import { SERVICE_COLORS } from "@/components/billing/CreditCalculator";
+import { USAGE_CHANGED_EVENT } from "@/lib/topup-checkout";
 import { isComingSoonChannel, COMING_SOON_LABEL } from "@/lib/constants/coming-soon";
 
 const NAV_ITEMS: { id: Page; label: string; Icon: React.ElementType }[] = [
@@ -27,8 +29,16 @@ const NAV_ITEMS: { id: Page; label: string; Icon: React.ElementType }[] = [
 
 interface MiniUsage {
   planId: PlanId;
-  leadsScraped: number;
-  leadsLimit: number;
+  creditsUsed: number;
+  creditsTotal: number;
+  creditsAvailable: number;
+  breakdown: {
+    calls: number;
+    whatsapp: number;
+    leads: number;
+    email: number;
+    assistant: number;
+  };
 }
 
 const OUTREACH_CHANNELS = [
@@ -153,6 +163,7 @@ export default function Sidebar() {
   }
 
   const [miniUsage, setMiniUsage]     = useState<MiniUsage | null>(null);
+  const [creditSummaryOpen, setCreditSummaryOpen] = useState(false);
   const [outreach, setOutreach]       = useState<Record<string, string>>({});
   // Customer-safe channel states (the settings API hides provider ids such as the WhatsApp session).
   const [channelStates, setChannelStates] = useState<Record<string, string>>({});
@@ -162,14 +173,33 @@ export default function Sidebar() {
   // ── All existing data fetches preserved exactly ──────────────
   useEffect(() => {
     if (!activeAgent) return;
-    crmFetch(`/api/usage?agentId=${activeAgent._id}`)
-      .then((r) => r.json())
-      .then((d) => setMiniUsage({
-        planId: d.planId,
-        leadsScraped: d.usage?.leadsScraped ?? 0,
-        leadsLimit: d.plan?.limits?.leadsPerMonth ?? 25,
-      }))
-      .catch(() => {});
+    const loadUsage = () => {
+      crmFetch(`/api/usage?agentId=${activeAgent._id}`)
+        .then((r) => r.json())
+        .then((d) => {
+          const w = d.wallet;
+          const total = w ? (w.monthlyGrant + w.purchasedCredits) : (d.plan?.creditsPerMonth ?? 500);
+          const used = w ? w.monthlyUsed : (d.usage?.creditsUsed ?? 0);
+          const available = w ? w.available : Math.max(0, total - used);
+          const bd = w?.breakdown ?? { calls: 0, whatsapp: 0, leads: 0, email: 0, assistant: 0 };
+          setMiniUsage({
+            planId: d.planId,
+            creditsUsed: used,
+            creditsTotal: total,
+            creditsAvailable: available,
+            breakdown: {
+              calls: bd.calls ?? 0,
+              whatsapp: bd.whatsapp ?? 0,
+              leads: bd.leads ?? 0,
+              email: bd.email ?? 0,
+              assistant: bd.assistant ?? 0,
+            },
+          });
+        })
+        .catch(() => {});
+    };
+    loadUsage();
+    window.addEventListener(USAGE_CHANGED_EVENT, loadUsage);
     crmFetch(`/api/settings?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => setOutreach(d))
@@ -187,6 +217,7 @@ export default function Sidebar() {
       .then((r) => r.json())
       .then((d) => setLiveInOutreach(d.stats?.inOutreach ?? 0))
       .catch(() => {});
+    return () => window.removeEventListener(USAGE_CHANGED_EVENT, loadUsage);
   }, [activeAgent?._id]);
 
   useEffect(() => {
@@ -211,10 +242,10 @@ export default function Sidebar() {
   const outreachPct     = totalLeadCount > 0 ? Math.round((inOutreachCount / totalLeadCount) * 100) : 0;
   const leadCount       = activeAgent ? activeAgent.leadCount : 0;
   const planColor       = miniUsage ? PLANS[miniUsage.planId].color : "var(--color-primary-light)";
-  const usagePct        = miniUsage && miniUsage.leadsLimit !== -1
-    ? Math.min(100, Math.round((miniUsage.leadsScraped / miniUsage.leadsLimit) * 100))
+  const usagePct        = miniUsage && miniUsage.creditsTotal > 0
+    ? Math.min(100, Math.round((miniUsage.creditsUsed / miniUsage.creditsTotal) * 100))
     : 0;
-  const nearLimit = usagePct >= 80;
+  const nearLimit = miniUsage ? miniUsage.creditsAvailable <= miniUsage.creditsTotal * 0.2 : false;
 
   const collapsed = sidebarCollapsed && !isMobile;
   const sidebarWidth = collapsed ? 68 : 248;
@@ -539,63 +570,165 @@ export default function Sidebar() {
         )}
       </div>
 
-      {miniUsage && !collapsed && (
-        <div
-          style={{
-            padding: "10px 12px 12px",
-            borderTop: "1px solid color-mix(in srgb, var(--color-bg4) 45%, transparent)",
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-            <span style={{ fontSize: 10.5, fontWeight: 500, color: "var(--color-text3)", letterSpacing: "0.02em" }}>
-              Monthly quota
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
-                fontFamily: "var(--font-mono)",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {miniUsage.leadsScraped}/{miniUsage.leadsLimit === -1 ? "∞" : miniUsage.leadsLimit}
-            </span>
-          </div>
-          <div style={{ height: 3, borderRadius: 99, background: "var(--color-bg3)", overflow: "hidden" }}>
-            <div
-              style={{
-                height: "100%",
-                width: miniUsage.leadsLimit === -1 ? "5%" : `${usagePct}%`,
-                borderRadius: 99,
-                background: nearLimit ? "var(--color-red)" : planColor,
-                transition: "width 0.4s ease",
-              }}
-            />
-          </div>
-          {nearLimit && (
+      {miniUsage && !collapsed && (() => {
+        const total = Math.max(1, miniUsage.creditsTotal);
+        const segs = [
+          { label: "Calls", cr: miniUsage.breakdown.calls, color: SERVICE_COLORS.calls },
+          { label: "WhatsApp", cr: miniUsage.breakdown.whatsapp, color: SERVICE_COLORS.whatsapp },
+          { label: "Leads", cr: miniUsage.breakdown.leads, color: SERVICE_COLORS.leads },
+          { label: "Email", cr: miniUsage.breakdown.email, color: SERVICE_COLORS.email },
+          { label: "Assistant", cr: miniUsage.breakdown.assistant, color: SERVICE_COLORS.assistant },
+        ];
+        const sumSegs = segs.reduce((a, s) => a + s.cr, 0);
+        return (
+          <div
+            onMouseEnter={() => setCreditSummaryOpen(true)}
+            onMouseLeave={() => setCreditSummaryOpen(false)}
+            style={{
+              position: "relative",
+              padding: "10px 12px 12px",
+              borderTop: "1px solid color-mix(in srgb, var(--color-bg4) 45%, transparent)",
+              flexShrink: 0,
+            }}
+          >
+            {creditSummaryOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: "calc(100% + 6px)",
+                  left: 10,
+                  right: 10,
+                  zIndex: 60,
+                  borderRadius: 12,
+                  padding: "12px",
+                  background: "var(--color-bg2)",
+                  border: "1px solid var(--color-bg4)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.22)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text3)" }}>
+                    Credit Summary
+                  </span>
+                  <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--color-primary)" }}>
+                    {miniUsage.creditsAvailable.toLocaleString("en-IN")} left
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
+                  {segs.map((s) => (
+                    <div key={s.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11.5 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--color-text2)" }}>
+                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.color }} />
+                        {s.label}
+                      </span>
+                      <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600, color: "var(--color-text)" }}>
+                        {s.cr.toLocaleString("en-IN")} CRD
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/plans/${activeAgent?._id || "default"}`)}
+                  style={{
+                    width: "100%",
+                    padding: "6px 8px",
+                    borderRadius: 8,
+                    border: "1px solid var(--color-bg4)",
+                    background: "var(--color-bg3)",
+                    color: "var(--color-text)",
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Plans &amp; Calculator →
+                </button>
+              </div>
+            )}
+
             <button
-              onClick={() => navigate(`/plans/${activeAgent?._id || "default"}`)}
+              type="button"
+              onClick={() => setCreditSummaryOpen((v) => !v)}
               style={{
                 width: "100%",
-                marginTop: 8,
-                padding: "6px 0",
-                borderRadius: 10,
-                background: "var(--color-red-bg)",
-                color: "var(--color-red)",
-                fontSize: 11.5,
-                fontWeight: 600,
+                background: "transparent",
                 border: "none",
+                padding: 0,
                 cursor: "pointer",
-                letterSpacing: "-0.01em",
+                textAlign: "left",
               }}
+              title="Click or hover for credit breakdown"
             >
-              Upgrade plan
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--color-text3)", letterSpacing: "0.02em" }}>
+                  Credits
+                </span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: nearLimit ? "var(--color-red)" : "var(--color-text2)",
+                    fontFamily: "var(--font-mono)",
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  {miniUsage.creditsUsed.toLocaleString("en-IN")}/{miniUsage.creditsTotal.toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div style={{ height: 4, borderRadius: 99, background: "var(--color-bg3)", overflow: "hidden", display: "flex" }}>
+                {sumSegs > 0 ? (
+                  segs.map((s) => {
+                    const pct = (s.cr / total) * 100;
+                    if (pct <= 0) return null;
+                    return (
+                      <div
+                        key={s.label}
+                        style={{
+                          height: "100%",
+                          width: `${Math.min(100, pct)}%`,
+                          background: s.color,
+                          transition: "width 0.4s ease",
+                        }}
+                      />
+                    );
+                  })
+                ) : (
+                  <div
+                    style={{
+                      height: "100%",
+                      width: `${usagePct}%`,
+                      borderRadius: 99,
+                      background: nearLimit ? "var(--color-red)" : planColor,
+                      transition: "width 0.4s ease",
+                    }}
+                  />
+                )}
+              </div>
             </button>
-          )}
-        </div>
-      )}
+            {nearLimit && (
+              <button
+                onClick={() => navigate(`/plans/${activeAgent?._id || "default"}`)}
+                style={{
+                  width: "100%",
+                  marginTop: 8,
+                  padding: "6px 0",
+                  borderRadius: 10,
+                  background: "var(--color-red-bg)",
+                  color: "var(--color-red)",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  border: "none",
+                  cursor: "pointer",
+                  letterSpacing: "-0.01em",
+                }}
+              >
+                Buy credits / Upgrade
+              </button>
+            )}
+          </div>
+        );
+      })()}
     </aside>
     </>
   );

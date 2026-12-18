@@ -5,6 +5,7 @@ import { Organization } from "@/infrastructure/db/models/Organization";
 import { PLANS, planCredits, type PlanId } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { creditsFor, type UsageCreditField } from "@/shared/lib/credits";
+import { creditsForWithRates, getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import { getOrganizationLimits, getOrganizationUsage, UsageField } from "@/modules/workspaces/application/workspace.service";
 
 /**
@@ -22,12 +23,13 @@ export async function getOrgCreditSnapshot(organizationId: string): Promise<{
   purchasedCredits: number;
   available: number;
 }> {
-  const [{ planId }, usage, org] = await Promise.all([
+  const [{ planId }, usage, org, pricing] = await Promise.all([
     getOrganizationLimits(organizationId),
     getOrganizationUsage(organizationId),
     Organization.findById(organizationId).select("topUpCredits").lean(),
+    getPricingConfig(),
   ]);
-  const monthlyGrant = planCredits(planId);
+  const monthlyGrant = pricing.plans[planId]?.creditsPerMonth ?? planCredits(planId);
   const monthlyUsed = usage.creditsUsed ?? 0;
   const monthlyLeft = Math.max(0, monthlyGrant - monthlyUsed);
   const purchasedCredits = Math.max(0, org?.topUpCredits?.credits ?? 0);
@@ -88,7 +90,8 @@ export async function hasCreditsFor(
   field: UsageCreditField,
   amount: number = 1,
 ): Promise<boolean> {
-  const need = creditsFor(field, amount);
+  const pricing = await getPricingConfig();
+  const need = creditsForWithRates(field, amount, pricing.creditRates);
   if (need <= 0) return true;
   const agent = await Agent.findById(agentId).select("organizationId").lean();
   if (!agent?.organizationId) return true;
@@ -110,7 +113,8 @@ export async function checkUsageLimit(
   field: UsageField,
   incrementAmount: number = 1,
 ): Promise<boolean> {
-  const need = creditsFor(field, incrementAmount);
+  const pricing = await getPricingConfig();
+  const need = creditsForWithRates(field, incrementAmount, pricing.creditRates);
   if (need <= 0) return true;
 
   const agent = await Agent.findById(agentId).select("organizationId").lean();

@@ -11,16 +11,23 @@ export default function TopUpPacks({
   credits,
   canBuy,
   onBought,
+  packs,
+  rates,
 }: {
   credits?: Partial<TopUpCredits>;
   canBuy: boolean;
   /** @deprecated per-feature filter — ignored; wallet is shared */
   only?: string;
   onBought?: () => void;
+  packs?: { id: string; units: number; priceINR: number }[];
+  rates?: Record<string, number>;
 }) {
   const { activeAgent, showToast } = useAppStore();
   const [busy, setBusy] = useState<string | null>(null);
   const left = credits?.credits ?? 0;
+  const activePacks = packs?.length ? packs : TOPUP_PACKS;
+  const callRate = rates?.callMinute ?? CREDIT_RATE_LABELS.callMinute.credits;
+  const waRate = rates?.whatsappMessage ?? CREDIT_RATE_LABELS.whatsappMessage.credits;
 
   async function buy(packId: string) {
     if (!activeAgent || busy) return;
@@ -50,23 +57,29 @@ export default function TopUpPacks({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {TOPUP_PACKS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            disabled={!canBuy || !!busy}
-            onClick={() => buy(p.id)}
-            className="flex flex-col gap-2 px-4 py-4 rounded-xl border border-bg4 bg-bg2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
-          >
-            <span className="flex items-center gap-1.5 text-[15px] font-bold text-text">
-              <IconPlus size={14} /> {p.units.toLocaleString("en-IN")} credits
-            </span>
-            <span className="text-[12px] text-text3">{creditPackHint(p.units)}</span>
-            <span className="text-[14px] font-bold mt-1" style={{ color: "var(--color-primary)" }}>
-              {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
-            </span>
-          </button>
-        ))}
+        {activePacks.map((p) => {
+          const mins = callRate > 0 ? Math.floor(p.units / callRate) : 0;
+          const wa = waRate > 0 ? Math.floor(p.units / waRate) : 0;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              disabled={!canBuy || !!busy}
+              onClick={() => buy(p.id)}
+              className="flex flex-col gap-2 px-4 py-4 rounded-xl border border-bg4 bg-bg2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
+            >
+              <span className="flex items-center gap-1.5 text-[15px] font-bold text-text">
+                <IconPlus size={14} /> {p.units.toLocaleString("en-IN")} credits
+              </span>
+              <span className="text-[12px] text-text3">
+                {rates ? `≈ ${mins.toLocaleString("en-IN")} call min or ${wa.toLocaleString("en-IN")} WhatsApp` : creditPackHint(p.units)}
+              </span>
+              <span className="text-[14px] font-bold mt-1" style={{ color: "var(--color-primary)" }}>
+                {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="rounded-xl border border-bg4 bg-bg3 p-3">
@@ -74,9 +87,10 @@ export default function TopUpPacks({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {(Object.keys(CREDIT_RATE_LABELS) as (keyof typeof CREDIT_RATE_LABELS)[]).map((k) => {
             const r = CREDIT_RATE_LABELS[k];
+            const cr = rates?.[k] ?? r.credits;
             return (
               <p key={k} className="text-[12.5px] text-text2 m-0">
-                <strong className="text-text">{r.credits}</strong> / {r.unit} · {r.label}
+                <strong className="text-text">{cr}</strong> / {r.unit} · {r.label}
               </p>
             );
           })}

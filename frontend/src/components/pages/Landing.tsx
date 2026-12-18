@@ -15,6 +15,7 @@ import ChannelsSection from "@/components/landing/ChannelsSection";
 import SiteFooter from "@/components/landing/SiteFooter";
 import ContactSection from "@/components/landing/ContactSection";
 import { PLANS, type PlanId } from "@/lib/plans";
+import CreditCalculator from "@/components/billing/CreditCalculator";
 
 const BRAND = "#1f7a3a";
 const BRAND_DEEP = "#176530";
@@ -478,6 +479,10 @@ export default function Landing({
                 </div>
               );
             })}
+          </div>
+
+          <div style={{ marginTop: 32 }}>
+            <CreditCalculator />
           </div>
         </div>
       </section>

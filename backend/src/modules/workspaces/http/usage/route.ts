@@ -7,7 +7,7 @@ import { Organization } from "@/infrastructure/db/models/Organization";
 import { PLANS, planCredits, type PlanId } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { emptyCredits } from "@/shared/lib/topups";
-import { CREDIT_RATES } from "@/shared/lib/credits";
+import { getPricingConfig, creditsForWithRates } from "@/modules/billing/application/pricing-config.service";
 import { getOrgCreditSnapshot } from "@/shared/lib/usage-check";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
@@ -27,24 +27,35 @@ export async function GET(req: Request) {
   const month = currentMonth();
 
   if (access.organizationId) {
-    const [{ planId, limits }, usage, org, wallet] = await Promise.all([
+    const [{ planId, limits }, usage, org, wallet, pricing] = await Promise.all([
       getOrganizationLimits(access.organizationId),
       getOrganizationUsage(access.organizationId, month),
       Organization.findById(access.organizationId).select("topUpCredits").lean(),
       getOrgCreditSnapshot(access.organizationId),
+      getPricingConfig(),
     ]);
     const plan = PLANS[planId];
+    const dynPlan = pricing.plans[planId];
     const credits = { ...emptyCredits(), ...(org?.topUpCredits ?? {}) };
+    const r = pricing.creditRates;
+    const breakdown = {
+      calls: creditsForWithRates("callsMade", usage.callMinutes ?? 0, r),
+      whatsapp: creditsForWithRates("messagesSent", usage.messagesSent ?? 0, r),
+      leads: creditsForWithRates("leadsScraped", usage.leadsScraped ?? 0, r),
+      email: creditsForWithRates("emailsSent", usage.emailsSent ?? 0, r),
+      sms: creditsForWithRates("smsSent", usage.smsSent ?? 0, r),
+      assistant: creditsForWithRates("assistantTokens", usage.assistantTokens ?? 0, r),
+    };
     return NextResponse.json({
       month,
       planId,
       scope: "organization",
       plan: {
-        name: plan.name,
-        priceINR: plan.priceINR,
+        name: dynPlan?.name || plan.name,
+        priceINR: dynPlan?.priceINR ?? plan.priceINR,
         color: plan.color,
         limits,
-        creditsPerMonth: plan.creditsPerMonth ?? planCredits(planId),
+        creditsPerMonth: dynPlan?.creditsPerMonth ?? plan.creditsPerMonth ?? planCredits(planId),
       },
       usage,
       /** bought top-up units still left (unified credits + legacy per-feature) */
@@ -52,8 +63,10 @@ export async function GET(req: Request) {
       /** Shared credit wallet — primary gating for calls/WA/email/… */
       wallet: {
         ...wallet,
-        rates: CREDIT_RATES,
+        rates: pricing.creditRates,
+        breakdown,
       },
+      pricing,
       canBuy: access.role === "owner" || access.role === null,
     });
   }

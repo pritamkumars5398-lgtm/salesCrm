@@ -3,7 +3,8 @@ import { Organization } from "@/infrastructure/db/models/Organization";
 import { Payment, IPayment } from "@/infrastructure/db/models/Payment";
 import { PLANS, PlanId } from "@/shared/lib/plans";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
-import { findPack } from "@/shared/lib/topups";
+import { findPack, type TopUpField } from "@/shared/lib/topups";
+import { getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import {
   ensurePaymentSettings,
   getPaymentSettingsSync,
@@ -55,7 +56,9 @@ export async function readyPaymentConfig() {
 
 export async function applyFakeSubscription(organizationId: string, userId: string, planId: PlanId) {
   if (planId === "free" || !PLANS[planId]) throw new BillingError(400, "Pick a paid plan.");
-  const amount = PLANS[planId].priceINR * 100;
+  const pricing = await getPricingConfig();
+  const priceINR = pricing.plans[planId]?.priceINR ?? PLANS[planId].priceINR;
+  const amount = priceINR * 100;
   const fakeOrderId = `fake_order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const fakePaymentId = `fake_pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -116,7 +119,9 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
 
 export async function createPlanOrder(organizationId: string, userId: string, planId: PlanId) {
   if (planId === "free" || !PLANS[planId]) throw new BillingError(400, "Pick a paid plan.");
-  const amount = PLANS[planId].priceINR * 100; // paise - always from our price list, never the browser
+  const pricing = await getPricingConfig();
+  const priceINR = pricing.plans[planId]?.priceINR ?? PLANS[planId].priceINR;
+  const amount = priceINR * 100; // paise - always from our price list, never the browser
   const order = await razorpay<{ id: string; amount: number; currency: string }>("/orders", {
     method: "POST",
     body: {
@@ -134,7 +139,11 @@ export async function createPlanOrder(organizationId: string, userId: string, pl
 
 /** Start a Razorpay checkout for one top-up pack (price always from our list, never the browser). */
 export async function createTopUpOrder(organizationId: string, userId: string, packId: string) {
-  const pack = findPack(packId);
+  const pricing = await getPricingConfig();
+  const dynPack = pricing.topUpPacks.find((p) => p.id === packId);
+  const pack = dynPack
+    ? { id: dynPack.id, field: "credits" as TopUpField, units: dynPack.units, priceINR: dynPack.priceINR }
+    : findPack(packId);
   if (!pack) throw new BillingError(400, "Pick a top-up pack.");
   const amount = pack.priceINR * 100;
   const order = await razorpay<{ id: string; amount: number; currency: string }>("/orders", {

@@ -8,6 +8,7 @@ import { Conversation } from "@/infrastructure/db/models/Conversation";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { eventEmitter } from "@/shared/events/event-bus";
 import { checkUsageLimit, consumeCredits } from "@/shared/lib/usage-check";
+import { creditsForWithRates, getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import { callMinutesFromSeconds, creditsFor } from "@/shared/lib/credits";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { makePlivoCall, normalizeDialableNumber, hangupPlivoCall, cancelPlivoRequest } from "@/infrastructure/providers/plivo.provider";
@@ -326,7 +327,8 @@ async function settleCallMinuteCredits(call: ICall) {
   if (minutes <= 1) return;
   const extraMin = minutes - 1;
   const agentId = String(call.agentId);
-  const ok = await consumeCredits(agentId, creditsFor("callsMade", extraMin));
+  const pricing = await getPricingConfig();
+  const ok = await consumeCredits(agentId, creditsForWithRates("callsMade", extraMin, pricing.creditRates));
   if (!ok) {
     console.warn(`[Call] insufficient credits to settle ${extraMin} extra min for call ${call._id}`);
   }

@@ -1,6 +1,8 @@
 "use client";
+import { crmFetch } from "@/lib/api/client";
+import { useAppStore } from "@/store/useAppStore";
 import { useEffect, useMemo, useState } from "react";
-import { IconCalculator, IconRefresh, IconTrendingUp } from "@tabler/icons-react";
+import { IconCalculator, IconCheck, IconPlus, IconRefresh, IconTrash, IconTrendingUp } from "@tabler/icons-react";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { SMS_COMING_SOON } from "@/lib/constants/coming-soon";
 import { Card, PageHeader, Stat, inr } from "./ui";
@@ -133,12 +135,43 @@ export default function AdminPricing() {
     emails: 1000,
     assistantTokens: 300000,
   });
+  const showToast = useAppStore((s) => s.showToast);
   const [loaded, setLoaded] = useState(false);
+  const [livePricing, setLivePricing] = useState<{
+    creditRates: Record<keyof typeof CREDIT_RATE_LABELS, number>;
+    plans: Record<PlanId, { name: string; priceINR: number; creditsPerMonth: number }>;
+    topUpPacks: { id: string; units: number; priceINR: number }[];
+  } | null>(null);
+  const [savingPricing, setSavingPricing] = useState(false);
 
   useEffect(() => {
     setCosts(loadUnitCosts());
-    setLoaded(true);
+    crmFetch("/api/admin/pricing")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.creditRates) setLivePricing(d); })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
+
+  async function saveLivePricing() {
+    if (!livePricing) return;
+    setSavingPricing(true);
+    try {
+      const res = await crmFetch("/api/admin/pricing", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(livePricing),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to save pricing");
+      setLivePricing(data);
+      showToast("Live credit rates, plans & packs saved to DB!", "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to save pricing", "error");
+    } finally {
+      setSavingPricing(false);
+    }
+  }
 
   function patchCosts(patch: Partial<UnitCosts>) {
     setCosts((prev) => {
@@ -216,19 +249,163 @@ export default function AdminPricing() {
         </p>
       </Card>
 
-      <Card title="Credit rates (customer-facing)" sub="1 credit ≈ ₹1 sell. Calls are per minute; WhatsApp & email are per message.">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {(Object.keys(CREDIT_RATE_LABELS) as (keyof typeof CREDIT_RATE_LABELS)[]).map((k) => {
-            const r = CREDIT_RATE_LABELS[k];
-            return (
-              <div key={k} className="rounded-xl border border-bg4 bg-bg3 px-3 py-2.5">
-                <p className="text-[11px] text-text3 m-0 uppercase tracking-wide">{r.label}</p>
-                <p className="text-[18px] font-bold text-text m-0">{r.credits}</p>
-                <p className="text-[11.5px] text-text3 m-0">per {r.unit}</p>
+      <Card
+        title="Live Credit Rates, Plans & Packs (Customer-facing)"
+        sub="Changes saved here apply immediately to all users, credit deductions, /plans, and the public calculator."
+        action={
+          <button
+            type="button"
+            onClick={saveLivePricing}
+            disabled={savingPricing || !livePricing}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-bold text-white border-none cursor-pointer disabled:opacity-50"
+            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-light))" }}
+          >
+            <IconCheck size={14} /> {savingPricing ? "Saving…" : "Save live pricing"}
+          </button>
+        }
+      >
+        {!livePricing ? (
+          <p className="text-[12px] text-text3 m-0">Loading live pricing config…</p>
+        ) : (
+          <div className="flex flex-col gap-5">
+            <div>
+              <p className="text-[11.5px] font-bold uppercase tracking-wider text-text3 m-0 mb-2">Credits per action</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {(Object.keys(CREDIT_RATE_LABELS) as (keyof typeof CREDIT_RATE_LABELS)[]).map((k) => {
+                  const r = CREDIT_RATE_LABELS[k];
+                  const val = livePricing.creditRates[k] ?? r.credits;
+                  return (
+                    <label key={k} className="rounded-xl border border-bg4 bg-bg3 px-3 py-2.5 flex flex-col gap-1">
+                      <span className="text-[11px] text-text3 uppercase tracking-wide">{r.label}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={val}
+                        onChange={(e) => {
+                          const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                          setLivePricing((p) => p ? { ...p, creditRates: { ...p.creditRates, [k]: n } } : p);
+                        }}
+                        className="form-input text-[15px] font-mono font-bold py-1 px-2"
+                      />
+                      <span className="text-[11px] text-text3">
+                        per {r.unit}{k === "lead" ? ` (100 = ${(val * 100).toLocaleString("en-IN")} CRD)` : ""}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            </div>
+
+            <div>
+              <p className="text-[11.5px] font-bold uppercase tracking-wider text-text3 m-0 mb-2">Plans (monthly credits & price)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {PLAN_ORDER.map((id) => {
+                  const p = livePricing.plans[id];
+                  return (
+                    <div key={id} className="rounded-xl border border-bg4 bg-bg3 p-3 flex flex-col gap-2">
+                      <span className="text-[12.5px] font-bold text-text">{p.name}</span>
+                      <label className="flex flex-col gap-0.5 text-[11px] text-text3">
+                        Price (₹ / month)
+                        <input
+                          type="number"
+                          min={0}
+                          value={p.priceINR}
+                          onChange={(e) => {
+                            const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                            setLivePricing((prev) => prev ? { ...prev, plans: { ...prev.plans, [id]: { ...p, priceINR: n } } } : prev);
+                          }}
+                          className="form-input text-[13px] font-mono py-1 px-2"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-0.5 text-[11px] text-text3">
+                        Credits / month
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          value={p.creditsPerMonth}
+                          onChange={(e) => {
+                            const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                            setLivePricing((prev) => prev ? { ...prev, plans: { ...prev.plans, [id]: { ...p, creditsPerMonth: n } } } : prev);
+                          }}
+                          className="form-input text-[13px] font-mono py-1 px-2"
+                        />
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-text3 m-0">Credit Top-Up Packs (e.g. ₹100 → 1,000 credits)</p>
+                <button
+                  type="button"
+                  onClick={() => setLivePricing((prev) => prev ? {
+                    ...prev,
+                    topUpPacks: [...prev.topUpPacks, { id: `credits-${Date.now().toString().slice(-4)}`, units: 1000, priceINR: 100 }],
+                  } : prev)}
+                  className="inline-flex items-center gap-1 rounded-md border border-bg4 bg-bg3 px-2.5 py-1 text-[11.5px] font-semibold text-text2 cursor-pointer"
+                >
+                  <IconPlus size={13} /> Add pack
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {livePricing.topUpPacks.map((pack, idx) => (
+                  <div key={pack.id} className="rounded-xl border border-bg4 bg-bg3 p-3 flex items-center gap-2">
+                    <label className="flex-1 flex flex-col gap-0.5 text-[11px] text-text3">
+                      Credits
+                      <input
+                        type="number"
+                        min={1}
+                        value={pack.units}
+                        onChange={(e) => {
+                          const n = Math.max(1, Math.round(Number(e.target.value) || 1));
+                          setLivePricing((prev) => prev ? {
+                            ...prev,
+                            topUpPacks: prev.topUpPacks.map((x, i) => (i === idx ? { ...x, units: n } : x)),
+                          } : prev);
+                        }}
+                        className="form-input text-[12.5px] font-mono py-1 px-2"
+                      />
+                    </label>
+                    <label className="flex-1 flex flex-col gap-0.5 text-[11px] text-text3">
+                      Price (₹)
+                      <input
+                        type="number"
+                        min={1}
+                        value={pack.priceINR}
+                        onChange={(e) => {
+                          const n = Math.max(1, Math.round(Number(e.target.value) || 1));
+                          setLivePricing((prev) => prev ? {
+                            ...prev,
+                            topUpPacks: prev.topUpPacks.map((x, i) => (i === idx ? { ...x, priceINR: n } : x)),
+                          } : prev);
+                        }}
+                        className="form-input text-[12.5px] font-mono py-1 px-2"
+                      />
+                    </label>
+                    {livePricing.topUpPacks.length > 1 && (
+                      <button
+                        type="button"
+                        title="Remove pack"
+                        onClick={() => setLivePricing((prev) => prev ? {
+                          ...prev,
+                          topUpPacks: prev.topUpPacks.filter((_, i) => i !== idx),
+                        } : prev)}
+                        className="mt-4 p-1.5 rounded-md border border-bg4 bg-bg2 text-red-400 cursor-pointer"
+                      >
+                        <IconTrash size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
