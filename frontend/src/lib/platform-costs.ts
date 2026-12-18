@@ -1,50 +1,52 @@
 /**
- * Platform unit costs (INR) used by the admin pricing calculator.
- * Defaults match public provider list prices (India) + ElevenLabs Agents.
- * Tunable in Admin → Pricing; values persist in localStorage.
+ * Platform unit costs (USD $) used by the admin Cost & Margin calculator.
+ * Tunable in Admin → Cost & Margin; values persist in localStorage.
  */
 import { PROVIDER_COGS_INR, CREDIT_RATES, creditsFor, type UsageCreditField } from "@/lib/credits";
 
+const USD_INR_REF = 85;
+const r4 = (n: number) => Math.round((n / USD_INR_REF) * 10000) / 10000;
+
 export interface UnitCosts {
-  /** Apify / lead import */
-  leadINR: number;
-  /** Meta WhatsApp blended (marketing-heavy outreach) */
-  whatsappINR: number;
-  /** SMS (India aggregator) */
-  smsINR: number;
-  /** Plivo PSTN + ElevenLabs voice — per call minute */
-  callMinuteINR: number;
-  /** Plivo only (reference) */
-  plivoMinuteINR: number;
-  /** ElevenLabs Agents only (reference) */
-  elevenLabsMinuteINR: number;
+  /** Apify / lead import (USD) */
+  leadUSD: number;
+  /** Meta WhatsApp blended (USD) */
+  whatsappUSD: number;
+  /** SMS (USD) */
+  smsUSD: number;
+  /** Plivo PSTN + ElevenLabs voice — per call minute (USD) */
+  callMinuteUSD: number;
+  /** Plivo only (USD) */
+  plivoMinuteUSD: number;
+  /** ElevenLabs Agents only (USD) */
+  elevenLabsMinuteUSD: number;
   /** Assumed average talk+ring minutes per AI call */
   avgCallMinutes: number;
-  /** SMTP / Resend per email */
-  emailINR: number;
-  /** LLM tokens for assistant (per 1k tokens) */
-  assistantPer1kINR: number;
-  /** Meta marketing template (reference) */
-  whatsappMarketingINR: number;
-  /** Meta utility template (reference) */
-  whatsappUtilityINR: number;
+  /** SMTP / Resend per email (USD) */
+  emailUSD: number;
+  /** LLM tokens for assistant (per 1k tokens, USD) */
+  assistantPer1kUSD: number;
+  /** Meta marketing template (USD) */
+  whatsappMarketingUSD: number;
+  /** Meta utility template (USD) */
+  whatsappUtilityUSD: number;
 }
 
 export const DEFAULT_UNIT_COSTS: UnitCosts = {
-  leadINR: PROVIDER_COGS_INR.lead,
-  whatsappINR: PROVIDER_COGS_INR.whatsappBlend,
-  whatsappMarketingINR: PROVIDER_COGS_INR.whatsappMarketing,
-  whatsappUtilityINR: PROVIDER_COGS_INR.whatsappUtility,
-  smsINR: PROVIDER_COGS_INR.sms,
-  callMinuteINR: PROVIDER_COGS_INR.callMinute,
-  plivoMinuteINR: PROVIDER_COGS_INR.plivoPerMinute,
-  elevenLabsMinuteINR: PROVIDER_COGS_INR.elevenLabsPerMinute,
+  leadUSD: r4(PROVIDER_COGS_INR.lead),
+  whatsappUSD: r4(PROVIDER_COGS_INR.whatsappBlend),
+  whatsappMarketingUSD: r4(PROVIDER_COGS_INR.whatsappMarketing),
+  whatsappUtilityUSD: r4(PROVIDER_COGS_INR.whatsappUtility),
+  smsUSD: r4(PROVIDER_COGS_INR.sms),
+  callMinuteUSD: r4(PROVIDER_COGS_INR.callMinute),
+  plivoMinuteUSD: r4(PROVIDER_COGS_INR.plivoPerMinute),
+  elevenLabsMinuteUSD: 0.08,
   avgCallMinutes: PROVIDER_COGS_INR.avgCallMinutes,
-  emailINR: PROVIDER_COGS_INR.email,
-  assistantPer1kINR: PROVIDER_COGS_INR.assistantPer1k,
+  emailUSD: r4(PROVIDER_COGS_INR.email),
+  assistantPer1kUSD: r4(PROVIDER_COGS_INR.assistantPer1k),
 };
 
-export const COSTS_STORAGE_KEY = "salesos.admin.unitCosts.v2";
+export const COSTS_STORAGE_KEY = "salesos.admin.unitCosts.usd.v1";
 
 export function loadUnitCosts(): UnitCosts {
   if (typeof window === "undefined") return { ...DEFAULT_UNIT_COSTS };
@@ -85,12 +87,12 @@ export function estimateCogs(usage: UsageSnapshot, costs: UnitCosts): {
   total: number;
 } {
   const callMins = usage.callMinutes ?? usage.calls * costs.avgCallMinutes;
-  const leads = usage.leads * costs.leadINR;
-  const whatsapp = usage.whatsapp * costs.whatsappINR;
-  const sms = usage.sms * costs.smsINR;
-  const calls = callMins * costs.callMinuteINR;
-  const emails = usage.emails * costs.emailINR;
-  const assistant = (usage.assistantTokens / 1000) * costs.assistantPer1kINR;
+  const leads = usage.leads * costs.leadUSD;
+  const whatsapp = usage.whatsapp * costs.whatsappUSD;
+  const sms = usage.sms * costs.smsUSD;
+  const calls = callMins * costs.callMinuteUSD;
+  const emails = usage.emails * costs.emailUSD;
+  const assistant = (usage.assistantTokens / 1000) * costs.assistantPer1kUSD;
   const total = leads + whatsapp + sms + calls + emails + assistant;
   return { leads, whatsapp, sms, calls, emails, assistant, total };
 }

@@ -3,7 +3,7 @@ import { crmFetch } from "@/lib/api/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconCalculator, IconShield, IconLogout, IconCreditCard, IconMail } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingStore, IconKey, IconReceipt, IconCalculator, IconShield, IconLogout, IconCreditCard, IconMail, IconWorld } from "@tabler/icons-react";
 import { useAppStore } from "@/store/useAppStore";
 import ToastContainer from "@/components/ui/Toast";
 import ErrorAlert from "@/components/ui/ErrorAlert";
@@ -13,8 +13,9 @@ const MENU = [
   { href: "/admin", label: "Overview", Icon: IconLayoutDashboard },
   { href: "/admin/clients", label: "Clients", Icon: IconBuildingStore },
   { href: "/admin/subscriptions", label: "Subscriptions", Icon: IconCreditCard },
+  { href: "/admin/plan-pricing", label: "Subscription Plans", Icon: IconWorld },
   { href: "/admin/contact", label: "Contact Us", Icon: IconMail },
-  { href: "/admin/pricing", label: "Pricing", Icon: IconCalculator },
+  { href: "/admin/pricing", label: "Cost & Margin", Icon: IconCalculator },
   { href: "/admin/platform", label: "Platform keys", Icon: IconKey },
   { href: "/admin/payments", label: "Payments", Icon: IconReceipt },
 ];

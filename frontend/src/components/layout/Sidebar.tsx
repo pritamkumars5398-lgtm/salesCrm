@@ -32,6 +32,9 @@ interface MiniUsage {
   creditsUsed: number;
   creditsTotal: number;
   creditsAvailable: number;
+  monthlyGrant: number;
+  monthlyLeft: number;
+  purchasedCredits: number;
   breakdown: {
     calls: number;
     whatsapp: number;
@@ -178,8 +181,11 @@ export default function Sidebar() {
         .then((r) => r.json())
         .then((d) => {
           const w = d.wallet;
-          const total = w ? (w.monthlyGrant + w.purchasedCredits) : (d.plan?.creditsPerMonth ?? 500);
+          const monthlyGrant = w ? w.monthlyGrant : (d.plan?.creditsPerMonth ?? 500);
+          const purchasedCredits = w ? w.purchasedCredits : 0;
+          const total = monthlyGrant + purchasedCredits;
           const used = w ? w.monthlyUsed : (d.usage?.creditsUsed ?? 0);
+          const monthlyLeft = w ? w.monthlyLeft : Math.max(0, monthlyGrant - used);
           const available = w ? w.available : Math.max(0, total - used);
           const bd = w?.breakdown ?? { calls: 0, whatsapp: 0, leads: 0, email: 0, assistant: 0 };
           setMiniUsage({
@@ -187,6 +193,9 @@ export default function Sidebar() {
             creditsUsed: used,
             creditsTotal: total,
             creditsAvailable: available,
+            monthlyGrant,
+            monthlyLeft,
+            purchasedCredits,
             breakdown: {
               calls: bd.calls ?? 0,
               whatsapp: bd.whatsapp ?? 0,
@@ -626,6 +635,14 @@ export default function Sidebar() {
                       </span>
                     </div>
                   ))}
+                  {miniUsage.purchasedCredits > 0 && (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, paddingTop: 4, marginTop: 2, borderTop: "1px dashed var(--color-bg4)", color: "var(--color-text3)" }}>
+                      <span>Base + Top-up</span>
+                      <span style={{ fontFamily: "var(--font-mono)" }}>
+                        {miniUsage.monthlyLeft.toLocaleString("en-IN")} + {miniUsage.purchasedCredits.toLocaleString("en-IN")} CRD
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"

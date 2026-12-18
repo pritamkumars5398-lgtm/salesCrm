@@ -41,6 +41,30 @@ export interface IOrganization extends Document {
     leadsScraped?: number;
     assistantTokens?: number;
   };
+  /** Start timestamp of the current subscription credit cycle (resets on plan start/renewal, NOT on 1st of calendar month). */
+  cycleStartedAt?: Date;
+  /** Base plan credits consumed in the current subscription cycle (stops at monthlyGrant; overflow draws from topUpCredits.credits). */
+  cycleCreditsUsed?: number;
+  /** Rate-locked per-service credits spent in the current subscription cycle. */
+  cycleCreditsByService?: {
+    calls?: number;
+    whatsapp?: number;
+    leads?: number;
+    email?: number;
+    sms?: number;
+    assistant?: number;
+  };
+  /** Usage snapshot from the calendar month at cycleStartedAt so mid-month renewals start at 0 without erasing Usage analytics. */
+  cycleActivityOffset?: {
+    month?: string;
+    leadsScraped?: number;
+    messagesSent?: number;
+    callsMade?: number;
+    callMinutes?: number;
+    emailsSent?: number;
+    smsSent?: number;
+    assistantTokens?: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -61,6 +85,26 @@ const OrganizationSchema = new Schema<IOrganization>(
       smsSent:      { type: Number, default: 0 },
       emailsSent:   { type: Number, default: 0 },
       leadsScraped: { type: Number, default: 0 },
+      assistantTokens: { type: Number, default: 0 },
+    },
+    cycleStartedAt: { type: Date },
+    cycleCreditsUsed: { type: Number },
+    cycleCreditsByService: {
+      calls:     { type: Number, default: 0 },
+      whatsapp:  { type: Number, default: 0 },
+      leads:     { type: Number, default: 0 },
+      email:     { type: Number, default: 0 },
+      sms:       { type: Number, default: 0 },
+      assistant: { type: Number, default: 0 },
+    },
+    cycleActivityOffset: {
+      month:           { type: String },
+      leadsScraped:    { type: Number, default: 0 },
+      messagesSent:    { type: Number, default: 0 },
+      callsMade:       { type: Number, default: 0 },
+      callMinutes:     { type: Number, default: 0 },
+      emailsSent:      { type: Number, default: 0 },
+      smsSent:         { type: Number, default: 0 },
       assistantTokens: { type: Number, default: 0 },
     },
   },

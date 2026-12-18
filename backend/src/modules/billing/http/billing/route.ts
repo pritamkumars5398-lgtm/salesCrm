@@ -4,7 +4,7 @@ import { connectDB } from "@/infrastructure/db/connection";
 import { Payment } from "@/infrastructure/db/models/Payment";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
-import { daysLeft, readyPaymentConfig, PLAN_PERIOD_DAYS } from "@/modules/billing/application/billing.service";
+import { daysLeft, fromSubunits, readyPaymentConfig, PLAN_PERIOD_DAYS } from "@/modules/billing/application/billing.service";
 
 /** GET ?agentId - the organization's plan period, days left and payment history. */
 export async function GET(req: Request) {
@@ -31,10 +31,23 @@ export async function GET(req: Request) {
       expired: plan.expired,
       daysLeft: plan.expired ? 0 : daysLeft(plan.expiresAt),
     },
-    payments: payments.map((p) => ({
-      _id: String(p._id), kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits, amount: p.amount / 100, status: p.status,
-      periodStart: p.periodStart, periodEnd: p.periodEnd, creditedDays: p.creditedDays ?? 0,
-      failureReason: p.failureReason, createdAt: p.createdAt,
-    })),
+    payments: payments.map((p) => {
+      const currency = p.currency ?? "INR";
+      return {
+        _id: String(p._id),
+        kind: p.kind ?? "plan",
+        planId: p.planId,
+        topUpField: p.topUpField,
+        topUpUnits: p.topUpUnits,
+        amount: fromSubunits(p.amount, currency),
+        currency,
+        status: p.status,
+        periodStart: p.periodStart,
+        periodEnd: p.periodEnd,
+        creditedDays: p.creditedDays ?? 0,
+        failureReason: p.failureReason,
+        createdAt: p.createdAt,
+      };
+    }),
   });
 }

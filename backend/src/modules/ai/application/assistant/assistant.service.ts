@@ -315,7 +315,7 @@ export async function runAssistant(opts: {
     if (allowance.left <= 0) {
       throw new Error(allowance.limit === 0
         ? "The AI assistant is turned off for your account. Contact your admin."
-        : "Monthly AI assistant limit reached - top up assistant tokens or upgrade your plan on the Plans page.");
+        : "Not enough credits for the AI assistant. Buy credits or upgrade your plan on the Plans page.");
     }
     let used = 0;
     const reply = await callLLM(opts.agentId, messages, system, (n) => { used = n; });

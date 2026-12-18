@@ -4,6 +4,7 @@ import { IconCoins, IconPlus } from "@tabler/icons-react";
 import { TOPUP_PACKS, creditPackHint, type TopUpCredits } from "@/lib/topups";
 import { CREDIT_RATE_LABELS } from "@/lib/credits";
 import { buyTopUp } from "@/lib/topup-checkout";
+import { formatMoney } from "@/lib/i18n/currency";
 import { useAppStore } from "@/store/useAppStore";
 
 /** Buy unified credit packs for the shared wallet. */
@@ -13,26 +14,30 @@ export default function TopUpPacks({
   onBought,
   packs,
   rates,
+  currency = "USD",
 }: {
   credits?: Partial<TopUpCredits>;
   canBuy: boolean;
   /** @deprecated per-feature filter — ignored; wallet is shared */
   only?: string;
   onBought?: () => void;
-  packs?: { id: string; units: number; priceINR: number }[];
+  packs?: { id: string; units: number; price: number; currency?: string }[];
   rates?: Record<string, number>;
+  currency?: string;
 }) {
   const { activeAgent, showToast } = useAppStore();
   const [busy, setBusy] = useState<string | null>(null);
   const left = credits?.credits ?? 0;
-  const activePacks = packs?.length ? packs : TOPUP_PACKS;
+  const activePacks = packs?.length
+    ? packs
+    : TOPUP_PACKS.map((p) => ({ id: p.id, units: p.units, price: p.priceINR, currency: "INR" }));
   const callRate = rates?.callMinute ?? CREDIT_RATE_LABELS.callMinute.credits;
   const waRate = rates?.whatsappMessage ?? CREDIT_RATE_LABELS.whatsappMessage.credits;
 
-  async function buy(packId: string) {
+  async function buy(packId: string, units: number) {
     if (!activeAgent || busy) return;
     setBusy(packId);
-    const ok = await buyTopUp(activeAgent._id, packId, showToast);
+    const ok = await buyTopUp(activeAgent._id, packId, showToast, { currency, units });
     setBusy(null);
     if (ok) onBought?.();
   }
@@ -60,12 +65,13 @@ export default function TopUpPacks({
         {activePacks.map((p) => {
           const mins = callRate > 0 ? Math.floor(p.units / callRate) : 0;
           const wa = waRate > 0 ? Math.floor(p.units / waRate) : 0;
+          const packCur = p.currency || currency;
           return (
             <button
               key={p.id}
               type="button"
               disabled={!canBuy || !!busy}
-              onClick={() => buy(p.id)}
+              onClick={() => buy(p.id, p.units)}
               className="flex flex-col gap-2 px-4 py-4 rounded-xl border border-bg4 bg-bg2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-left hover:border-[var(--color-primary)]"
             >
               <span className="flex items-center gap-1.5 text-[15px] font-bold text-text">
@@ -75,7 +81,7 @@ export default function TopUpPacks({
                 {rates ? `≈ ${mins.toLocaleString("en-IN")} call min or ${wa.toLocaleString("en-IN")} WhatsApp` : creditPackHint(p.units)}
               </span>
               <span className="text-[14px] font-bold mt-1" style={{ color: "var(--color-primary)" }}>
-                {busy === p.id ? "…" : `₹${p.priceINR.toLocaleString("en-IN")}`}
+                {busy === p.id ? "…" : formatMoney(p.price, packCur)}
               </span>
             </button>
           );

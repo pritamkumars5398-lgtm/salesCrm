@@ -8,6 +8,7 @@ import type { TopUpField } from "@/lib/topups";
 import CustomerSetupPanel from "@/components/settings/CustomerSetupPanel";
 import SettingsToggle from "@/components/settings/SettingsToggle";
 import { Card, PageHeader, PlanPill, Stat, StatusPill, UsageBar, fmtDate, inr, FEATURE_LABEL, TOPUP_FIELDS, LIMIT_KEY } from "./ui";
+import { formatMoney } from "@/lib/i18n/currency";
 import { SMS_COMING_SOON } from "@/lib/constants/coming-soon";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ClientRow } from "./AdminClients";
@@ -17,7 +18,7 @@ interface ClientDetail extends Omit<ClientRow, "workspaces"> {
   planLimits: Record<string, number>;
   workspaces: { id: string; name: string; live: boolean; leads: number; setup: Record<string, boolean> }[];
   team: { name: string; email: string; role: string; allWorkspaces: boolean }[];
-  payments: { id: string; kind: string; planId?: PlanId; topUpField?: TopUpField; topUpUnits?: number; amount: number; status: string; createdAt: string; periodEnd?: string }[];
+  payments: { id: string; kind: string; planId?: PlanId; topUpField?: TopUpField; topUpUnits?: number; amount: number; currency?: string; status: string; createdAt: string; periodEnd?: string }[];
   history: ({ month: string } & Record<TopUpField, number>)[];
   /** One key setup for the whole account? `differs` = admin keys that aren't the same in every workspace. */
   keySetup: { shared: boolean; same: boolean; differs: string[] };
@@ -162,14 +163,43 @@ export default function AdminClient({ id }: { id: string }) {
             <Stat label="Workspaces" value={c.workspaces.length} sub={`${c.workspaces.reduce((s, w) => s + w.leads, 0).toLocaleString("en-IN")} leads · ${c.team.length} people`} />
             <Stat label="Channels ready" value={`${c.channelsReady.length} / 7`} color={c.channelsReady.length === 7 ? "#10b981" : "#f59e0b"} sub={c.usesPlatformCredentials ? "may use platform keys" : "own keys only"} />
           </div>
-          <Card title="This month" sub="Used against their plan limit (+ extra credits)">
+          <Card
+            title="This month"
+            sub={(() => {
+              const w = (c as unknown as { wallet?: { monthlyUsed: number; monthlyGrant: number; purchasedCredits: number; available: number } }).wallet;
+              return w
+                ? `Unified credits: ${w.monthlyUsed.toLocaleString("en-IN")} / ${w.monthlyGrant.toLocaleString("en-IN")} CRD used · ${w.available.toLocaleString("en-IN")} CRD left`
+                : "Shared credit wallet usage this month";
+            })()}
+          >
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-              {TOPUP_FIELDS.map((f) => (
-                <div key={f} className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-semibold text-text2">{FEATURE_LABEL[f].name}</span>
-                  <UsageBar used={c.usage[f]} limit={c.limits[LIMIT_KEY[f]]} extra={c.credits[f]} />
-                </div>
-              ))}
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] font-semibold text-text2">AI call minutes</span>
+                <span className="text-[18px] font-bold text-text font-mono">
+                  {((c.usage as unknown as { callMinutes?: number }).callMinutes ?? 0).toLocaleString("en-IN")} min
+                </span>
+                <span className="text-[11px] text-text3">{c.usage.callsMade.toLocaleString("en-IN")} calls placed</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] font-semibold text-text2">WhatsApp messages</span>
+                <span className="text-[18px] font-bold text-text font-mono">{c.usage.messagesSent.toLocaleString("en-IN")}</span>
+                <span className="text-[11px] text-text3">Shared credits</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] font-semibold text-text2">Emails</span>
+                <span className="text-[18px] font-bold text-text font-mono">{c.usage.emailsSent.toLocaleString("en-IN")}</span>
+                <span className="text-[11px] text-text3">Shared credits</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] font-semibold text-text2">New leads</span>
+                <span className="text-[18px] font-bold text-text font-mono">{c.usage.leadsScraped.toLocaleString("en-IN")}</span>
+                <span className="text-[11px] text-text3">Shared credits</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] font-semibold text-text2">AI assistant</span>
+                <span className="text-[18px] font-bold text-text font-mono">{c.usage.assistantTokens.toLocaleString("en-IN")}</span>
+                <span className="text-[11px] text-text3">tokens used</span>
+              </div>
             </div>
           </Card>
           <Card title="Usage by month" sub="Last 6 months, all workspaces">
@@ -198,7 +228,11 @@ export default function AdminClient({ id }: { id: string }) {
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-semibold text-text2">Plan</span>
               <select className="form-input text-[13px]" value={plan} onChange={(e) => setPlan(e.target.value as PlanId)}>
-                {(Object.keys(PLANS) as PlanId[]).map((p) => <option key={p} value={p}>{PLANS[p].name}{PLANS[p].priceINR ? ` · ${inr(PLANS[p].priceINR)}/mo` : ""}</option>)}
+                {(Object.keys(PLANS) as PlanId[]).map((p) => (
+                  <option key={p} value={p}>
+                    {PLANS[p].name} ({PLANS[p].creditsPerMonth.toLocaleString("en-US")} CRD/mo)
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex flex-col gap-1">
@@ -243,56 +277,91 @@ export default function AdminClient({ id }: { id: string }) {
           </div>
         </Card>
           </div>
-      {/* Usage, limits, feature switches, credits */}
-      <Card title="Usage, limits & permissions" sub="This month's usage. Switch a feature off, change its monthly limit, or give free extra credits."
-        action={<button type="button" disabled={!!saving} onClick={saveLimits} className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-[13px] font-bold text-white border-none cursor-pointer disabled:opacity-50" style={{ background: "#f59e0b" }}><IconCheck size={14} /> {saving === "Limits & features" ? "Saving…" : "Save limits"}</button>}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]" style={{ minWidth: 760 }}>
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-text3 border-b border-bg4">
-                {["Feature", "Used this month", "Plan gives", "Allowed", "Extra credits"].map((h) => <th key={h} className="px-2 py-2 font-semibold">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {limitRows.map(({ key, label, field }) => {
-                const l = limits[key] ?? { choice: "plan" as LimitChoice, value: "" };
-                const planGives = c.planLimits[key];
-                return (
-                  <tr key={key} className="border-b border-bg4">
-                    <td className="px-2 py-2.5 font-semibold text-text">{label}</td>
-                    <td className="px-2 py-2.5">{field ? <UsageBar used={c.usage[field]} limit={c.limits[key]} extra={c.credits[field]} /> : <span className="text-text2">{c.workspaces.length} in use</span>}</td>
-                    <td className="px-2 py-2.5 text-text3">{planGives === -1 ? "Unlimited" : planGives?.toLocaleString("en-IN")}</td>
-                    <td className="px-2 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <select className="form-input text-[12.5px] py-1" style={{ width: "auto" }} value={l.choice} onChange={(e) => setLimits((p) => ({ ...p, [key]: { ...l, choice: e.target.value as LimitChoice } }))}>
-                          <option value="plan">Plan default</option>
-                          <option value="custom">Custom</option>
-                          <option value="unlimited">Unlimited</option>
-                          <option value="off">Off (blocked)</option>
-                        </select>
-                        {l.choice === "custom" && (
-                          <input type="number" min={1} className="form-input text-[12.5px] py-1" style={{ width: 90 }} value={l.value} onChange={(e) => setLimits((p) => ({ ...p, [key]: { ...l, value: e.target.value } }))} />
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2.5">
-                      {field ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-text2 w-12">{c.credits[field].toLocaleString("en-IN")}</span>
-                          <input type="number" placeholder="+0" className="form-input text-[12.5px] py-1" style={{ width: 80 }} value={grant[field] ?? ""} onChange={(e) => setGrant((p) => ({ ...p, [field]: e.target.value }))} />
-                          <button type="button" title="Add these free credits (use a minus number to take away)" disabled={!grant[field] || !!saving}
-                            onClick={() => patch({ grantCredits: { [field]: parseInt(grant[field], 10) } }, "Credits")}
-                            className="p-1.5 rounded-md bg-bg3 border border-bg4 text-text2 cursor-pointer disabled:opacity-40"><IconPlus size={13} /></button>
-                        </div>
-                      ) : <span className="text-text3">-</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[12px] text-text3 m-0">&ldquo;Off&rdquo; blocks the feature completely for this client, even with extra credits. Custom limits apply only while their plan is active.</p>
+      {/* Unified credit wallet & workspaces */}
+      <Card
+        title="Shared Credit Wallet & Workspaces"
+        sub="Clients spend one shared credit pool (CRD) across AI call minutes, WhatsApp, email, leads, and AI assistant until credits run out."
+      >
+        {(() => {
+          const w = (c as unknown as { wallet?: { monthlyUsed: number; monthlyGrant: number; purchasedCredits: number; available: number } }).wallet;
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl border border-bg4 bg-bg3/50 p-4 flex flex-col gap-2">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-text3">Credit Balance (CRD)</span>
+                {w ? (
+                  <>
+                    <UsageBar used={w.monthlyUsed} limit={w.monthlyGrant} extra={w.purchasedCredits} />
+                    <p className="text-[12px] text-text2 m-0">
+                      Monthly grant: <strong>{w.monthlyGrant.toLocaleString("en-IN")} CRD</strong> · Used:{" "}
+                      <strong>{w.monthlyUsed.toLocaleString("en-IN")} CRD</strong> · Purchased:{" "}
+                      <strong>{w.purchasedCredits.toLocaleString("en-IN")} CRD</strong> · Available:{" "}
+                      <strong className="text-emerald-600">{w.available.toLocaleString("en-IN")} CRD</strong>
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[12px] text-text3 m-0">Wallet data unavailable.</p>
+                )}
+                <div className="flex items-center gap-2 mt-2">
+                  <input
+                    type="number"
+                    placeholder="+/- CRD (e.g. 500)"
+                    className="form-input text-[12.5px] py-1.5"
+                    style={{ width: 170 }}
+                    value={grant.credits ?? ""}
+                    onChange={(e) => setGrant((p) => ({ ...p, credits: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    disabled={!grant.credits || !!saving}
+                    onClick={() => patch({ grantCredits: { credits: parseInt(grant.credits, 10) } }, "Credits")}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-bg2 border border-bg4 text-[12px] font-bold text-text cursor-pointer disabled:opacity-40"
+                  >
+                    <IconPlus size={13} /> Grant / Adjust CRD
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-bg4 bg-bg3/50 p-4 flex flex-col gap-2">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-text3">Workspaces Limit</span>
+                <p className="text-[13px] text-text2 m-0">
+                  <strong>{c.workspaces.length}</strong> workspaces in use · Plan allows{" "}
+                  <strong>{c.planLimits.workspaces === -1 ? "Unlimited" : c.planLimits.workspaces}</strong>
+                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <select
+                    className="form-input text-[12.5px] py-1"
+                    style={{ width: "auto" }}
+                    value={(limits.workspaces ?? { choice: "plan" }).choice}
+                    onChange={(e) => setLimits((p) => ({ ...p, workspaces: { ...(p.workspaces ?? { value: "" }), choice: e.target.value as LimitChoice } }))}
+                  >
+                    <option value="plan">Plan default</option>
+                    <option value="custom">Custom</option>
+                    <option value="unlimited">Unlimited</option>
+                  </select>
+                  {limits.workspaces?.choice === "custom" && (
+                    <input
+                      type="number"
+                      min={1}
+                      className="form-input text-[12.5px] py-1"
+                      style={{ width: 90 }}
+                      value={limits.workspaces.value}
+                      onChange={(e) => setLimits((p) => ({ ...p, workspaces: { ...p.workspaces, value: e.target.value } }))}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    disabled={!!saving}
+                    onClick={saveLimits}
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold text-white border-none cursor-pointer disabled:opacity-50"
+                    style={{ background: "#f59e0b" }}
+                  >
+                    <IconCheck size={14} /> Save
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </Card>
 
         </>
@@ -407,7 +476,7 @@ export default function AdminClient({ id }: { id: string }) {
                 <tr key={p.id} className="border-b border-bg4 text-text2">
                   <td className="py-2 pr-3">{fmtDate(p.createdAt)}</td>
                   <td className="py-2 pr-3">{p.kind === "topup" ? `Top-up · +${p.topUpUnits} ${p.topUpField ? FEATURE_LABEL[p.topUpField].unit : ""}` : `${p.planId ? PLANS[p.planId]?.name : "Plan"} · until ${fmtDate(p.periodEnd)}`}</td>
-                  <td className="py-2 pr-3 font-semibold text-text">{inr(p.amount)}</td>
+                  <td className="py-2 pr-3 font-semibold text-text">{formatMoney(p.amount, p.currency || "INR")}</td>
                   <td className="py-2 pr-3" style={{ color: p.status === "paid" ? "#10b981" : "#ef4444" }}>{p.status === "paid" ? "Paid" : "Failed"}</td>
                 </tr>
               ))}

@@ -2,9 +2,23 @@ import crypto from "crypto";
 import { Organization } from "@/infrastructure/db/models/Organization";
 import { Payment, IPayment } from "@/infrastructure/db/models/Payment";
 import { PLANS, PlanId } from "@/shared/lib/plans";
+import { resetOrgSubscriptionCycle } from "@/shared/lib/usage-check";
 import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
 import { findPack, type TopUpField } from "@/shared/lib/topups";
-import { getPricingConfig } from "@/modules/billing/application/pricing-config.service";
+import { getPricingConfig, resolveLocalizedPricing } from "@/modules/billing/application/pricing-config.service";
+import { getFxRates } from "@/modules/billing/application/fx.service";
+
+const GATEWAY_CURRENCIES = new Set(["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD"]);
+
+function toSubunits(amount: number, currency: string): number {
+  if (currency.toUpperCase() === "JPY") return Math.round(amount);
+  return Math.round(amount * 100);
+}
+
+export function fromSubunits(subunits: number, currency = "INR"): number {
+  if (currency.toUpperCase() === "JPY") return subunits;
+  return subunits / 100;
+}
 import {
   ensurePaymentSettings,
   getPaymentSettingsSync,
@@ -54,11 +68,14 @@ export async function readyPaymentConfig() {
   return razorpayConfig();
 }
 
-export async function applyFakeSubscription(organizationId: string, userId: string, planId: PlanId) {
+export async function applyFakeSubscription(organizationId: string, userId: string, planId: PlanId, currency?: string) {
   if (planId === "free" || !PLANS[planId]) throw new BillingError(400, "Pick a paid plan.");
-  const pricing = await getPricingConfig();
-  const priceINR = pricing.plans[planId]?.priceINR ?? PLANS[planId].priceINR;
-  const amount = priceINR * 100;
+  const [pricing, fx] = await Promise.all([getPricingConfig(), getFxRates()]);
+  const resolved = resolveLocalizedPricing(pricing, fx.rates, currency || "USD");
+  const chargeCurrency = GATEWAY_CURRENCIES.has(resolved.displayCurrency) ? resolved.displayCurrency : "USD";
+  const displayPlan = resolved.plans[planId];
+  const chargePrice = chargeCurrency === resolved.displayCurrency ? displayPlan.price : displayPlan.priceUSD;
+  const amount = toSubunits(chargePrice, chargeCurrency);
   const fakeOrderId = `fake_order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const fakePaymentId = `fake_pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -67,7 +84,7 @@ export async function applyFakeSubscription(organizationId: string, userId: stri
     userId,
     planId,
     amount,
-    currency: "INR",
+    currency: chargeCurrency,
     razorpayOrderId: fakeOrderId,
     status: "created",
   });
@@ -117,53 +134,73 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
   return safeEqualHex(expected, signature);
 }
 
-export async function createPlanOrder(organizationId: string, userId: string, planId: PlanId) {
+export async function createPlanOrder(organizationId: string, userId: string, planId: PlanId, currency?: string) {
   if (planId === "free" || !PLANS[planId]) throw new BillingError(400, "Pick a paid plan.");
-  const pricing = await getPricingConfig();
-  const priceINR = pricing.plans[planId]?.priceINR ?? PLANS[planId].priceINR;
-  const amount = priceINR * 100; // paise - always from our price list, never the browser
+  const [pricing, fx] = await Promise.all([getPricingConfig(), getFxRates()]);
+  const resolved = resolveLocalizedPricing(pricing, fx.rates, currency || "USD");
+  const chargeCurrency = GATEWAY_CURRENCIES.has(resolved.displayCurrency) ? resolved.displayCurrency : "USD";
+  const displayPlan = resolved.plans[planId];
+  const chargePrice = chargeCurrency === resolved.displayCurrency ? displayPlan.price : displayPlan.priceUSD;
+  const amount = toSubunits(chargePrice, chargeCurrency); // subunits - always from our price list, never the browser
   const order = await razorpay<{ id: string; amount: number; currency: string }>("/orders", {
     method: "POST",
     body: {
       amount,
-      currency: "INR",
+      currency: chargeCurrency,
       receipt: `org_${organizationId.slice(-12)}_${Date.now()}`,
-      notes: { organizationId, planId },
+      notes: { organizationId, planId, currency: chargeCurrency },
     },
   });
   await Payment.create({
-    organizationId, userId, planId, amount, currency: "INR", razorpayOrderId: order.id, status: "created",
+    organizationId, userId, planId, amount, currency: chargeCurrency, razorpayOrderId: order.id, status: "created",
   });
-  return { orderId: order.id, amount, currency: "INR", keyId: razorpayConfig().keyId };
+  return { orderId: order.id, amount, currency: chargeCurrency, keyId: razorpayConfig().keyId };
 }
 
 /** Start a Razorpay checkout for one top-up pack (price always from our list, never the browser). */
-export async function createTopUpOrder(organizationId: string, userId: string, packId: string) {
-  const pricing = await getPricingConfig();
-  const dynPack = pricing.topUpPacks.find((p) => p.id === packId);
-  const pack = dynPack
-    ? { id: dynPack.id, field: "credits" as TopUpField, units: dynPack.units, priceINR: dynPack.priceINR }
-    : findPack(packId);
-  if (!pack) throw new BillingError(400, "Pick a top-up pack.");
-  const amount = pack.priceINR * 100;
+export async function createTopUpOrder(organizationId: string, userId: string, packId: string, currency?: string) {
+  const [pricing, fx] = await Promise.all([getPricingConfig(), getFxRates()]);
+  const resolved = resolveLocalizedPricing(pricing, fx.rates, currency || "USD");
+  const chargeCurrency = GATEWAY_CURRENCIES.has(resolved.displayCurrency) ? resolved.displayCurrency : "USD";
+  const dynPack = resolved.topUpPacks.find((p) => p.id === packId);
+  const legacyPack = dynPack ? null : findPack(packId);
+  if (!dynPack && !legacyPack) throw new BillingError(400, "Pick a top-up pack.");
+  const units = dynPack ? dynPack.units : legacyPack!.units;
+  const field: TopUpField = "credits";
+  const chargePrice = dynPack
+    ? (chargeCurrency === resolved.displayCurrency ? dynPack.price : dynPack.priceUSD)
+    : legacyPack!.priceINR;
+  const actualCurrency = dynPack ? chargeCurrency : "INR";
+  const amount = toSubunits(chargePrice, actualCurrency);
   const order = await razorpay<{ id: string; amount: number; currency: string }>("/orders", {
     method: "POST",
-    body: { amount, currency: "INR", receipt: `topup_${organizationId.slice(-12)}_${Date.now()}`, notes: { organizationId, packId } },
+    body: { amount, currency: actualCurrency, receipt: `topup_${organizationId.slice(-12)}_${Date.now()}`, notes: { organizationId, packId } },
   });
   await Payment.create({
-    organizationId, userId, kind: "topup", topUpPackId: pack.id, topUpField: pack.field, topUpUnits: pack.units,
-    amount, currency: "INR", razorpayOrderId: order.id, status: "created",
+    organizationId, userId, kind: "topup", topUpPackId: packId, topUpField: field, topUpUnits: units,
+    amount, currency: actualCurrency, razorpayOrderId: order.id, status: "created",
   });
-  return { orderId: order.id, amount, currency: "INR", keyId: razorpayConfig().keyId };
+  return { orderId: order.id, amount, currency: actualCurrency, keyId: razorpayConfig().keyId };
 }
 
-export async function applyFakeTopUp(organizationId: string, userId: string, packId: string) {
-  const pack = findPack(packId);
-  if (!pack) throw new BillingError(400, "Pick a top-up pack.");
+export async function applyFakeTopUp(organizationId: string, userId: string, packId: string, currency?: string) {
+  const [pricing, fx] = await Promise.all([getPricingConfig(), getFxRates()]);
+  const resolved = resolveLocalizedPricing(pricing, fx.rates, currency || "USD");
+  const chargeCurrency = GATEWAY_CURRENCIES.has(resolved.displayCurrency) ? resolved.displayCurrency : "USD";
+  const dynPack = resolved.topUpPacks.find((p) => p.id === packId);
+  const legacyPack = dynPack ? null : findPack(packId);
+  if (!dynPack && !legacyPack) throw new BillingError(400, "Pick a top-up pack.");
+  const units = dynPack ? dynPack.units : legacyPack!.units;
+  const field: TopUpField = "credits";
+  const chargePrice = dynPack
+    ? (chargeCurrency === resolved.displayCurrency ? dynPack.price : dynPack.priceUSD)
+    : legacyPack!.priceINR;
+  const actualCurrency = dynPack ? chargeCurrency : "INR";
+  const amount = toSubunits(chargePrice, actualCurrency);
   const stamp = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const record = await Payment.create({
-    organizationId, userId, kind: "topup", topUpPackId: pack.id, topUpField: pack.field, topUpUnits: pack.units,
-    amount: pack.priceINR * 100, currency: "INR", razorpayOrderId: `fake_order_${stamp}`, status: "created",
+    organizationId, userId, kind: "topup", topUpPackId: packId, topUpField: field, topUpUnits: units,
+    amount, currency: actualCurrency, razorpayOrderId: `fake_order_${stamp}`, status: "created",
   });
   return applyPayment(record, `fake_pay_${stamp}`);
 }
@@ -228,6 +265,7 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
   }
   if (!record.planId) throw new BillingError(400, "This payment has no plan.");
   const planId = record.planId;
+  const pricing = await getPricingConfig();
   // Another payment for the same organization may land at the same moment -
   // only write if the expiry is still what we based our maths on.
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -236,11 +274,14 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
     const active = !current.expired && current.expiresAt && current.expiresAt.getTime() > now;
     let start = now;
     let creditedDays = 0;
+    const startingNewCycle = !active || current.purchasedPlan !== planId;
     if (active && current.purchasedPlan === planId) {
       start = current.expiresAt!.getTime();
     } else if (active && current.purchasedPlan !== "free") {
       const remainingDays = (current.expiresAt!.getTime() - now) / DAY_MS;
-      creditedDays = Math.floor(remainingDays * PLANS[current.purchasedPlan].priceINR / PLANS[planId].priceINR);
+      const oldPrice = pricing.plans[current.purchasedPlan]?.priceUSD || PLANS[current.purchasedPlan].priceINR || 1;
+      const newPrice = pricing.plans[planId]?.priceUSD || PLANS[planId].priceINR || 1;
+      creditedDays = Math.floor(remainingDays * oldPrice / newPrice);
     }
     const end = new Date(start + (PLAN_PERIOD_DAYS + creditedDays) * DAY_MS);
 
@@ -250,6 +291,11 @@ async function applyPayment(record: IPayment, paymentId: string): Promise<IPayme
       { new: true },
     );
     if (updated) {
+      // When a new plan starts (or an expired subscription is purchased again), reset the
+      // subscription cycle's credit usage while keeping unused topUpCredits.credits intact.
+      if (startingNewCycle) {
+        await resetOrgSubscriptionCycle(orgId);
+      }
       return (await Payment.findByIdAndUpdate(
         record._id,
         { $set: { periodStart: new Date(start), periodEnd: end, creditedDays } },

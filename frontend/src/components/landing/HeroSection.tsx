@@ -362,7 +362,7 @@ export default function HeroSection({ onSignup, onLogin }: { onSignup: () => voi
               Log in
             </button>
             <button type="button" className="hr-signup" onClick={onSignup}>
-              Sign up
+              Request workspace
             </button>
           </div>
 
@@ -398,7 +398,7 @@ export default function HeroSection({ onSignup, onLogin }: { onSignup: () => voi
               Log in
             </button>
             <button type="button" className="hr-signup" onClick={() => { setOpen(false); onSignup(); }} tabIndex={open ? 0 : -1}>
-              Sign up
+              Request workspace
             </button>
           </div>
         </aside>
@@ -530,7 +530,7 @@ const CSS = `
 .hr-mobile-actions { display: none; }
 .hr-login { font: inherit; font-size: 14px; font-weight: 500; color: var(--hr-ink); background: none; border: none; cursor: pointer; padding: 8px 12px; }
 .hr-signup {
-  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
   color: var(--hr-solid-text); background: var(--hr-solid); border: none;
   border-radius: 999px; padding: 9px 18px; transition: transform 0.2s ease, opacity 0.2s ease;
 }

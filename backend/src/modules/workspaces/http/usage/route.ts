@@ -7,10 +7,12 @@ import { Organization } from "@/infrastructure/db/models/Organization";
 import { PLANS, planCredits, type PlanId } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { emptyCredits } from "@/shared/lib/topups";
-import { getPricingConfig, creditsForWithRates } from "@/modules/billing/application/pricing-config.service";
-import { getOrgCreditSnapshot } from "@/shared/lib/usage-check";
+import { getPricingConfig, resolveLocalizedPricing } from "@/modules/billing/application/pricing-config.service";
+import { getFxRates } from "@/modules/billing/application/fx.service";
+import { resolveRequestCurrency } from "@/modules/billing/application/geo.service";
+import { getOrgCreditSnapshot, getOrgCycleUsage } from "@/shared/lib/usage-check";
 import { authorizeWorkspace } from "@/shared/auth/access-next";
-import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
+import { getOrganizationLimits } from "@/modules/workspaces/application/workspace.service";
 
 const USAGE_FIELDS = ["leadsScraped", "messagesSent", "callsMade", "emailsSent", "smsSent"] as const;
 
@@ -27,27 +29,25 @@ export async function GET(req: Request) {
   const month = currentMonth();
 
   if (access.organizationId) {
-    const [{ planId, limits }, usage, org, wallet, pricing] = await Promise.all([
+    const [{ planId, limits, expiresAt, expired }, usage, org, wallet, pricing, fx] = await Promise.all([
       getOrganizationLimits(access.organizationId),
-      getOrganizationUsage(access.organizationId, month),
+      getOrgCycleUsage(access.organizationId),
       Organization.findById(access.organizationId).select("topUpCredits").lean(),
       getOrgCreditSnapshot(access.organizationId),
       getPricingConfig(),
+      getFxRates(),
     ]);
+    const geo = resolveRequestCurrency(req, searchParams.get("currency"));
+    const resolvedPricing = resolveLocalizedPricing(pricing, fx.rates, geo.currency);
     const plan = PLANS[planId];
     const dynPlan = pricing.plans[planId];
     const credits = { ...emptyCredits(), ...(org?.topUpCredits ?? {}) };
-    const r = pricing.creditRates;
-    const breakdown = {
-      calls: creditsForWithRates("callsMade", usage.callMinutes ?? 0, r),
-      whatsapp: creditsForWithRates("messagesSent", usage.messagesSent ?? 0, r),
-      leads: creditsForWithRates("leadsScraped", usage.leadsScraped ?? 0, r),
-      email: creditsForWithRates("emailsSent", usage.emailsSent ?? 0, r),
-      sms: creditsForWithRates("smsSent", usage.smsSent ?? 0, r),
-      assistant: creditsForWithRates("assistantTokens", usage.assistantTokens ?? 0, r),
-    };
+    const breakdown = wallet.breakdown;
     return NextResponse.json({
       month,
+      cycleStartedAt: wallet.cycleStartedAt,
+      expiresAt,
+      expired,
       planId,
       scope: "organization",
       plan: {
@@ -67,6 +67,9 @@ export async function GET(req: Request) {
         breakdown,
       },
       pricing,
+      resolvedPricing,
+      geo,
+      fx,
       canBuy: access.role === "owner" || access.role === null,
     });
   }

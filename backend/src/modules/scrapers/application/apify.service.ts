@@ -9,7 +9,8 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { PLANS, type PlanId } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
-import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
+import { getOrgCreditSnapshot, checkUsageLimit } from "@/shared/lib/usage-check";
+import { getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import {
   rejectReason,
   parseLeadFilter,
@@ -335,21 +336,26 @@ export interface ImportResult {
 /** Items read from each finished run's dataset. */
 export const IMPORT_PER_RUN = 100;
 
-/** This month's lead quota (-1 = unlimited). Shared by all of an organization's workspaces. */
+/** This month's affordable lead count (-1 = unlimited when rate is 0 or legacy workspace) from the shared credit wallet. */
 export async function leadQuota(agentId: string): Promise<{ limit: number; used: number }> {
   const month = currentMonth();
   const agent = await Agent.findById(agentId).select("organizationId").lean();
+  const pricing = await getPricingConfig();
+  const rate = pricing.creditRates.lead ?? 2;
   if (agent?.organizationId) {
-    const orgId = String(agent.organizationId);
-    const [{ limits }, usage] = await Promise.all([getOrganizationLimits(orgId), getOrganizationUsage(orgId, month)]);
-    return { limit: limits.leadsPerMonth, used: usage.leadsScraped };
+    const snap = await getOrgCreditSnapshot(String(agent.organizationId));
+    if (rate <= 0) return { limit: -1, used: 0 };
+    return { limit: Math.floor(snap.available / rate), used: 0 };
   }
   const [planRow, usageDoc] = await Promise.all([
     Setting.findOne({ agentId, key: "plan" }).lean(),
     Usage.findOne({ agentId, month }).lean(),
   ]);
   const planId = (planRow?.value && PLANS[planRow.value as PlanId] ? planRow.value : "free") as PlanId;
-  return { limit: PLANS[planId].limits.leadsPerMonth, used: usageDoc?.leadsScraped ?? 0 };
+  const grant = pricing.plans[planId]?.creditsPerMonth ?? PLANS[planId].creditsPerMonth;
+  if (rate <= 0) return { limit: -1, used: 0 };
+  const remainingCredits = Math.max(0, grant - (usageDoc?.creditsUsed ?? 0));
+  return { limit: Math.floor(remainingCredits / rate), used: 0 };
 }
 
 /** Import one finished dataset into leads (dedup + plan-limit aware). */
@@ -384,7 +390,7 @@ export async function importDataset(
   if (limit !== -1 && used >= limit) {
     return {
       imported: 0,
-      message: `Lead limit reached (${used}/${limit} this month). Upgrade your plan.`,
+      message: "Not enough credits to import leads. Buy credits or upgrade your plan.",
       limitReached: true,
     };
   }
@@ -545,10 +551,11 @@ export async function importDataset(
 
   const inserted = await Lead.insertMany(capped, { ordered: false });
   await Promise.all([
-    Agent.findByIdAndUpdate(agentId, { $inc: { leadCount: capped.length } }),
+    checkUsageLimit(agentId, "leadsScraped", inserted.length),
+    Agent.findByIdAndUpdate(agentId, { $inc: { leadCount: inserted.length } }),
     Usage.findOneAndUpdate(
       { agentId, month: currentMonth() },
-      { $inc: { leadsScraped: capped.length } },
+      { $inc: { leadsScraped: inserted.length } },
       { upsert: true }
     ),
   ]);
@@ -560,10 +567,10 @@ export async function importDataset(
   }
 
   return {
-    imported: capped.length,
+    imported: inserted.length,
     importedIds: inserted.map((d) => String(d._id)),
     message: summaryParts.length ? summaryParts.join(". ") : undefined,
-    ...(capped.length < toInsert.length ? { warning: `Capped at plan limit (${limit}/month). Upgrade for more.` } : {}),
+    ...(capped.length < toInsert.length ? { warning: `Imported ${inserted.length} leads with available credits. Buy credits or upgrade for more.` } : {}),
   };
 }
 

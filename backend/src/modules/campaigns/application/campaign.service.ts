@@ -10,7 +10,7 @@ import { getVoiceSetupError, isBatchStopError } from "@/modules/calls/applicatio
 import { callPreflight } from "@/modules/calls/application/call-preflight";
 import { getPlaybook, hasOffer } from "@/modules/settings/application/playbook.service";
 import { groupFilterById } from "@/modules/leads/application/lead-groups.service";
-import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
+import { getOrgCreditSnapshot } from "@/shared/lib/usage-check";
 
 /** How many leads are sent in parallel inside one batch. */
 const CONCURRENCY = 3;
@@ -79,17 +79,11 @@ export async function preflightCheck(agentId: string): Promise<PreflightResult> 
 async function limitWarnings(agentId: string): Promise<string[]> {
   const agent = await Agent.findById(agentId).select("organizationId").lean();
   if (!agent?.organizationId) return [];
-  const orgId = String(agent.organizationId);
-  const [{ limits }, usage] = await Promise.all([getOrganizationLimits(orgId), getOrganizationUsage(orgId)]);
-  const checks: [number, number, string][] = [
-    [usage.emailsSent, limits.emailsPerMonth, "email"],
-    [usage.messagesSent, limits.messagesPerMonth, "WhatsApp message"],
-    [usage.callsMade, limits.callsPerMonth, "AI call"],
-    [usage.smsSent, limits.smsPerMonth, "SMS"],
-  ];
-  return checks
-    .filter(([used, max]) => max !== -1 && used >= max)
-    .map(([, max, what]) => `This month's ${what} limit (${max}, shared by all your workspaces) is used up - those sends will be skipped until next month or a plan upgrade.`);
+  const snap = await getOrgCreditSnapshot(String(agent.organizationId));
+  if (snap.available <= 0) {
+    return ["Your organization's shared credit wallet is empty (0 CRD left) — sends and calls will be skipped until you top up or upgrade."];
+  }
+  return [];
 }
 
 /**

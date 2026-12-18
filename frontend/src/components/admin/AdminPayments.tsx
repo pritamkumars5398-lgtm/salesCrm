@@ -7,10 +7,11 @@ import { PLANS, type PlanId } from "@/lib/plans";
 import type { TopUpField } from "@/lib/topups";
 import { useAppStore } from "@/store/useAppStore";
 import { PageHeader, Stat, Card, inr, fmtDate, FEATURE_LABEL } from "./ui";
+import { formatMoney } from "@/lib/i18n/currency";
 
 interface Row {
   id: string; clientId: string; client: string; kind: string; planId?: PlanId; topUpField?: TopUpField; topUpUnits?: number;
-  amount: number; status: string; createdAt: string; periodEnd?: string; fake: boolean; failureReason?: string;
+  amount: number; currency?: string; status: string; createdAt: string; periodEnd?: string; fake: boolean; failureReason?: string;
 }
 
 interface BillingConfig {
@@ -238,7 +239,7 @@ export default function AdminPayments() {
                   {r.kind === "topup" ? `Top-up · +${r.topUpUnits} ${r.topUpField ? FEATURE_LABEL[r.topUpField].unit : ""}` : `${r.planId ? PLANS[r.planId]?.name : "Plan"} plan${r.periodEnd ? ` · until ${fmtDate(r.periodEnd)}` : ""}`}
                   {r.fake && <span className="ml-1.5 text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-bg4 text-text3">TEST</span>}
                 </td>
-                <td className="px-4 py-2.5 font-semibold text-text">{inr(r.amount)}</td>
+                <td className="px-4 py-2.5 font-semibold text-text">{formatMoney(r.amount, r.currency || "INR")}</td>
                 <td className="px-4 py-2.5" style={{ color: r.status === "paid" ? "#10b981" : "#ef4444" }} title={r.failureReason}>{r.status === "paid" ? "Paid" : "Failed"}</td>
               </tr>
             ))}

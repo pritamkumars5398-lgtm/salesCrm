@@ -63,9 +63,8 @@ export default function Topbar({ onAddLead, onSyncApify, syncing }: Props) {
       .then(r => r.json())
       .then(d => {
         if (!cancelled) {
-          const { plan, usage } = d;
-          if (plan.limits.leadsPerMonth !== -1 && usage.leadsScraped >= plan.limits.leadsPerMonth) {
-            setIsSyncLocked(true);
+          if (d?.wallet && typeof d.wallet.available === "number") {
+            setIsSyncLocked(d.wallet.available <= 0);
           } else {
             setIsSyncLocked(false);
           }

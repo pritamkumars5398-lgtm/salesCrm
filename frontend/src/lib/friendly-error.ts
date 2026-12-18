@@ -26,7 +26,7 @@ type Rule = {
   build: (raw: string, admin: boolean) => Omit<FriendlyError, "technical">;
 };
 
-const ASK_ADMIN = "Ask your platform admin to fix this - it's part of your account setup.";
+const ASK_ADMIN = "Something went wrong — please contact your platform admin for this.";
 const VOICE = "/settings/{agent}?tab=channels&channel=voice";
 const WHATSAPP = "/settings/{agent}?tab=channels&channel=whatsapp";
 const EMAIL = "/settings/{agent}?tab=channels&channel=email";
@@ -81,8 +81,8 @@ const RULES: Rule[] = [
 
   // ── Money / limits / hours ─────────────────────────────────────────────────
   {
-    test: /not enough credits|out of (call )?credits|insufficient (credits|balance)/i,
-    build: () => ({ title: "Out of credits", message: "Your account doesn't have enough credits for this.", fix: "Buy credits or upgrade your plan, then try again.", action: { label: "See plans", href: "/plans/{agent}" }, blocking: true }),
+    test: /not enough credits|out of (call )?credits|credits (are )?(used up|exhausted|empty)|insufficient credits/i,
+    build: () => ({ title: "Out of credits", message: "Your credits are fully used.", fix: "Top up credits or upgrade your plan to use this service again.", action: { label: "See plans", href: "/plans/{agent}" }, blocking: true }),
   },
   {
     test: /plan limit exceeded|monthly .* limit|limit reached|limit exceeded/i,
@@ -107,45 +107,45 @@ const RULES: Rule[] = [
   // ── AI voice ───────────────────────────────────────────────────────────────
   {
     test: /elevenlabs.*(missing|deleted|not found)|agent is missing|no elevenlabs agent|elevenagentid is required/i,
-    build: (_r, admin) => ({ title: "The AI voice isn't working", message: "The AI voice agent was deleted or can't be found, so the AI can't talk on calls.", fix: admin ? "Create or pick the agent again in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: "The AI voice isn't working", message: admin ? "The AI voice agent was deleted or can't be found, so the AI can't talk on calls." : "This voice service is not available right now.", fix: admin ? "Create or pick the agent again in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /free users cannot use library voices|library voice|upgrade your subscription to use this voice|paid plan.*voice/i,
-    build: (_r, admin) => ({ title: "That voice needs a paid ElevenLabs plan", message: "The chosen voice is a library voice. Free ElevenLabs accounts can only use the built-in (premade) voices.", fix: admin ? "In Channels → Voice, pick a premade voice like Sarah, or upgrade the ElevenLabs plan." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: "That voice needs a paid ElevenLabs plan", message: admin ? "The chosen voice is a library voice. Free ElevenLabs accounts can only use the built-in (premade) voices." : "This voice is not available right now.", fix: admin ? "In Channels → Voice, pick a premade voice like Sarah, or upgrade the ElevenLabs plan." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /elevenlabs.*(quota|credits|character|exceed)|quota_exceeded|monthly quota is used up/i,
-    build: (_r, admin) => ({ title: "AI voice is out of credit", message: "The AI voice service has used up its credit.", fix: admin ? "Top up ElevenLabs or paste a new key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: admin ? "AI voice is out of credit" : "Voice service unavailable", message: admin ? "The AI voice service has used up its credit." : "This service is not available right now.", fix: admin ? "Top up ElevenLabs or paste a new key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /invalid api key|xi-api-key|unauthorized.*eleven|elevenlabs.*401/i,
-    build: (_r, admin) => ({ title: "The AI voice key is wrong", message: "ElevenLabs rejected the API key.", fix: admin ? "Paste a valid ElevenLabs API key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: "The AI voice key is wrong", message: admin ? "ElevenLabs rejected the API key." : "This voice service is not available right now.", fix: admin ? "Paste a valid ElevenLabs API key in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /elevenlabs|session failed|override for field|convai|voice api key|voice engine/i,
-    build: (_r, admin) => ({ title: "The AI voice isn't working", message: "The AI voice service (ElevenLabs) refused to start.", fix: admin ? "Check the ElevenLabs key and agent in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: "The AI voice isn't working", message: admin ? "The AI voice service (ElevenLabs) refused to start." : "This voice service is not available right now.", fix: admin ? "Check the ElevenLabs key and agent in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /gemini/i,
-    build: (_r, admin) => ({ title: "The AI isn't set up", message: "The Google Gemini key is missing or was refused.", fix: admin ? "Add a working Gemini key in Settings." : ASK_ADMIN, blocking: true }),
+    build: (_r, admin) => ({ title: "The AI isn't set up", message: admin ? "The Google Gemini key is missing or was refused." : "This AI service is not available right now.", fix: admin ? "Add a working Gemini key in Settings." : ASK_ADMIN, blocking: true }),
   },
   {
     test: /openai|anthropic|ai key is not configured|llm|groq/i,
-    build: (_r, admin) => ({ title: "The AI brain isn't set up", message: "The AI service key is missing, wrong or out of credit.", fix: admin ? "Check the AI key in Settings → AI Brain." : ASK_ADMIN, blocking: true }),
+    build: (_r, admin) => ({ title: "The AI brain isn't set up", message: admin ? "The AI service key is missing, wrong or out of credit." : "This AI service is not available right now.", fix: admin ? "Check the AI key in Settings → AI Brain." : ASK_ADMIN, blocking: true }),
   },
   {
     test: /bridge|public_app_url|ngrok|unable to connect|did not respond|telephony/i,
-    build: () => ({ title: "Call server isn't ready", message: "The part of the server that connects calls to the AI isn't running.", fix: ASK_ADMIN, blocking: true }),
+    build: () => ({ title: "Call server isn't ready", message: "The call service is temporarily unavailable.", fix: ASK_ADMIN, blocking: true }),
   },
 
   // ── Phone line ─────────────────────────────────────────────────────────────
   {
     test: /plivo.*(auth|refused|credential)|plivo credentials|auth id/i,
-    build: (_r, admin) => ({ title: "The phone line isn't working", message: "The phone service (Plivo) refused the login.", fix: admin ? "Check the Plivo Auth ID and Token in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    build: (_r, admin) => ({ title: "The phone line isn't working", message: admin ? "The phone service (Plivo) refused the login." : "The calling service is not available right now.", fix: admin ? "Check the Plivo Auth ID and Token in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
-    test: /caller phone|isn't a number on this plivo|can't take voice calls|plivo.*(balance|cash)/i,
-    build: (raw, admin) => ({ title: "The phone line isn't working", message: /balance|cash/i.test(raw) ? "The phone account has no balance left." : "The AI phone number is missing or not usable.", fix: admin ? "Fix the number or top up Plivo in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
+    test: /caller phone|isn't a number on this plivo|can't take voice calls|plivo.*(balance|cash)|insufficient (balance|funds)/i,
+    build: (raw, admin) => ({ title: "The phone line isn't working", message: admin ? (/balance|cash|funds/i.test(raw) ? "The phone account (Plivo) has no balance left." : "The AI phone number is missing or not usable.") : "The calling service is not available right now.", fix: admin ? "Fix the number or top up Plivo in Channels → Voice." : ASK_ADMIN, action: go(admin, "Open voice settings", VOICE), blocking: true }),
   },
   {
     test: /plivo|call api key|vapi/i,
@@ -199,7 +199,7 @@ const RULES: Rule[] = [
   // ── Lead sources ───────────────────────────────────────────────────────────
   {
     test: /apify|\bactor\b/i,
-    build: (_r, admin) => ({ title: "Lead search isn't working", message: "The lead search service refused the request or is out of credit.", fix: admin ? "Check the Apify token and credit in Admin → Lead sources." : ASK_ADMIN, blocking: true }),
+    build: (_r, admin) => ({ title: "Lead search isn't working", message: admin ? "The lead search service refused the request or is out of credit." : "This service is not available right now.", fix: admin ? "Check the Apify token and credit in Admin → Lead sources." : ASK_ADMIN, blocking: true }),
   },
 ];
 

@@ -15,7 +15,15 @@ import ChannelsSection from "@/components/landing/ChannelsSection";
 import SiteFooter from "@/components/landing/SiteFooter";
 import ContactSection from "@/components/landing/ContactSection";
 import { PLANS, type PlanId } from "@/lib/plans";
-import CreditCalculator from "@/components/billing/CreditCalculator";
+import CreditCalculator, { type ResolvedPricingPayload } from "@/components/billing/CreditCalculator";
+import {
+  clearPreferredCurrency,
+  CURRENCY_CHANGED_EVENT,
+  fetchPricingConfigSmart,
+  formatMoney,
+  getSavedCurrency,
+  setPreferredCurrency,
+} from "@/lib/i18n/currency";
 
 const BRAND = "#1f7a3a";
 const BRAND_DEEP = "#176530";
@@ -68,6 +76,29 @@ export default function Landing({
 }) {
   const router = useRouter();
   const [progress, setProgress] = useState(0);
+  const [currency, setCurrency] = useState<string>(() => getSavedCurrency() || "");
+  const [resolvedPricing, setResolvedPricing] = useState<ResolvedPricingPayload | null>(null);
+
+  useEffect(() => {
+    const onCurrencyChange = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      setCurrency(typeof next === "string" ? next : "");
+    };
+    window.addEventListener(CURRENCY_CHANGED_EVENT, onCurrencyChange);
+    return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, onCurrencyChange);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchPricingConfigSmart(currency || null)
+      .then((d) => {
+        if (active && d?.resolved) setResolvedPricing(d.resolved);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currency]);
 
   const openSignup = () => router.push("/request-access?step=1");
   const openLogin = () => router.push("/login");
@@ -330,8 +361,73 @@ export default function Landing({
             }}
           >
             One credit wallet for everything: AI calls (20 credits/min), WhatsApp (1/msg),
-            email (1/msg). Start free, buy packs or upgrade anytime, billed in INR.
+            email (1/msg). Start free, buy packs or upgrade anytime.
           </p>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              marginBottom: 24,
+              flexWrap: "wrap",
+            }}
+          >
+            <label
+              htmlFor="landing-currency-select"
+              style={{
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: "var(--lp-muted)",
+              }}
+            >
+              Currency
+            </label>
+            <select
+              id="landing-currency-select"
+              value={currency ? (resolvedPricing?.displayCurrency || currency) : "AUTO"}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "AUTO") {
+                  setCurrency("");
+                  clearPreferredCurrency();
+                } else {
+                  setCurrency(val);
+                  setPreferredCurrency(val);
+                }
+              }}
+              style={{
+                fontSize: 12.5,
+                fontWeight: 700,
+                padding: "6px 12px",
+                borderRadius: 999,
+                border: "1px solid var(--lp-border)",
+                background: "#fff",
+                color: "var(--lp-ink)",
+                cursor: "pointer",
+              }}
+            >
+              <option value="AUTO">
+                Auto ({resolvedPricing?.displayCurrency || "USD"})
+              </option>
+              {(resolvedPricing?.availableCurrencies?.length
+                ? resolvedPricing.availableCurrencies
+                : ["USD", "INR", "EUR", "GBP", "AED", "SGD"]
+              ).map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+            {resolvedPricing && resolvedPricing.displayCurrency !== "USD" && (
+              <span style={{ fontSize: 11.5, color: "var(--lp-muted)" }}>
+                {resolvedPricing.source === "override"
+                  ? "Regional pricing"
+                  : `Converted from USD`}
+              </span>
+            )}
+          </div>
 
           <div
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
@@ -339,6 +435,9 @@ export default function Landing({
           >
             {PLAN_ORDER.map((id, i) => {
               const plan = PLANS[id];
+              const resolvedPlan = resolvedPricing?.plans?.[id];
+              const displayPrice = resolvedPlan ? resolvedPlan.price : plan.priceINR;
+              const displayCur = resolvedPlan ? resolvedPlan.currency : "INR";
               const popular = id === "growth";
               return (
                 <div
@@ -402,10 +501,10 @@ export default function Landing({
                       lineHeight: 1.1,
                     }}
                   >
-                    {plan.priceINR === 0
+                    {displayPrice === 0
                       ? "Free"
-                      : `₹${plan.priceINR.toLocaleString("en-IN")}`}
-                    {plan.priceINR > 0 && (
+                      : formatMoney(displayPrice, displayCur)}
+                    {displayPrice > 0 && (
                       <span
                         style={{
                           fontSize: 13,
@@ -425,7 +524,7 @@ export default function Landing({
                       margin: "0 0 18px",
                     }}
                   >
-                    {plan.priceINR === 0 ? "Forever free to try" : "Billed monthly"}
+                    {displayPrice === 0 ? "Forever free to try" : "Billed monthly"}
                   </p>
                   <ul
                     style={{
@@ -482,7 +581,7 @@ export default function Landing({
           </div>
 
           <div style={{ marginTop: 32 }}>
-            <CreditCalculator />
+            <CreditCalculator resolved={resolvedPricing} />
           </div>
         </div>
       </section>

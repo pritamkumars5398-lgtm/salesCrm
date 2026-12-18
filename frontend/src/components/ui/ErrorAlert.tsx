@@ -19,6 +19,7 @@ export function ErrorAlertView({ error, eyebrow, note, onClose }: {
 }) {
   const router = useRouter();
   const agentId = useAppStore((s) => s.activeAgent?._id);
+  const isSuperadmin = useAppStore((s) => s.isSuperadmin);
   const [showDetails, setShowDetails] = useState(false);
   const footer = useRef<HTMLDivElement>(null);
   const href = error.action && agentId ? error.action.href.replace("{agent}", agentId) : null;
@@ -87,7 +88,7 @@ export function ErrorAlertView({ error, eyebrow, note, onClose }: {
               <p className="text-[13.5px] m-0 mt-0.5" style={{ color: "var(--color-text)", lineHeight: 1.5 }}>{error.fix}</p>
             </div>
           )}
-          {error.technical && (
+          {isSuperadmin && error.technical && (
             <div>
               <button
                 type="button"

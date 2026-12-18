@@ -6,7 +6,15 @@ import { PLANS, type PlanId, type Plan, type PlanLimits } from "@/lib/plans";
 import { apiFetch, apiGet, apiPost } from "@/lib/api/client";
 import { openRazorpayCheckout, type CheckoutOrder } from "@/lib/razorpay-checkout";
 import TopUpPacks from "@/components/billing/TopUpPacks";
-import CreditCalculator, { SERVICE_COLORS, type PricingConfigPayload } from "@/components/billing/CreditCalculator";
+import CreditCalculator, { SERVICE_COLORS, type PricingConfigPayload, type ResolvedPricingPayload } from "@/components/billing/CreditCalculator";
+import {
+  clearPreferredCurrency,
+  CURRENCY_CHANGED_EVENT,
+  detectDefaultCurrency,
+  formatMoney,
+  getSavedCurrency,
+  setPreferredCurrency,
+} from "@/lib/i18n/currency";
 import { USAGE_CHANGED_EVENT } from "@/lib/topup-checkout";
 import type { TopUpCredits } from "@/lib/topups";
 import PlanStatusBanner, { type BillingPlan } from "@/components/billing/PlanStatusBanner";
@@ -55,6 +63,8 @@ interface UsageData {
     };
   };
   pricing?: PricingConfigPayload;
+  resolvedPricing?: ResolvedPricingPayload;
+  geo?: { currency: string; country: string | null; detectedBy: "explicit" | "geoip" | "default" };
   canBuy?: boolean;
 }
 
@@ -92,7 +102,7 @@ function UsageMeter({ label, used, limit, color, extra = 0 }: { label: string; u
 }
 
 function PlanCard({
-  planId, currentPlanId, onSelect, busy, canPay, paymentsEnabled, isFake, dynPlan,
+  planId, currentPlanId, onSelect, busy, canPay, paymentsEnabled, isFake, dynPlan, currency = "USD",
 }: {
   planId: PlanId;
   currentPlanId: PlanId;
@@ -101,20 +111,24 @@ function PlanCard({
   canPay: boolean;
   paymentsEnabled: boolean;
   isFake?: boolean;
-  dynPlan?: { name: string; priceINR: number; creditsPerMonth: number };
+  dynPlan?: { name: string; price?: number; priceINR?: number; currency?: string; creditsPerMonth: number };
+  currency?: string;
 }) {
   const basePlan = PLANS[planId];
-  const plan = dynPlan ? { ...basePlan, name: dynPlan.name, priceINR: dynPlan.priceINR, creditsPerMonth: dynPlan.creditsPerMonth } : basePlan;
+  const displayPrice = dynPlan?.price ?? dynPlan?.priceINR ?? basePlan.priceINR;
+  const displayCurrency = dynPlan?.currency || currency;
+  const plan = dynPlan ? { ...basePlan, name: dynPlan.name, priceINR: displayPrice, creditsPerMonth: dynPlan.creditsPerMonth } : basePlan;
   const Icon = PLAN_ICONS[planId];
   const isCurrent = planId === currentPlanId;
   const isDowngrade = Object.keys(PLANS).indexOf(planId) < Object.keys(PLANS).indexOf(currentPlanId);
   const blocked = !canPay || (planId !== "free" && !paymentsEnabled);
+  const formattedPrice = formatMoney(displayPrice, displayCurrency);
   const label = busy ? (isFake ? "Activating…" : "Opening…")
     : planId === "free" ? "Switch to Free"
       : isFake
         ? (isCurrent ? "Extend 30 days (Direct)" : `${isDowngrade ? "Switch" : "Upgrade"} (Direct / Fake)`)
-        : isCurrent ? `Extend 30 days · ₹${plan.priceINR.toLocaleString("en-IN")}`
-          : `${isDowngrade ? "Switch" : "Upgrade"} · Pay ₹${plan.priceINR.toLocaleString("en-IN")}`;
+        : isCurrent ? `Extend 30 days · ${formattedPrice}`
+          : `${isDowngrade ? "Switch" : "Upgrade"} · Pay ${formattedPrice}`;
 
   return (
     <div style={{
@@ -149,7 +163,7 @@ function PlanCard({
         <div>
           <p style={{ fontSize: 15, fontWeight: 800, color: "var(--color-text)", margin: 0 }}>{plan.name}</p>
           <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>
-            {plan.priceINR === 0 ? "Free forever" : `₹${plan.priceINR.toLocaleString()}/month`}
+            {displayPrice === 0 ? "Free forever" : `${formattedPrice}/month`}
           </p>
         </div>
         {isCurrent && (
@@ -200,12 +214,37 @@ export default function Plans() {
   const [data, setData] = useState<UsageData | null>(null);
   const [billing, setBilling] = useState<BillingData | null>(null);
   const [busy, setBusy] = useState(false);
+  const [currency, setCurrency] = useState<string>(() => getSavedCurrency() || "");
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      setCurrency(typeof next === "string" ? next : "");
+    };
+    window.addEventListener(CURRENCY_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, onChange);
+  }, []);
 
   const load = useCallback(() => {
     if (!activeAgent) return;
-    apiGet<UsageData>(`/api/usage?agentId=${activeAgent._id}`).then(setData).catch(() => {});
+    const qs = currency ? `&currency=${encodeURIComponent(currency)}` : "";
+    apiGet<UsageData>(`/api/usage?agentId=${activeAgent._id}${qs}`)
+      .then((res) => {
+        // Only fall back to OS timezone when GeoIP saw no public IP (e.g. localhost).
+        // Do NOT override a real GeoIP resolution (e.g. US -> USD, or a region where admin disabled local currency -> USD).
+        if (!currency && res?.geo?.detectedBy === "default") {
+          const tzCurrency = detectDefaultCurrency();
+          if (tzCurrency !== "USD") {
+            return apiGet<UsageData>(`/api/usage?agentId=${activeAgent._id}&currency=${encodeURIComponent(tzCurrency)}`)
+              .then(setData)
+              .catch(() => setData(res));
+          }
+        }
+        setData(res);
+      })
+      .catch(() => {});
     apiGet<BillingData>(`/api/billing?agentId=${activeAgent._id}`).then(setBilling).catch(() => {});
-  }, [activeAgent?._id]);
+  }, [activeAgent?._id, currency]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -213,25 +252,14 @@ export default function Plans() {
     return () => window.removeEventListener(USAGE_CHANGED_EVENT, load);
   }, [load]);
 
-  /** What the new plan's limits mean for this month's usage and workspace count. */
+  /** What the new plan's workspace limit means. */
   function limitWarnings(planId: PlanId): string {
     if (!data || !activeAgent) return "";
     const next = PLANS[planId].limits;
-    const over: string[] = [];
-    const check = (label: string, used: number, max: number) => {
-      if (max !== -1 && used >= max) over.push(`${label}: ${used} used this month, new limit ${max}`);
-    };
-    check("Leads", data.usage.leadsScraped, next.leadsPerMonth);
-    check("WhatsApp messages", data.usage.messagesSent, next.messagesPerMonth);
-    check("Emails", data.usage.emailsSent, next.emailsPerMonth);
-    if (!SMS_COMING_SOON) check("SMS", data.usage.smsSent, next.smsPerMonth);
-    check("AI calls", data.usage.callsMade, next.callsPerMonth);
     const orgWorkspaces = agents.filter((a) => a.organizationId === activeAgent.organizationId).length;
-    const workspaceNote = next.workspaces !== -1 && orgWorkspaces > next.workspaces
+    return next.workspaces !== -1 && orgWorkspaces > next.workspaces
       ? `\n\nYou have ${orgWorkspaces} workspaces; ${PLANS[planId].name} allows ${next.workspaces}. None are deleted, but you can't add new ones.`
       : "";
-    const overNote = over.length ? `\n\nAlready over the new limits - these stop until next month:\n• ${over.join("\n• ")}` : "";
-    return overNote + workspaceNote;
   }
 
   async function switchToFree() {
@@ -276,7 +304,11 @@ export default function Plans() {
     }
     setBusy(true);
     try {
-      const checkout = await apiPost<CheckoutOrder & { fake?: boolean; planId?: PlanId; periodEnd?: string }>("/api/billing/order", { agentId: activeAgent._id, planId });
+      const checkout = await apiPost<CheckoutOrder & { fake?: boolean; planId?: PlanId; periodEnd?: string }>("/api/billing/order", {
+        agentId: activeAgent._id,
+        planId,
+        currency: data?.resolvedPricing?.displayCurrency || currency,
+      });
       if (checkout.fake) {
         const endFormatted = checkout.periodEnd
           ? new Date(checkout.periodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
@@ -318,10 +350,37 @@ export default function Plans() {
 
   return (
     <div style={{ width: "100%", maxWidth: 1120, margin: "0 auto", padding: "24px 24px 60px", boxSizing: "border-box" }}>
-      <div style={{ marginBottom: 28 }}>
+      <div style={{ marginBottom: 28, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <p style={{ fontSize: 13, color: "var(--color-text3)", margin: 0 }}>
-          {new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })} usage
+          {billing?.plan && !billing.plan.expired && billing.plan.expiresAt
+            ? `Active billing cycle · ends ${new Date(billing.plan.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+            : "Current billing cycle usage"}
         </p>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 11.5, color: "var(--color-text3)" }}>Currency</span>
+          <select
+            aria-label="Display currency"
+            value={currency ? (data.resolvedPricing?.displayCurrency || currency) : "AUTO"}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === "AUTO") {
+                setCurrency("");
+                clearPreferredCurrency();
+              } else {
+                setCurrency(val);
+                setPreferredCurrency(val);
+              }
+            }}
+            className="rounded-lg border border-bg4 bg-bg2 px-2.5 py-1 text-[12px] font-semibold text-text outline-none cursor-pointer"
+          >
+            <option value="AUTO">
+              Auto ({data.resolvedPricing?.displayCurrency || "USD"})
+            </option>
+            {(data.resolvedPricing?.availableCurrencies ?? ["USD", "INR", "EUR", "GBP"]).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {billing?.plan && (
@@ -370,7 +429,11 @@ export default function Plans() {
           <div>
             <p style={{ fontSize: 13, fontWeight: 700, color: "var(--color-text)", margin: 0 }}>
               {plan.name} Plan
-              {plan.priceINR > 0 && <span style={{ fontSize: 11, color: "var(--color-text3)", fontWeight: 400, marginLeft: 6 }}>₹{plan.priceINR.toLocaleString()}/mo</span>}
+              {(data.resolvedPricing?.plans?.[planId]?.price ?? plan.priceINR) > 0 && (
+                <span style={{ fontSize: 11, color: "var(--color-text3)", fontWeight: 400, marginLeft: 6 }}>
+                  {formatMoney(data.resolvedPricing?.plans?.[planId]?.price ?? plan.priceINR, data.resolvedPricing?.displayCurrency || "USD")}/mo
+                </span>
+              )}
             </p>
             <p style={{ fontSize: 11, color: "var(--color-text3)", margin: 0 }}>
               {(data.plan as { creditsPerMonth?: number }).creditsPerMonth?.toLocaleString("en-IN")
@@ -399,6 +462,11 @@ export default function Plans() {
                 </span>
                 <span style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--color-text2)" }}>
                   <strong style={{ color: "var(--color-text)" }}>{w.available.toLocaleString("en-IN")}</strong> remaining / {totalPool.toLocaleString("en-IN")} total
+                  {w.purchasedCredits > 0 && (
+                    <span style={{ marginLeft: 6, fontSize: 11, color: "var(--color-primary)" }}>
+                      ({w.monthlyLeft.toLocaleString("en-IN")} base + {w.purchasedCredits.toLocaleString("en-IN")} top-up)
+                    </span>
+                  )}
                 </span>
               </div>
               <div style={{ height: 10, borderRadius: 999, background: "var(--color-bg3)", overflow: "hidden", display: "flex" }}>
@@ -444,35 +512,35 @@ export default function Plans() {
               used: usage.leadsScraped.toLocaleString("en-IN"),
               credits: data.wallet?.breakdown?.leads ?? 0,
               rate: `${data.wallet?.rates?.lead ?? 2} CRD / lead`,
-              disabled: limits.leadsPerMonth === 0,
+              disabled: false,
             },
             {
               label: "WhatsApp messages",
               used: usage.messagesSent.toLocaleString("en-IN"),
               credits: data.wallet?.breakdown?.whatsapp ?? 0,
               rate: `${data.wallet?.rates?.whatsappMessage ?? 1} CRD / msg`,
-              disabled: limits.messagesPerMonth === 0,
+              disabled: false,
             },
             {
               label: "AI calls",
               used: `${usage.callsMade.toLocaleString("en-IN")} calls · ${usage.callMinutes ?? 0} min`,
               credits: data.wallet?.breakdown?.calls ?? 0,
               rate: `${data.wallet?.rates?.callMinute ?? 20} CRD / min`,
-              disabled: limits.callsPerMonth === 0,
+              disabled: false,
             },
             {
               label: "Emails",
               used: usage.emailsSent.toLocaleString("en-IN"),
               credits: data.wallet?.breakdown?.email ?? 0,
               rate: `${data.wallet?.rates?.email ?? 1} CRD / email`,
-              disabled: limits.emailsPerMonth === 0,
+              disabled: false,
             },
             {
               label: "AI assistant (LLM)",
               used: `${(usage.assistantTokens ?? 0).toLocaleString("en-IN")} tokens`,
               credits: data.wallet?.breakdown?.assistant ?? 0,
               rate: `${data.wallet?.rates?.assistant1k ?? 1} CRD / 1k tokens`,
-              disabled: limits.assistantTokensPerMonth === 0,
+              disabled: false,
             },
           ].map((item) => (
             <div
@@ -564,15 +632,16 @@ export default function Plans() {
             credits={data.credits}
             canBuy={!!data.canBuy && !!billing?.enabled}
             onBought={load}
-            packs={data.pricing?.topUpPacks}
-            rates={data.pricing?.creditRates}
+            packs={data.resolvedPricing?.topUpPacks}
+            rates={data.resolvedPricing?.creditRates ?? data.pricing?.creditRates}
+            currency={data.resolvedPricing?.displayCurrency || currency}
           />
         </div>
       )}
 
       {/* Credit Calculator */}
       <div style={{ marginBottom: 32 }}>
-        <CreditCalculator config={data.pricing} />
+        <CreditCalculator config={data.pricing} resolved={data.resolvedPricing} />
       </div>
 
       {/* Plan cards */}
@@ -590,7 +659,8 @@ export default function Plans() {
             canPay={billing?.canPay ?? false}
             paymentsEnabled={billing?.enabled ?? false}
             isFake={billing?.mode === "fake"}
-            dynPlan={data.pricing?.plans?.[id]}
+            dynPlan={data.resolvedPricing?.plans?.[id] ?? data.pricing?.plans?.[id]}
+            currency={data.resolvedPricing?.displayCurrency || currency}
           />
         ))}
       </div>

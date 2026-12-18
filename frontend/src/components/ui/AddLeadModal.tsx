@@ -81,8 +81,8 @@ export default function AddLeadModal({ open, onClose }: Props) {
         .then((r) => r.json())
         .then((d) => {
           setPlanId(d.planId);
-          if (d.plan.limits.leadsPerMonth !== -1 && d.usage.leadsScraped >= d.plan.limits.leadsPerMonth) {
-            setIsLocked(true);
+          if (d?.wallet && typeof d.wallet.available === "number") {
+            setIsLocked(d.wallet.available <= 0);
           } else {
             setIsLocked(false);
           }

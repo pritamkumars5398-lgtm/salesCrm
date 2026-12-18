@@ -10,12 +10,23 @@ export const USAGE_CHANGED_EVENT = "crm:usage-changed";
  * Buy one top-up pack: Razorpay checkout (or instant in fake-payment mode), then confirm.
  * Returns true when the credits were added.
  */
-export async function buyTopUp(agentId: string, packId: string, toast: (msg: string, type?: "success" | "error") => void): Promise<boolean> {
+export async function buyTopUp(
+  agentId: string,
+  packId: string,
+  toast: (msg: string, type?: "success" | "error") => void,
+  opts?: { currency?: string; units?: number },
+): Promise<boolean> {
   const pack = findPack(packId);
-  if (!pack) return false;
-  const label = `${pack.units.toLocaleString("en-IN")} extra ${FEATURE_LABEL[pack.field].unit}`;
+  const units = opts?.units ?? pack?.units;
+  if (!units) return false;
+  const unitLabel = pack ? FEATURE_LABEL[pack.field].unit : "credits";
+  const label = `${units.toLocaleString("en-IN")} extra ${unitLabel}`;
   try {
-    const checkout = await apiPost<CheckoutOrder & { fake?: boolean }>("/api/billing/topup", { agentId, packId });
+    const checkout = await apiPost<CheckoutOrder & { fake?: boolean }>("/api/billing/topup", {
+      agentId,
+      packId,
+      ...(opts?.currency ? { currency: opts.currency } : {}),
+    });
     if (checkout.fake) {
       toast(`${label} added (Fake Payment Mode).`, "success");
       window.dispatchEvent(new Event(USAGE_CHANGED_EVENT));

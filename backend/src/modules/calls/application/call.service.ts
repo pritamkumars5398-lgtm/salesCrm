@@ -7,7 +7,7 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { Conversation } from "@/infrastructure/db/models/Conversation";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { eventEmitter } from "@/shared/events/event-bus";
-import { checkUsageLimit, consumeCredits } from "@/shared/lib/usage-check";
+import { checkUsageLimit, consumeCredits, hasCreditsFor } from "@/shared/lib/usage-check";
 import { creditsForWithRates, getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import { callMinutesFromSeconds, creditsFor } from "@/shared/lib/credits";
 import { currentMonth } from "@/shared/lib/utils/date";
@@ -220,9 +220,11 @@ export async function placeAiCall(opts: {
   if (!isTest) {
     const windowError = automated ? automatedCallWindowError(cfg) : outsideCallWindow(cfg);
     if (windowError) return { ok: false, status: 400, error: windowError };
-    // Reserve 1 billable minute (20 credits). Extra minutes settle when the call ends.
-    if (!(await checkUsageLimit(agentId, "callsMade", 1))) {
-      return { ok: false, status: 403, error: "Not enough credits for an AI call (need 20 credits / minute). Buy credits or upgrade your plan." };
+    // Verify 1 billable minute upfront using live admin credit rate; deduct only once Plivo accepts the call.
+    if (!(await hasCreditsFor(agentId, "callsMade", 1))) {
+      const pricing = await getPricingConfig();
+      const rate = pricing.creditRates.callMinute ?? 20;
+      return { ok: false, status: 403, error: `Not enough credits for an AI call (need ${rate} credits / minute). Buy credits or upgrade your plan.` };
     }
   }
 
@@ -282,7 +284,8 @@ export async function placeAiCall(opts: {
   }));
 
   if (!result.success) {
-    await Call.updateOne({ _id: call._id }, { $set: { status: "failed", active: false, error: result.message, finalizedAt: new Date() } });
+    const tagged = /^plivo/i.test(result.message) ? result.message : `Plivo: ${result.message}`;
+    await Call.updateOne({ _id: call._id }, { $set: { status: "failed", active: false, error: tagged, finalizedAt: new Date() } });
     if (lead) {
       await Activity.create({
         agentId, leadId: lead._id, leadName: lead.fullName || "Lead", channel: "call",
@@ -290,7 +293,11 @@ export async function placeAiCall(opts: {
       });
       emitLeadUpdate(lead._id);
     }
-    return { ok: false, status: 502, error: `Plivo: ${result.message}` };
+    return { ok: false, status: 502, error: tagged };
+  }
+
+  if (!isTest) {
+    await checkUsageLimit(agentId, "callsMade", 1);
   }
 
   await Call.updateOne({ _id: call._id }, { $set: { requestUuid: result.requestUuid } });
@@ -328,7 +335,7 @@ async function settleCallMinuteCredits(call: ICall) {
   const extraMin = minutes - 1;
   const agentId = String(call.agentId);
   const pricing = await getPricingConfig();
-  const ok = await consumeCredits(agentId, creditsForWithRates("callsMade", extraMin, pricing.creditRates));
+  const ok = await consumeCredits(agentId, creditsForWithRates("callsMade", extraMin, pricing.creditRates), "callsMade");
   if (!ok) {
     console.warn(`[Call] insufficient credits to settle ${extraMin} extra min for call ${call._id}`);
   }
@@ -514,7 +521,7 @@ export async function sendCallWhatsAppDetails(
   }
   if (!(await checkUsageLimit(agentId, "messagesSent", 1))) {
     await clearSendingLock();
-    return tryEmailFallback("Monthly WhatsApp message limit reached for your plan.");
+    return tryEmailFallback("Not enough credits for a WhatsApp message. Buy credits or upgrade your plan.");
   }
 
   const agent = await Agent.findById(agentId).select("name").lean();
@@ -688,7 +695,7 @@ export async function sendCallEmailDetails(
 
   const cfg = await getEmailConfig(agentId);
   if (!cfg) return fail("Email isn't configured (Settings → Email).");
-  if (!(await checkUsageLimit(agentId, "emailsSent", 1))) return fail("Monthly email limit reached for your plan.");
+  if (!(await checkUsageLimit(agentId, "emailsSent", 1))) return fail("Not enough credits for an email. Buy credits or upgrade your plan.");
 
   // Claim the send so the in-call tool and any retry can't both go out.
   const claimed = await Call.findOneAndUpdate(

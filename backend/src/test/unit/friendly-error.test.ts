@@ -6,6 +6,8 @@ import path from "node:path";
 const cases: [string, string | null, boolean?][] = [
   ["ElevenLabs agent is missing or deleted (agent_2301m9dce4krfdy8m9ka45pxxf1n). Create/fix the agent in Channels → Voice, then try again.", "The AI voice isn't working", true],
   ["Not enough credits for an AI call (need 20 credits / minute). Buy credits or upgrade your plan.", "Out of credits", true],
+  ["Insufficient balance", "The phone line isn't working", true],
+  ["Plivo: Insufficient balance", "The phone line isn't working", true],
   ["Plan limit exceeded for WhatsApp messages.", "Plan limit reached", true],
   ["WhatsApp not configured - add API key and Session ID in Settings.", "WhatsApp isn't set up", true],
   ["WhatsApp template required. The lead hasn't replied yet (or the 24h window expired).", "Needs a WhatsApp template", false],

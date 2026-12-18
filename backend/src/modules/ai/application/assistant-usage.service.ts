@@ -1,7 +1,7 @@
 import { Agent } from "@/infrastructure/db/models/Agent";
 import { Usage } from "@/infrastructure/db/models/Usage";
 import { currentMonth } from "@/shared/lib/utils/date";
-import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
+import { getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
 import { consumeCredits, getOrgCreditSnapshot } from "@/shared/lib/usage-check";
 import { creditsForWithRates, getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 
@@ -11,7 +11,7 @@ import { creditsForWithRates, getPricingConfig } from "@/modules/billing/applica
  */
 export interface AssistantAllowance {
   used: number;
-  /** -1 = shared credit pool (no fixed token cap), 0 = switched off by admin */
+  /** -1 = shared credit pool (no fixed token cap) */
   limit: number;
   /** remaining shared credits */
   credits: number;
@@ -27,16 +27,12 @@ async function orgOf(agentId: string): Promise<string | null> {
 export async function getAssistantAllowance(agentId: string): Promise<AssistantAllowance> {
   const orgId = await orgOf(agentId);
   if (!orgId) return { used: 0, limit: -1, credits: 0, left: Infinity };
-  const [{ limits }, usage, snap, pricing] = await Promise.all([
-    getOrganizationLimits(orgId),
+  const [usage, snap, pricing] = await Promise.all([
     getOrganizationUsage(orgId),
     getOrgCreditSnapshot(orgId),
     getPricingConfig(),
   ]);
   const used = usage.assistantTokens ?? 0;
-  if (limits.assistantTokensPerMonth === 0) {
-    return { used, limit: 0, credits: snap.available, left: 0 };
-  }
   const rate = pricing.creditRates.assistant1k;
   const left = rate <= 0 ? Infinity : Math.floor(snap.available / rate) * 1000;
   return { used, limit: -1, credits: snap.available, left };
@@ -54,7 +50,7 @@ export async function recordAssistantTokens(agentId: string, tokens: number): Pr
   const pricing = await getPricingConfig();
   const need = creditsForWithRates("assistantTokens", rounded, pricing.creditRates);
   if (need > 0) {
-    await consumeCredits(agentId, need);
+    await consumeCredits(agentId, need, "assistantTokens");
   }
 }
 

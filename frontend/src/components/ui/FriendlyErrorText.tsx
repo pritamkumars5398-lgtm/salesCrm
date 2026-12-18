@@ -17,7 +17,7 @@ export default function FriendlyErrorText({ raw, className, compact }: { raw?: s
   return (
     <span className={className} title={compact ? `${f.message} ${f.fix ?? ""}`.trim() : undefined}>
       {text}
-      {!compact && (
+      {!compact && isSuperadmin && (
         <>
           {" "}
           <button

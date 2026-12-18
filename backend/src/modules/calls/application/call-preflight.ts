@@ -2,6 +2,7 @@ import { Agent } from "@/infrastructure/db/models/Agent";
 import { getVoiceConfig, VoiceConfig } from "@/modules/settings/application/settings.service";
 import { normalizeDialableNumber } from "@/infrastructure/providers/plivo.provider";
 import { hasCreditsFor } from "@/shared/lib/usage-check";
+import { getPricingConfig } from "@/modules/billing/application/pricing-config.service";
 import {
   automatedCallWindowError,
   callSlots,
@@ -175,7 +176,9 @@ export async function callPreflight(
   checks.push({ name: "Call bridge", ok: true });
 
   if (!(await hasCreditsFor(agentId, "callsMade", 1))) {
-    return stop("Credits", "Not enough credits for an AI call (need 20 credits / minute). Buy credits or upgrade your plan.");
+    const pricing = await getPricingConfig();
+    const rate = pricing.creditRates.callMinute ?? 20;
+    return stop("Credits", `Not enough credits for an AI call (need ${rate} credits / minute). Buy credits or upgrade your plan.`);
   }
   checks.push({ name: "Credits", ok: true });
 

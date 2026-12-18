@@ -14,9 +14,9 @@ export interface IPayment extends Document {
   topUpPackId?: string;
   topUpField?: string;
   topUpUnits?: number;
-  /** in paise, fixed when the order was created */
+  /** in smallest currency unit (paise/cents, or whole units for JPY), fixed when order was created */
   amount: number;
-  currency: "INR";
+  currency: string;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
   status: "created" | "paid" | "failed";

@@ -86,16 +86,11 @@ export default function ChannelConversationThread({ lead, channel, onSent }: Pro
     crmFetch(`/api/usage?agentId=${activeAgent._id}`)
       .then((r) => r.json())
       .then((d) => {
-         const { plan, usage } = d;
-         if (channel === "whatsapp" && plan.limits.messagesPerMonth !== -1 && usage.messagesSent >= plan.limits.messagesPerMonth) {
-           setIsLocked(true);
-         } else if (channel === "email" && plan.limits.emailsPerMonth !== -1 && usage.emailsSent >= plan.limits.emailsPerMonth) {
-           setIsLocked(true);
-         } else if (channel === "sms" && plan.limits.smsPerMonth !== -1 && usage.smsSent >= plan.limits.smsPerMonth) {
-           setIsLocked(true);
-         } else {
-           setIsLocked(false);
-         }
+        if (d?.wallet && typeof d.wallet.available === "number") {
+          setIsLocked(d.wallet.available <= 0);
+        } else {
+          setIsLocked(false);
+        }
       })
       .catch(() => {});
   }, [activeAgent?._id, channel, conversations]);

@@ -17,8 +17,9 @@ export async function POST(req: Request) {
     const planId = body.planId as PlanId;
     if (!PLANS[planId] || planId === "free") return NextResponse.json({ error: "Pick a paid plan." }, { status: 400 });
 
+    const currency = typeof body.currency === "string" ? body.currency : undefined;
     if (isFakePayment()) {
-      const paid = await applyFakeSubscription(access.organizationId, access.user._id, planId);
+      const paid = await applyFakeSubscription(access.organizationId, access.user._id, planId, currency);
       return NextResponse.json({
         fake: true,
         planId: paid.planId,
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
       });
     }
 
-    const order = await createPlanOrder(access.organizationId, access.user._id, planId);
+    const order = await createPlanOrder(access.organizationId, access.user._id, planId, currency);
     return NextResponse.json({
       ...order,
       name: "SalesOS",

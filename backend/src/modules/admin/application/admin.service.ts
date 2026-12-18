@@ -11,7 +11,9 @@ import { PLANS, type PlanId, type PlanLimits } from "@/shared/lib/plans";
 import { currentMonth } from "@/shared/lib/utils/date";
 import { emptyCredits, FEATURE_LABEL, TOPUP_FIELDS, type TopUpField, type TopUpCredits } from "@/shared/lib/topups";
 import { getOrganizationLimits, getOrganizationUsage } from "@/modules/workspaces/application/workspace.service";
+import { getOrgCreditSnapshot, getOrgCycleUsage, resetOrgSubscriptionCycle } from "@/shared/lib/usage-check";
 import { clearPlatformCredentialCache } from "@/modules/settings/application/platform-credentials";
+import { fromSubunits } from "@/modules/billing/application/billing.service";
 
 /**
  * Data for the superadmin panel: every client organization, its subscription,
@@ -84,7 +86,7 @@ export async function listClients() {
 
   return Promise.all(orgs.map(async (org) => {
     const orgId = String(org._id);
-    const [plan, usage] = await Promise.all([getOrganizationLimits(orgId), getOrganizationUsage(orgId)]);
+    const [plan, usage, wallet] = await Promise.all([getOrganizationLimits(orgId), getOrgCycleUsage(orgId), getOrgCreditSnapshot(orgId)]);
     const ws = agents.filter((a) => String(a.organizationId) === orgId);
     const channelsReady = CHANNEL_NAMES.filter((c) => ws.some((w) => setup(String(w._id))[c]));
     const owner = ownerById.get(String(org.ownerUserId));
@@ -99,6 +101,7 @@ export async function listClients() {
       status: statusOf(plan),
       limits: plan.limits,
       usage,
+      wallet,
       credits: { ...emptyCredits(), ...(org.topUpCredits ?? {}) } as TopUpCredits,
       workspaces: ws.map((w) => ({ id: String(w._id), name: w.name, live: w.status === "active", leads: w.leadCount ?? 0 })),
       members: memberCount.get(orgId) ?? 0,
@@ -138,12 +141,10 @@ export async function platformOverview() {
         const reasons: string[] = [];
         if (c.status === "expiring") reasons.push("Plan ends soon");
         if (c.status === "expired") reasons.push("Plan expired");
-        for (const f of TOPUP_FIELDS) {
-          if (f === "credits") continue;
-          const limKey = FEATURE_LIMIT[f as Exclude<TopUpField, "credits">];
-          if (!limKey) continue;
-          const lim = c.limits[limKey];
-          if (lim > 0 && c.usage[f] >= lim * 0.8 && !c.credits[f]) reasons.push(`${FEATURE_LABEL[f].name} ${c.usage[f].toLocaleString("en-IN")}/${lim.toLocaleString("en-IN")}`);
+        const w = (c as { wallet?: { available: number; monthlyGrant: number } }).wallet;
+        if (w && w.available <= 0) reasons.push("0 CRD left");
+        else if (w && w.monthlyGrant > 0 && w.available <= w.monthlyGrant * 0.15) {
+          reasons.push(`Low credits (${w.available.toLocaleString("en-IN")} CRD left)`);
         }
         if (c.workspaces.length && c.channelsReady.length === 0) reasons.push("Nothing set up yet");
         return { id: c.id, name: c.name, email: c.owner.email, reasons };
@@ -189,10 +190,13 @@ export async function getClient(orgId: string) {
     })),
     workspaces: base.workspaces.map((w) => ({ ...w, setup: setup(w.id) })),
     keySetup: await accountSetupStatus(orgId),
-    payments: payments.map((p) => ({
-      id: String(p._id), kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
-      amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
-    })),
+    payments: payments.map((p) => {
+      const currency = p.currency ?? "INR";
+      return {
+        id: String(p._id), kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
+        amount: fromSubunits(p.amount, currency), currency, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
+      };
+    }),
     history: history.map((h) => ({ month: h._id, ...Object.fromEntries(TOPUP_FIELDS.map((f) => [f, h[f] ?? 0])) })),
   };
 }
@@ -220,8 +224,10 @@ export async function updateClient(orgId: string, u: ClientUpdate) {
     const n = String(u.name).replace(/\s+/g, " ").trim().slice(0, 80);
     if (n) org.name = n;
   }
+  let planChangedByAdmin = false;
   if (u.plan !== undefined) {
     if (!PLANS[u.plan]) throw new Error("Unknown plan.");
+    planChangedByAdmin = org.plan !== u.plan;
     org.plan = u.plan;
   }
   if (u.planExpiresAt !== undefined) {
@@ -258,6 +264,9 @@ export async function updateClient(orgId: string, u: ClientUpdate) {
     org.sharedSetup = false;
   }
   await org.save();
+  if (planChangedByAdmin) {
+    await resetOrgSubscriptionCycle(orgId);
+  }
   if (u.grantCredits) {
     const inc: Record<string, number> = {};
     for (const [f, n] of Object.entries(u.grantCredits)) {
@@ -277,12 +286,15 @@ export async function listPayments() {
   const payments = await Payment.find({ status: { $ne: "created" } }).sort({ createdAt: -1 }).limit(300).lean();
   const orgs = await Organization.find({ _id: { $in: payments.map((p) => p.organizationId) } }).select("name").lean();
   const orgName = new Map(orgs.map((o) => [String(o._id), o.name]));
-  return payments.map((p) => ({
-    id: String(p._id), clientId: String(p.organizationId), client: orgName.get(String(p.organizationId)) ?? "-",
-    kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
-    amount: p.amount / 100, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
-    fake: String(p.razorpayOrderId).startsWith("fake_"), failureReason: p.failureReason,
-  }));
+  return payments.map((p) => {
+    const currency = p.currency ?? "INR";
+    return {
+      id: String(p._id), clientId: String(p.organizationId), client: orgName.get(String(p.organizationId)) ?? "-",
+      kind: p.kind ?? "plan", planId: p.planId, topUpField: p.topUpField, topUpUnits: p.topUpUnits,
+      amount: fromSubunits(p.amount, currency), currency, status: p.status, createdAt: p.createdAt, periodEnd: p.periodEnd,
+      fake: String(p.razorpayOrderId).startsWith("fake_"), failureReason: p.failureReason,
+    };
+  });
 }
 
 /**

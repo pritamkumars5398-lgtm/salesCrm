@@ -3,11 +3,30 @@ import { useEffect, useMemo, useState } from "react";
 import { IconCalculator, IconPhone, IconBrandWhatsapp, IconUsers, IconMail, IconSparkles } from "@tabler/icons-react";
 import { CREDIT_RATES, type CreditAction } from "@/lib/credits";
 import { PLANS, type PlanId } from "@/lib/plans";
+import {
+  clearPreferredCurrency,
+  CURRENCY_CHANGED_EVENT,
+  fetchPricingConfigSmart,
+  formatMoney,
+  getSavedCurrency,
+  setPreferredCurrency,
+} from "@/lib/i18n/currency";
+
+export interface ResolvedPricingPayload {
+  baseCurrency: "USD";
+  displayCurrency: string;
+  source: "override" | "converted" | "base";
+  creditRates: Record<CreditAction, number>;
+  plans: Record<PlanId, { name: string; price: number; priceUSD: number; currency: string; creditsPerMonth: number }>;
+  topUpPacks: { id: string; units: number; price: number; priceUSD: number; currency: string }[];
+  availableCurrencies: string[];
+}
 
 export interface PricingConfigPayload {
   creditRates: Record<CreditAction, number>;
-  plans: Record<PlanId, { name: string; priceINR: number; creditsPerMonth: number }>;
-  topUpPacks: { id: string; units: number; priceINR: number }[];
+  plans: Record<PlanId, { name: string; priceINR?: number; priceUSD?: number; creditsPerMonth: number }>;
+  topUpPacks: { id: string; units: number; priceINR?: number; priceUSD?: number }[];
+  resolved?: ResolvedPricingPayload;
 }
 
 export const SERVICE_COLORS = {
@@ -22,15 +41,15 @@ export const SERVICE_COLORS = {
 const DEFAULT_CONFIG: PricingConfigPayload = {
   creditRates: { ...CREDIT_RATES },
   plans: {
-    free: { name: PLANS.free.name, priceINR: PLANS.free.priceINR, creditsPerMonth: PLANS.free.creditsPerMonth },
-    starter: { name: PLANS.starter.name, priceINR: PLANS.starter.priceINR, creditsPerMonth: PLANS.starter.creditsPerMonth },
-    growth: { name: PLANS.growth.name, priceINR: PLANS.growth.priceINR, creditsPerMonth: PLANS.growth.creditsPerMonth },
-    pro: { name: PLANS.pro.name, priceINR: PLANS.pro.priceINR, creditsPerMonth: PLANS.pro.creditsPerMonth },
+    free: { name: PLANS.free.name, priceUSD: 0, priceINR: PLANS.free.priceINR, creditsPerMonth: PLANS.free.creditsPerMonth },
+    starter: { name: PLANS.starter.name, priceUSD: 12, priceINR: PLANS.starter.priceINR, creditsPerMonth: PLANS.starter.creditsPerMonth },
+    growth: { name: PLANS.growth.name, priceUSD: 29, priceINR: PLANS.growth.priceINR, creditsPerMonth: PLANS.growth.creditsPerMonth },
+    pro: { name: PLANS.pro.name, priceUSD: 59, priceINR: PLANS.pro.priceINR, creditsPerMonth: PLANS.pro.creditsPerMonth },
   },
   topUpPacks: [
-    { id: "credits-500", units: 500, priceINR: 499 },
-    { id: "credits-2000", units: 2000, priceINR: 1799 },
-    { id: "credits-10000", units: 10000, priceINR: 7999 },
+    { id: "credits-500", units: 500, priceUSD: 6, priceINR: 499 },
+    { id: "credits-2000", units: 2000, priceUSD: 21, priceINR: 1799 },
+    { id: "credits-10000", units: 10000, priceUSD: 95, priceINR: 7999 },
   ],
 };
 
@@ -44,12 +63,16 @@ function nonNegInt(raw: string): number {
 
 export default function CreditCalculator({
   config: externalConfig,
+  resolved: externalResolved,
   compact = false,
 }: {
   config?: PricingConfigPayload | null;
+  resolved?: ResolvedPricingPayload | null;
   compact?: boolean;
 }) {
   const [config, setConfig] = useState<PricingConfigPayload>(externalConfig || DEFAULT_CONFIG);
+  const [resolved, setResolved] = useState<ResolvedPricingPayload | null>(externalResolved || externalConfig?.resolved || null);
+  const [currency, setCurrency] = useState<string>(() => getSavedCurrency() || "");
   const [callMins, setCallMins] = useState(10);
   const [waMsgs, setWaMsgs] = useState(50);
   const [leads, setLeads] = useState(100);
@@ -57,17 +80,35 @@ export default function CreditCalculator({
   const [assistant1k, setAssistant1k] = useState(5);
 
   useEffect(() => {
-    if (externalConfig) {
-      setConfig(externalConfig);
+    const onChange = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      setCurrency(typeof next === "string" ? next : "");
+    };
+    window.addEventListener(CURRENCY_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, onChange);
+  }, []);
+
+  useEffect(() => {
+    if (externalResolved) {
+      setResolved(externalResolved);
       return;
     }
-    fetch("/api/pricing/config")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.creditRates) setConfig(d); })
-      .catch(() => { });
-  }, [externalConfig]);
+    if (externalConfig) {
+      setConfig(externalConfig);
+      if (externalConfig.resolved) setResolved(externalConfig.resolved);
+      return;
+    }
+    fetchPricingConfigSmart(currency || null)
+      .then((d) => {
+        if (d?.creditRates) setConfig(d);
+        if (d?.resolved) setResolved(d.resolved);
+      })
+      .catch(() => {});
+  }, [externalConfig, externalResolved, currency]);
 
-  const r = config.creditRates;
+  const activeCurrency = resolved?.displayCurrency || "USD";
+  const r = resolved?.creditRates ?? config.creditRates;
+
   const breakdown = useMemo(() => {
     const callsCr = Math.max(0, callMins) * (r.callMinute ?? 20);
     const waCr = Math.max(0, waMsgs) * (r.whatsappMessage ?? 1);
@@ -81,17 +122,37 @@ export default function CreditCalculator({
   const recommendedPlan = useMemo(() => {
     const order: PlanId[] = ["free", "starter", "growth", "pro"];
     for (const id of order) {
-      const p = config.plans[id];
-      if (p && p.creditsPerMonth >= breakdown.total) return { id, ...p };
+      const rp = resolved?.plans?.[id];
+      const p = rp ?? config.plans[id];
+      if (p && p.creditsPerMonth >= breakdown.total) {
+        return {
+          id,
+          name: p.name,
+          creditsPerMonth: p.creditsPerMonth,
+          price: rp ? rp.price : (p.priceUSD ?? 0),
+          currency: rp ? rp.currency : "USD",
+        };
+      }
     }
-    return { id: "pro" as PlanId, ...config.plans.pro };
-  }, [config.plans, breakdown.total]);
+    const rp = resolved?.plans?.pro;
+    const p = rp ?? config.plans.pro;
+    return {
+      id: "pro" as PlanId,
+      name: p.name,
+      creditsPerMonth: p.creditsPerMonth,
+      price: rp ? rp.price : (p.priceUSD ?? 0),
+      currency: rp ? rp.currency : "USD",
+    };
+  }, [config.plans, resolved?.plans, breakdown.total]);
 
   const recommendedPack = useMemo(() => {
-    if (!config.topUpPacks.length) return null;
-    const sorted = [...config.topUpPacks].sort((a, b) => a.units - b.units);
+    const list = resolved?.topUpPacks?.length
+      ? resolved.topUpPacks
+      : config.topUpPacks.map((p) => ({ id: p.id, units: p.units, price: p.priceUSD ?? 1, currency: "USD" }));
+    if (!list.length) return null;
+    const sorted = [...list].sort((a, b) => a.units - b.units);
     return sorted.find((p) => p.units >= breakdown.total) ?? sorted[sorted.length - 1];
-  }, [config.topUpPacks, breakdown.total]);
+  }, [config.topUpPacks, resolved?.topUpPacks, breakdown.total]);
 
   const rows = [
     { label: "AI Call minutes", value: callMins, set: setCallMins, max: 1000, rate: r.callMinute, unit: "min", credits: breakdown.callsCr, color: SERVICE_COLORS.calls, Icon: IconPhone },
@@ -134,10 +195,34 @@ export default function CreditCalculator({
             </p>
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-[11px] uppercase tracking-wider text-text3 font-semibold">Total Credits Needed</div>
-          <div className="text-[22px] font-extrabold font-mono text-text leading-tight">
-            {breakdown.total.toLocaleString("en-IN")} <span className="text-[12px] font-semibold text-text3">credits</span>
+        <div className="flex items-center gap-4">
+          {!externalResolved && (
+            <select
+              aria-label="Currency"
+              value={currency ? activeCurrency : "AUTO"}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "AUTO") {
+                  setCurrency("");
+                  clearPreferredCurrency();
+                } else {
+                  setCurrency(val);
+                  setPreferredCurrency(val);
+                }
+              }}
+              className="rounded-lg border border-bg4 bg-bg3 px-2.5 py-1.5 text-[12px] font-semibold text-text2 outline-none cursor-pointer"
+            >
+              <option value="AUTO">Auto ({activeCurrency})</option>
+              {(resolved?.availableCurrencies ?? ["USD", "INR", "EUR", "GBP"]).map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          )}
+          <div className="text-right">
+            <div className="text-[11px] uppercase tracking-wider text-text3 font-semibold">Total Credits Needed</div>
+            <div className="text-[22px] font-extrabold font-mono text-text leading-tight">
+              {breakdown.total.toLocaleString("en-IN")} <span className="text-[12px] font-semibold text-text3">credits</span>
+            </div>
           </div>
         </div>
       </div>
@@ -249,14 +334,14 @@ export default function CreditCalculator({
           <strong className="text-text">{recommendedPlan.name}</strong>{" "}
           <span className="text-text3">
             ({recommendedPlan.creditsPerMonth.toLocaleString("en-IN")} credits/mo
-            {recommendedPlan.priceINR > 0 ? ` · ₹${recommendedPlan.priceINR.toLocaleString("en-IN")}/mo` : " · Free"})
+            {recommendedPlan.price > 0 ? ` · ${formatMoney(recommendedPlan.price, recommendedPlan.currency)}/mo` : " · Free"})
           </span>
         </div>
         {recommendedPack && (
           <div className="text-[12px] text-text3">
             Or top-up pack:{" "}
             <strong className="text-text2">
-              {recommendedPack.units.toLocaleString("en-IN")} credits for ₹{recommendedPack.priceINR.toLocaleString("en-IN")}
+              {recommendedPack.units.toLocaleString("en-IN")} credits for {formatMoney(recommendedPack.price, recommendedPack.currency)}
             </strong>
           </div>
         )}

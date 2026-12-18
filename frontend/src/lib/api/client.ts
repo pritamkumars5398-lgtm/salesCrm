@@ -62,5 +62,12 @@ export const apiDelete = <T>(path: string) => apiFetch<T>(path, { method: "DELET
  * use crmFetch when you need the raw Response (status checks, FormData, streams).
  */
 export function crmFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (typeof init?.body === "string") {
+    const headers = new Headers(init.headers);
+    if (!headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    return fetch(input, { ...init, headers });
+  }
   return fetch(input, init);
 }

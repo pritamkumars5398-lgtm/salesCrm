@@ -10,6 +10,7 @@ import { formatTimestamp } from "@/components/inbox/InboxLeadList";
 import GroupFilterSelect from "@/components/leads/GroupFilterSelect";
 import CallStopAlert from "@/components/calls/CallStopAlert";
 import LeadDetailPanel from "@/components/ui/LeadDetailPanel";
+import { friendlyError } from "@/lib/friendly-error";
 
 const ACCENT = "#f5a623";
 
@@ -100,23 +101,26 @@ function fmtTalkTime(sec: number) {
 
 /** Infra / AI-agent failures that will break every following dial in a batch. */
 const INFRA_CALL_ERROR_RE =
-  /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field|isn't set up|aren't ready|voice.*not/i;
+  /elevenlabs|session failed|gemini|api key|agent.*(unavail|not available)|not available|did not respond|plivo connection error|unable to connect|bridge|override for field|isn't set up|aren't ready|voice.*not|insufficient (balance|funds)|plivo.*(balance|cash)/i;
 
 function isInfraCallError(error?: string | null): boolean {
   return !!(error && INFRA_CALL_ERROR_RE.test(error));
 }
 
-function callPreview(c: LastCall): string {
+function callPreview(c: LastCall, isAdmin = false): string {
   const status = displayCallStatus(c);
   if (status === "completed") {
     const bits = [fmtDuration(c.durationSec), c.outcome?.replace(/_/g, " "), c.summary].filter(Boolean);
     return bits.join(" · ");
   }
-  return c.error && status === "failed" ? c.error : CALL_STATUS_META[status]?.label ?? status;
+  if (c.error && status === "failed") {
+    return friendlyError(c.error, { isAdmin }).title;
+  }
+  return CALL_STATUS_META[status]?.label ?? status;
 }
 
 export default function VoiceInbox() {
-  const { activeAgent, showToast, leads } = useAppStore();
+  const { activeAgent, showToast, leads, isSuperadmin } = useAppStore();
   const agentId = activeAgent?._id;
   const [detailLeadOpen, setDetailLeadOpen] = useState(false);
 
@@ -714,9 +718,9 @@ export default function VoiceInbox() {
                           <span
                             className={`text-[11px] min-w-0 ${status === "failed" && lastCall.error ? "whitespace-normal break-words" : "truncate"}`}
                             style={{ color: status === "failed" && lastCall.error ? "#ff6b6b" : "var(--color-text3)" }}
-                            title={callPreview(lastCall)}
+                            title={callPreview(lastCall, !!isSuperadmin)}
                           >
-                            {callPreview(lastCall)}
+                            {callPreview(lastCall, !!isSuperadmin)}
                           </span>
                         </div>
                         {total > 1 && (

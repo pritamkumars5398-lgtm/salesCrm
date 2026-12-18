@@ -212,12 +212,34 @@ export async function getOrganizationLimits(organizationId: string): Promise<Org
 
 export type UsageField = "leadsScraped" | "messagesSent" | "callsMade" | "emailsSent" | "smsSent" | "assistantTokens";
 
-export type OrgUsage = Record<UsageField, number> & { creditsUsed: number; callMinutes: number };
+export type OrgUsage = Record<UsageField, number> & {
+  creditsUsed: number;
+  callMinutes: number;
+  creditsByService: {
+    calls: number;
+    whatsapp: number;
+    leads: number;
+    email: number;
+    sms: number;
+    assistant: number;
+  };
+};
 
 /** Usage summed over every workspace of the organization, including deleted ones. */
 export async function getOrganizationUsage(organizationId: string, month = currentMonth()): Promise<OrgUsage> {
   const agentIds = (await Agent.find({ organizationId }).select("_id").lean()).map((a) => a._id);
-  const [row] = await Usage.aggregate<OrgUsage>([
+  const [row] = await Usage.aggregate<
+    Record<UsageField, number> & {
+      creditsUsed: number;
+      callMinutes: number;
+      cCalls: number;
+      cWhatsapp: number;
+      cLeads: number;
+      cEmail: number;
+      cSms: number;
+      cAssistant: number;
+    }
+  >([
     { $match: { agentId: { $in: agentIds }, month } },
     {
       $group: {
@@ -230,6 +252,12 @@ export async function getOrganizationUsage(organizationId: string, month = curre
         smsSent: { $sum: "$smsSent" },
         assistantTokens: { $sum: { $ifNull: ["$assistantTokens", 0] } },
         creditsUsed: { $sum: { $ifNull: ["$creditsUsed", 0] } },
+        cCalls: { $sum: { $ifNull: ["$creditsByService.calls", 0] } },
+        cWhatsapp: { $sum: { $ifNull: ["$creditsByService.whatsapp", 0] } },
+        cLeads: { $sum: { $ifNull: ["$creditsByService.leads", 0] } },
+        cEmail: { $sum: { $ifNull: ["$creditsByService.email", 0] } },
+        cSms: { $sum: { $ifNull: ["$creditsByService.sms", 0] } },
+        cAssistant: { $sum: { $ifNull: ["$creditsByService.assistant", 0] } },
       },
     },
   ]);
@@ -242,6 +270,14 @@ export async function getOrganizationUsage(organizationId: string, month = curre
     smsSent: row?.smsSent ?? 0,
     assistantTokens: row?.assistantTokens ?? 0,
     creditsUsed: row?.creditsUsed ?? 0,
+    creditsByService: {
+      calls: row?.cCalls ?? 0,
+      whatsapp: row?.cWhatsapp ?? 0,
+      leads: row?.cLeads ?? 0,
+      email: row?.cEmail ?? 0,
+      sms: row?.cSms ?? 0,
+      assistant: row?.cAssistant ?? 0,
+    },
   };
 }
 

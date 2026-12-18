@@ -88,6 +88,8 @@ export function UsageBar({ used, limit, extra = 0 }: { used: number; limit: numb
 }
 
 export const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+export const usd = (n: number) =>
+  `$${(Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}`;
 export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-");
 
 export function PageHeader({ title, sub, back, action }: { title: string; sub?: React.ReactNode; back?: { href: string; label: string }; action?: React.ReactNode }) {

@@ -15,6 +15,15 @@ export interface IUsage extends Document {
   assistantTokens: number;
   /** Credits consumed from the monthly plan grant this month. */
   creditsUsed: number;
+  /** Historical rate-locked credits spent per service at the time each action ran. */
+  creditsByService?: {
+    calls: number;
+    whatsapp: number;
+    leads: number;
+    email: number;
+    sms: number;
+    assistant: number;
+  };
 }
 
 const UsageSchema = new Schema<IUsage>({
@@ -28,6 +37,14 @@ const UsageSchema = new Schema<IUsage>({
   smsSent:      { type: Number, default: 0 },
   assistantTokens: { type: Number, default: 0 },
   creditsUsed:  { type: Number, default: 0 },
+  creditsByService: {
+    calls:     { type: Number, default: 0 },
+    whatsapp:  { type: Number, default: 0 },
+    leads:     { type: Number, default: 0 },
+    email:     { type: Number, default: 0 },
+    sms:       { type: Number, default: 0 },
+    assistant: { type: Number, default: 0 },
+  },
 });
 
 UsageSchema.index({ agentId: 1, month: 1 }, { unique: true });
